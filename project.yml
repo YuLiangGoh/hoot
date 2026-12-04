@@ -1,0 +1,60 @@
+# Generates Hoot.xcodeproj. Run `make project` (or `xcodegen generate`) after changing this file.
+# The generated .xcodeproj is not committed.
+name: Hoot
+options:
+  bundleIdPrefix: io.github.yulianggoh
+  deploymentTarget:
+    macOS: "13.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+packages:
+  HootKit:
+    path: Packages/HootKit
+targets:
+  Hoot:
+    type: application
+    platform: macOS
+    sources:
+      - path: Hoot
+    dependencies:
+      - package: HootKit
+        product: HootCore
+      - package: HootKit
+        product: HootDesign
+      - package: HootKit
+        product: HootFeatures
+    info:
+      path: Hoot/Info.plist
+      properties:
+        CFBundleDisplayName: Hoot
+        LSUIElement: true # menu bar only: no Dock icon, no main menu
+        LSApplicationCategoryType: public.app-category.developer-tools
+        NSHumanReadableCopyright: ""
+    entitlements:
+      path: Hoot/Hoot.entitlements
+      properties:
+        com.apple.security.app-sandbox: false # needs arbitrary repo paths and the user's SSH/credential setup
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.yulianggoh.hoot
+        PRODUCT_NAME: Hoot
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-" # ad-hoc until a Developer ID is set up (Phase 9)
+        COMBINE_HIDPI_IMAGES: YES
+schemes:
+  Hoot:
+    build:
+      targets:
+        Hoot: all
+    run:
+      config: Debug
+    archive:
+      config: Release

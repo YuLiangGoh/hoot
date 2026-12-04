@@ -2,7 +2,7 @@
 
 A lightweight native macOS menu bar app that watches your local Git repositories: see what changed at a glance, then commit, pull or push in one or two clicks.
 
-> Status: design done, development not started.
+> Status: Phase 0 (project setup) in progress on `develop`.
 
 ## Docs
 
@@ -14,3 +14,18 @@ A lightweight native macOS menu bar app that watches your local Git repositories
 | [doc/DEVELOPMENT_PLAN.md](doc/DEVELOPMENT_PLAN.md) | Development phases, architecture and milestones |
 
 Target: macOS 13+, SwiftUI, Git CLI.
+
+## Development
+
+Requirements: Xcode 16+, [XcodeGen](https://github.com/yonaskolb/XcodeGen), SwiftLint, SwiftFormat.
+
+```sh
+brew install xcodegen swiftlint swiftformat
+make run      # generate the Xcode project, build, and launch Hoot
+make test     # unit tests (real git, temp repos)
+make lint     # SwiftLint --strict + SwiftFormat check
+```
+
+`Hoot.xcodeproj` is generated from `project.yml` and isn't committed. Run `make project` after changing `project.yml` or adding files.
+
+Branches: `main` holds releases; work happens on `develop`.

@@ -1,0 +1,26 @@
+included:
+  - Hoot
+  - Packages/HootKit/Sources
+  - Packages/HootKit/Tests
+excluded:
+  - Packages/HootKit/.build
+disabled_rules:
+  - todo                 # TODO(Phase n) markers are intentional while building in phases
+  - trailing_comma       # SwiftFormat owns comma style
+  - opening_brace        # SwiftFormat owns brace style
+  - optional_data_string_conversion  # git output is decoded lossily on purpose: paths may not be UTF-8
+opt_in_rules:
+  - empty_count
+  - first_where
+  - implicitly_unwrapped_optional
+  - sorted_imports
+analyzer_rules:
+  - unused_declaration
+line_length:
+  warning: 130
+  error: 160
+  ignores_comments: true
+identifier_name:
+  excluded: [id, x, y, ok]
+implicitly_unwrapped_optional:
+  severity: warning
