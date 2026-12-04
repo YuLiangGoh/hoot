@@ -1,5 +1,6 @@
 import Foundation
 @testable import HootGit
+import HootTestSupport
 import XCTest
 
 final class GitRepositoryStatusTests: XCTestCase {

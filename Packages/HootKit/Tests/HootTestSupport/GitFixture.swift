@@ -1,16 +1,16 @@
 import Foundation
-@testable import HootGit
+import HootGit
 import XCTest
 
 /// Builds throwaway repositories for tests: local repos, bare "remotes" and clones.
 ///
 /// Git runs with an isolated config (no system config, a fixture global config), so the developer's
 /// own settings (hooks, signing, pull mode, default branch) can't change test results.
-final class GitFixture {
-    let base: URL
-    let runner: GitRunner
+public final class GitFixture: Sendable {
+    public let base: URL
+    public let runner: GitRunner
 
-    init() throws {
+    public init() throws {
         base = FileManager.default.temporaryDirectory
             .appendingPathComponent("HootGitFixture-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
@@ -40,12 +40,12 @@ final class GitFixture {
         try? FileManager.default.removeItem(at: base)
     }
 
-    func url(_ name: String) -> URL {
+    public func url(_ name: String) -> URL {
         base.appendingPathComponent(name, isDirectory: true)
     }
 
     /// A new repository with one commit containing README.md.
-    func makeRepo(_ name: String = "repo", initialCommit: Bool = true) async throws -> URL {
+    public func makeRepo(_ name: String = "repo", initialCommit: Bool = true) async throws -> URL {
         let dir = url(name)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try await git(["init", "-q"], in: dir)
@@ -57,7 +57,7 @@ final class GitFixture {
     }
 
     /// A bare remote seeded from a new repo, plus a clone of it that tracks origin/main.
-    func makeRemoteAndClone(_ name: String = "clone") async throws -> (remote: URL, clone: URL) {
+    public func makeRemoteAndClone(_ name: String = "clone") async throws -> (remote: URL, clone: URL) {
         let seed = try await makeRepo("\(name)-seed")
         let remote = url("\(name)-remote.git")
         try await git(["clone", "-q", "--bare", seed.path, remote.path], in: base)
@@ -67,38 +67,38 @@ final class GitFixture {
     }
 
     /// Another clone of the same remote, standing in for a teammate who pushes.
-    func makeTeammate(of remote: URL, name: String = "teammate") async throws -> URL {
+    public func makeTeammate(of remote: URL, name: String = "teammate") async throws -> URL {
         let dir = url(name)
         try await git(["clone", "-q", remote.path, dir.path], in: base)
         return dir
     }
 
-    func open(_ dir: URL) async throws -> GitRepository {
+    public func open(_ dir: URL) async throws -> GitRepository {
         try await GitRepository.open(at: dir, runner: runner)
     }
 
-    func write(_ content: String, to path: String, in repo: URL) throws {
+    public func write(_ content: String, to path: String, in repo: URL) throws {
         let file = repo.appendingPathComponent(path)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try content.write(to: file, atomically: true, encoding: .utf8)
     }
 
-    func read(_ path: String, in repo: URL) throws -> String {
+    public func read(_ path: String, in repo: URL) throws -> String {
         try String(contentsOf: repo.appendingPathComponent(path), encoding: .utf8)
     }
 
-    func exists(_ path: String, in repo: URL) -> Bool {
+    public func exists(_ path: String, in repo: URL) -> Bool {
         FileManager.default.fileExists(atPath: repo.appendingPathComponent(path).path)
     }
 
-    func commitAll(_ message: String, in repo: URL) async throws {
+    public func commitAll(_ message: String, in repo: URL) async throws {
         try await git(["add", "-A"], in: repo)
         try await git(["commit", "-q", "-m", message], in: repo)
     }
 
     /// Runs git directly (not through GitRepository) to set up state. Fails the test on error.
     @discardableResult
-    func git(_ args: [String], in dir: URL) async throws -> String {
+    public func git(_ args: [String], in dir: URL) async throws -> String {
         let result = try await runner.run(args, in: dir, readOnly: false, timeout: .seconds(30))
         guard result.succeeded else {
             throw FixtureError(message: "git \(args.joined(separator: " ")) failed: \(result.stderr)")
@@ -106,17 +106,19 @@ final class GitFixture {
         return result.output.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    struct FixtureError: Error, CustomStringConvertible {
+    public struct FixtureError: Error, CustomStringConvertible {
         let message: String
-        var description: String {
+        public var description: String {
             message
         }
     }
 }
 
 /// Asserts that `body` throws a `GitError` of the given kind.
-func assertGitError(
+/// Runs on the caller's actor (`isolation`), so a `@MainActor` test can pass closures that touch its state.
+public func assertGitError(
     _ expected: GitError.Kind,
+    isolation _: isolated (any Actor)? = #isolation,
     file: StaticString = #filePath,
     line: UInt = #line,
     _ body: () async throws -> some Any
