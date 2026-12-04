@@ -1,0 +1,234 @@
+import Foundation
+@testable import HootCore
+import HootGit
+import HootTestSupport
+import XCTest
+
+struct FixedConditions: FetchConditions {
+    var allowsBackgroundFetch: Bool
+}
+
+@MainActor
+final class RepositoryStoreTests: XCTestCase {
+    private var fixture: GitFixture!
+
+    override func setUp() async throws {
+        fixture = try GitFixture()
+    }
+
+    private func makeStore(
+        allowsFetch: Bool = true,
+        autoFetchTick: Duration = .seconds(30)
+    ) -> RepositoryStore {
+        RepositoryStore(
+            runner: fixture.runner,
+            persistence: RepositoryPersistence(fileURL: fixture.url("support").appendingPathComponent("repositories.json")),
+            conditions: FixedConditions(allowsBackgroundFetch: allowsFetch),
+            autoFetchTick: autoFetchTick
+        )
+    }
+
+    /// Polls until `condition` holds, returning how long it took, or `nil` on timeout.
+    private func waitUntil(
+        _ timeout: Duration = .seconds(1),
+        _ condition: () -> Bool
+    ) async -> Duration? {
+        let start = ContinuousClock.now
+        while ContinuousClock.now - start < timeout {
+            if condition() {
+                return ContinuousClock.now - start
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return condition() ? ContinuousClock.now - start : nil
+    }
+
+    private func names(_ items: [RepoItem]) -> [String] {
+        items.map(\.repository.displayName)
+    }
+
+    /// Phase 2 "done when": three repositories, file changes made outside Hoot, and the store's
+    /// sorted and filtered output and menu bar state follow within 1 s.
+    func testStoreFollowsFileChangesWithinOneSecond() async throws {
+        let (_, api) = try await fixture.makeRemoteAndClone("api")
+        let web = try await fixture.makeRepo("web")
+        let docs = try await fixture.makeRepo("docs")
+        let store = makeStore()
+        await store.start()
+        defer { store.stop() }
+        for repo in [web, docs, api] {
+            try await store.add(repo)
+        }
+        XCTAssertEqual(names(store.visibleItems), ["api", "docs", "web"])
+        XCTAssertEqual(store.summary, MenuBarSummary(state: .clean, changedFileCount: 0))
+
+        // Edit a file in web: it moves up into the changes tier.
+        try fixture.write("changed\n", to: "README.md", in: web)
+        try fixture.write("new\n", to: "src/new.ts", in: web)
+        var elapsed = await waitUntil { store.summary == MenuBarSummary(state: .changes, changedFileCount: 2) }
+        XCTAssertNotNil(elapsed, "web's changes didn't show within 1 s")
+        XCTAssertEqual(names(store.visibleItems), ["web", "api", "docs"])
+        store.filter = .changed
+        XCTAssertEqual(names(store.visibleItems), ["web"])
+
+        // Commit in api from the command line: api now needs a push.
+        try fixture.write("feature\n", to: "feature.txt", in: api)
+        try await fixture.commitAll("Add feature", in: api)
+        elapsed = await waitUntil { store.counts[.needsPush] == 1 }
+        XCTAssertNotNil(elapsed, "api's new commit didn't show within 1 s")
+        store.filter = .needsPush
+        XCTAssertEqual(names(store.visibleItems), ["api"])
+
+        // Delete docs: it becomes an error row, first in the list, and only under All.
+        try FileManager.default.removeItem(at: docs)
+        elapsed = await waitUntil { store.summary.state == .error }
+        XCTAssertNotNil(elapsed, "docs going missing didn't show within 1 s")
+        store.filter = .all
+        XCTAssertEqual(names(store.visibleItems), ["docs", "web", "api"])
+        XCTAssertEqual(store.items.first { $0.repository.displayName == "docs" }?.snapshot.error?.kind, .pathMissing)
+        XCTAssertEqual(store.counts, [.all: 3, .changed: 1, .needsPush: 1, .needsPull: 0])
+
+        // Search narrows by name or branch.
+        store.searchText = "WE"
+        XCTAssertEqual(names(store.visibleItems), ["web"])
+    }
+
+    func testGitMetadataNoiseDoesNotRefresh() async throws {
+        let repo = try await fixture.makeRepo()
+        let store = makeStore()
+        await store.start()
+        defer { store.stop() }
+        try await store.add(repo)
+        let lastRefreshed = try XCTUnwrap(store.items.first?.snapshot.lastRefreshed)
+
+        // Objects and logs change during fetch and gc; they don't change what Hoot shows.
+        try fixture.write("x", to: ".git/objects/zz/noise", in: repo)
+        try fixture.write("x", to: ".git/FETCH_HEAD", in: repo)
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertEqual(store.items.first?.snapshot.lastRefreshed, lastRefreshed)
+    }
+
+    func testListIsSavedAndRestored() async throws {
+        let one = try await fixture.makeRepo("one")
+        let two = try await fixture.makeRepo("two")
+        try fixture.write("changed\n", to: "README.md", in: two)
+        let first = makeStore()
+        await first.start()
+        try await first.add(one)
+        try await first.add(two)
+        first.stop()
+
+        let second = makeStore()
+        await second.start()
+        defer { second.stop() }
+        XCTAssertEqual(second.items.map(\.repository), first.items.map(\.repository))
+        XCTAssertEqual(second.summary, MenuBarSummary(state: .changes, changedFileCount: 1), "refreshed on start")
+
+        try second.remove(XCTUnwrap(second.items.first).id)
+        let third = makeStore()
+        await third.start()
+        defer { third.stop() }
+        XCTAssertEqual(names(third.items), ["two"])
+    }
+
+    func testAddingTwiceOrFromSubfolderKeepsOneEntry() async throws {
+        let repo = try await fixture.makeRepo()
+        try fixture.write("x\n", to: "src/deep/file.txt", in: repo)
+        let store = makeStore()
+        await store.start()
+        defer { store.stop() }
+        let added = try await store.add(repo)
+        let again = try await store.add(repo.appendingPathComponent("src/deep"))
+        XCTAssertEqual(added.id, again.id)
+        XCTAssertEqual(store.items.count, 1)
+    }
+
+    func testAddingAPlainFolderFails() async throws {
+        let folder = fixture.url("plain")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let store = makeStore()
+        await assertGitError(.notARepository) { try await store.add(folder) }
+        await assertGitError(.pathMissing) { try await store.add(self.fixture.url("nowhere")) }
+        XCTAssertTrue(store.items.isEmpty)
+    }
+
+    func testScanAddsEveryRepositoryOnce() async throws {
+        _ = try await fixture.makeRepo("code/a")
+        _ = try await fixture.makeRepo("code/group/b")
+        let store = makeStore()
+        await store.start()
+        defer { store.stop() }
+        var outcome = await store.addRepositories(in: fixture.url("code"))
+        XCTAssertEqual(outcome.added.map(\.displayName), ["a", "b"])
+        outcome = await store.addRepositories(in: fixture.url("code"))
+        XCTAssertEqual(outcome.added, [])
+        XCTAssertEqual(outcome.alreadyAdded, 2)
+    }
+
+    func testActionsRefreshTheRow() async throws {
+        let (_, clone) = try await fixture.makeRemoteAndClone()
+        try fixture.write("one\n", to: "one.txt", in: clone)
+        let store = makeStore()
+        await store.start()
+        defer { store.stop() }
+        let id = try await store.add(clone).id
+
+        try await store.commit(id, message: "Add one", paths: ["one.txt"])
+        var snapshot = try XCTUnwrap(store.items.first?.snapshot)
+        XCTAssertEqual(snapshot.changedFileCount, 0)
+        XCTAssertEqual(snapshot.ahead, 1)
+        XCTAssertNil(snapshot.busyAction)
+
+        try await store.push(id)
+        snapshot = try XCTUnwrap(store.items.first?.snapshot)
+        XCTAssertEqual(snapshot.ahead, 0)
+        XCTAssertEqual(store.summary.state, .clean)
+    }
+
+    func testFetchFailureShowsOnRowUntilAFetchSucceeds() async throws {
+        let (remote, clone) = try await fixture.makeRemoteAndClone()
+        try await fixture.git(["remote", "set-url", "origin", fixture.url("gone.git").path], in: clone)
+        let store = makeStore()
+        await store.start()
+        defer { store.stop() }
+        let id = try await store.add(clone).id
+
+        await assertGitError(.remoteRepositoryNotFound) { try await store.fetch(id) }
+        XCTAssertEqual(store.items.first?.snapshot.error?.kind, .remoteRepositoryNotFound)
+        XCTAssertNotNil(store.items.first?.snapshot.lastFetched)
+        XCTAssertEqual(store.summary.state, .error)
+
+        try await fixture.git(["remote", "set-url", "origin", remote.path], in: clone)
+        try await store.fetch(id)
+        XCTAssertNil(store.items.first?.snapshot.error)
+    }
+
+    func testAutoFetchFindsTeammateCommits() async throws {
+        let (remote, clone) = try await fixture.makeRemoteAndClone()
+        let teammate = try await fixture.makeTeammate(of: remote)
+        try fixture.write("theirs\n", to: "theirs.txt", in: teammate)
+        try await fixture.commitAll("Their change", in: teammate)
+        try await fixture.git(["push", "-q"], in: teammate)
+
+        let store = makeStore(autoFetchTick: .milliseconds(50))
+        await store.start()
+        defer { store.stop() }
+        try await store.add(clone)
+        XCTAssertEqual(store.counts[.needsPull], 0)
+
+        store.autoFetchInterval = .fiveMinutes
+        let elapsed = await waitUntil(.seconds(3)) { store.counts[.needsPull] == 1 }
+        XCTAssertNotNil(elapsed, "auto-fetch should have found the teammate's commit")
+    }
+
+    func testAutoFetchWaitsWhileOfflineOrInLowPowerMode() async throws {
+        let (_, clone) = try await fixture.makeRemoteAndClone()
+        let store = makeStore(allowsFetch: false, autoFetchTick: .milliseconds(50))
+        await store.start()
+        defer { store.stop() }
+        try await store.add(clone)
+        store.autoFetchInterval = .fiveMinutes
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertNil(store.items.first?.snapshot.lastFetched)
+    }
+}
