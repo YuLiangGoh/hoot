@@ -1,4 +1,5 @@
 import AppKit
+import HootCore
 import HootDesign
 import HootFeatures
 import SwiftUI
@@ -9,41 +10,95 @@ import SwiftUI
 /// from code, which the global hotkey needs, and gives no control over focus, Esc or sizing.
 @MainActor
 final class PanelMenuBarHost: NSObject {
-    private let model: PopoverModel
+    private var model: PopoverModel
+    private let onOpenSettings: () -> Void
     private let statusItem: NSStatusItem
     private let panel: PopoverPanel
     private var resignObserver: NSObjectProtocol?
+    /// While a picker or confirmation is up, the panel loses key status but must stay open.
+    private var isPresentingModal = false
 
-    init(model: PopoverModel) {
+    init(model: PopoverModel, onOpenSettings: @escaping () -> Void) {
         self.model = model
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        self.onOpenSettings = onOpenSettings
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         panel = PopoverPanel()
         super.init()
 
         if let button = statusItem.button {
-            let image = NSImage(systemSymbolName: "bird", accessibilityDescription: "Hoot")
-            image?.isTemplate = true
-            button.image = image
             button.target = self
             button.action = #selector(statusItemClicked)
             button.sendAction(on: [.leftMouseDown, .rightMouseDown])
+            button.imagePosition = .imageLeading
             button.setAccessibilityIdentifier("hoot-status-item")
         }
+        install(model)
+        // Clicking anywhere outside the panel closes it, like a menu.
+        resignObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didResignKeyNotification, object: panel, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.isPresentingModal else { return }
+                self.close()
+            }
+        }
+    }
 
-        panel.setContent(PopoverRootView(model: model))
+    /// Debug fixtures swap in a model backed by their own store.
+    func replaceModel(_ model: PopoverModel) {
+        let wasOpen = isOpen
+        self.model = model
+        install(model)
+        if wasOpen {
+            panel.makeKeyAndOrderFront(nil)
+            model.popoverDidOpen()
+        }
+    }
+
+    private func install(_ model: PopoverModel) {
+        panel.setContent(PopoverRootView(model: model) { [weak self] height in
+            // Resizing the window from inside SwiftUI's layout pass can leave it laid out for the old size.
+            DispatchQueue.main.async { self?.panel.setHeight(height) }
+        })
         panel.onEscape = { [weak self] in
             guard let self else { return }
             if !self.model.handleEscape() {
                 close()
             }
         }
-        // Clicking anywhere outside the panel closes it, like a menu.
-        resignObserver = NotificationCenter.default.addObserver(
-            forName: NSWindow.didResignKeyNotification, object: panel, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.close() }
-        }
+        observeMenuBarState()
     }
+
+    // MARK: - Menu bar icon
+
+    /// Redraws the owl whenever the aggregate state or count changes (R8).
+    private func observeMenuBarState() {
+        let model = model
+        let state = withObservationTracking {
+            (model.owlState, model.changedFileCount)
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self, self.model === model else { return }
+                self.observeMenuBarState()
+            }
+        }
+        updateStatusItem(owl: state.0, count: state.1)
+    }
+
+    private func updateStatusItem(owl: OwlState, count: Int) {
+        guard let button = statusItem.button else { return }
+        let image = OwlIcon.menuBarImage(owl)
+        image.isTemplate = owl != .error
+        button.image = image
+        let showsCount = Preferences.showsChangeCount && count > 0
+        button.title = showsCount ? String(count) : ""
+        button.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium)
+        button.setAccessibilityLabel(OverviewPresentation.menuBarLabel(
+            MenuBarSummary(state: .clean, changedFileCount: count), state: owl
+        ))
+    }
+
+    // MARK: - Opening and closing
 
     var isOpen: Bool {
         panel.isVisible
@@ -89,6 +144,50 @@ final class PanelMenuBarHost: NSObject {
     @objc private func statusItemClicked() {
         toggle()
     }
+
+    /// Runs an app-modal picker or alert above the popover, keeping the popover open behind it.
+    private func presentModal<T>(_ body: () -> T) -> T {
+        isPresentingModal = true
+        NSApp.activate()
+        let result = body()
+        isPresentingModal = false
+        if isOpen {
+            panel.makeKeyAndOrderFront(nil)
+        }
+        return result
+    }
+}
+
+extension PanelMenuBarHost: PopoverHost {
+    func openSettings() {
+        onOpenSettings()
+    }
+
+    func chooseFolder(title: String, prompt: String, message: String) async -> URL? {
+        presentModal {
+            let picker = NSOpenPanel()
+            picker.title = title
+            picker.prompt = prompt
+            picker.message = message
+            picker.canChooseDirectories = true
+            picker.canChooseFiles = false
+            picker.allowsMultipleSelection = false
+            picker.directoryURL = FileManager.default.homeDirectoryForCurrentUser
+            return picker.runModal() == .OK ? picker.url : nil
+        }
+    }
+
+    func confirmRemove(name: String) async -> Bool {
+        presentModal {
+            let alert = NSAlert()
+            alert.messageText = "Remove “\(name)” from Hoot?"
+            alert.informativeText = "Hoot stops watching it. The folder and its Git data stay on your Mac, untouched."
+            alert.addButton(withTitle: "Remove")
+            alert.addButton(withTitle: "Cancel")
+            alert.buttons.first?.hasDestructiveAction = true
+            return alert.runModal() == .alertFirstButtonReturn
+        }
+    }
 }
 
 /// A borderless panel that can take keyboard focus (for the search field)
@@ -113,6 +212,7 @@ final class PopoverPanel: NSPanel {
         isOpaque = false
         hasShadow = true
         animationBehavior = .utilityWindow
+        identifier = NSUserInterfaceItemIdentifier("hoot-popover")
     }
 
     override var canBecomeKey: Bool {
@@ -138,6 +238,9 @@ final class PopoverPanel: NSPanel {
         material.layer?.masksToBounds = true
 
         let hosting = NSHostingView(rootView: view)
+        // The panel follows the content's height itself (top edge fixed), so the hosting view
+        // mustn't resize the window from its bottom-left origin.
+        hosting.sizingOptions = []
         hosting.translatesAutoresizingMaskIntoConstraints = false
         material.addSubview(hosting)
         NSLayoutConstraint.activate([
@@ -150,14 +253,19 @@ final class PopoverPanel: NSPanel {
         hostingView = hosting
     }
 
-    /// Sizes the panel to its SwiftUI content, capped at the popover's max height.
+    /// Sizes the panel to its SwiftUI content before it opens.
     func layoutToFit() {
         guard let hostingView else { return }
-        let fitting = hostingView.fittingSize
-        let size = NSSize(
-            width: HootSize.popoverWidth,
-            height: min(fitting.height, HootSize.popoverMaxHeight)
-        )
-        setContentSize(size)
+        setHeight(hostingView.fittingSize.height)
+    }
+
+    /// Changes the height while keeping the top edge under the menu bar.
+    func setHeight(_ height: CGFloat) {
+        let height = min(max(height, 1).rounded(.up), HootSize.popoverMaxHeight)
+        guard abs(frame.height - height) > 0.5 else { return }
+        var frame = frame
+        frame.origin.y += frame.height - height
+        frame.size = NSSize(width: HootSize.popoverWidth, height: height)
+        setFrame(frame, display: true)
     }
 }

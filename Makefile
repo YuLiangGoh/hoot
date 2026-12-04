@@ -1,4 +1,4 @@
-.PHONY: project build test uitest lint format run clean tokens gallery design-previews
+.PHONY: project build test uitest lint format run clean tokens gallery design-previews demo
 
 project:            ## Generate Hoot.xcodeproj from project.yml
 	xcodegen generate
@@ -20,6 +20,9 @@ tokens:             ## Regenerate HootDesign tokens from doc/Hoot/tokens.json
 
 gallery: build      ## Open the debug design gallery (every component, Light and Dark)
 	open build/Build/Products/Debug/Hoot.app --args -HootDesignGallery
+
+demo: build         ## Open the popover with fixture repositories (SCENARIO=mixed|clean|empty|loading)
+	open build/Build/Products/Debug/Hoot.app --args -HootDemo $(or $(SCENARIO),mixed) -HootOpenPopoverOnLaunch
 
 design-previews:    ## Render the design's HTML previews to build/design-previews (needs Chrome)
 	scripts/render-design-previews.sh

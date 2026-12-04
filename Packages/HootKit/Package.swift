@@ -16,12 +16,12 @@ let package = Package(
         .target(name: "HootGit"),
         .target(name: "HootCore", dependencies: ["HootGit"]),
         .target(name: "HootDesign"),
-        .target(name: "HootFeatures", dependencies: ["HootCore", "HootDesign"]),
+        .target(name: "HootFeatures", dependencies: ["HootGit", "HootCore", "HootDesign"]),
         // Shared fixtures (throwaway repos and remotes). Not a product, so the app never links it.
         .target(name: "HootTestSupport", dependencies: ["HootGit"], path: "Tests/HootTestSupport"),
         .testTarget(name: "HootGitTests", dependencies: ["HootGit", "HootTestSupport"]),
         .testTarget(name: "HootCoreTests", dependencies: ["HootCore", "HootTestSupport"]),
         .testTarget(name: "HootDesignTests", dependencies: ["HootDesign"]),
-        .testTarget(name: "HootFeaturesTests", dependencies: ["HootFeatures"]),
+        .testTarget(name: "HootFeaturesTests", dependencies: ["HootFeatures", "HootCore", "HootGit"]),
     ]
 )

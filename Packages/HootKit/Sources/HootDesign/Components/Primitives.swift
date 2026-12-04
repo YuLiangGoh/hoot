@@ -38,7 +38,8 @@ struct HoverState: ViewModifier {
     }
 }
 
-extension View {
+public extension View {
+    /// Tracks pointer hover, honouring Reduce Motion for the fade.
     func trackingHover(_ isHovered: Binding<Bool>) -> some View {
         modifier(HoverState(isHovered: isHovered))
     }

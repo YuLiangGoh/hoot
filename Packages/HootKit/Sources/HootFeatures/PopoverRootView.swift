@@ -2,120 +2,116 @@ import HootCore
 import HootDesign
 import SwiftUI
 
-/// Placeholder popover: header, search field and the "No repositories yet" empty state.
-/// The real Overview arrives in Phase 4.
+/// The popover: header, search and filters, the repository list, and the footer.
+///
+/// The header and footer stay put while the list scrolls. The view sizes itself to its content,
+/// up to `popoverMaxHeight`, and reports its height through `onHeightChange` so the panel can follow.
 public struct PopoverRootView: View {
     @Bindable private var model: PopoverModel
-    @FocusState private var searchFocused: Bool
+    private let onHeightChange: (CGFloat) -> Void
+    @FocusState private var focus: PopoverFocus?
+    @State private var listHeight: CGFloat = 0
+    @State private var chromeHeight: CGFloat = 0
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(model: PopoverModel) {
+    public init(model: PopoverModel, onHeightChange: @escaping (CGFloat) -> Void = { _ in }) {
         self.model = model
+        self.onHeightChange = onHeightChange
+    }
+
+    private var showsTools: Bool {
+        model.store != nil && model.hasRepositories
     }
 
     public var body: some View {
         VStack(spacing: 0) {
-            header
-            Divider().overlay(HootColor.separator)
-            searchField
-                .padding(.horizontal, HootSpace.s14)
-                .padding(.vertical, 10)
-            emptyState
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 36)
-            Divider().overlay(HootColor.separator)
-            footer
+            VStack(spacing: 0) {
+                OverviewHeader(model: model)
+                if showsTools {
+                    VStack(spacing: HootSpace.s8) {
+                        SearchField(model: model, focus: $focus)
+                        FilterBar(model: model)
+                    }
+                    .padding(.horizontal, HootSpace.s14)
+                    .padding(.bottom, HootSpace.s10)
+                    separator
+                }
+            }
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { chromeHeight = $0 }
+
+            ScrollViewReader { proxy in
+                ScrollView(.vertical) {
+                    OverviewList(model: model, focus: $focus)
+                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { listHeight = $0 }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(height: min(listHeight, maxListHeight))
+                .onChange(of: focus) { _, newValue in
+                    if case let .row(id)? = newValue {
+                        proxy.scrollTo(id)
+                    }
+                }
+            }
+
+            separator
+            OverviewFooter(model: model)
         }
         .frame(width: HootSize.popoverWidth)
-        .frame(maxHeight: HootSize.popoverMaxHeight)
-        // The panel draws the translucent material; with Reduce Transparency, cover it with the opaque ground.
-        .background(reduceTransparency ? HootColor.background : .clear)
-        .onChange(of: model.openCount, initial: true) { searchFocused = true }
-    }
-
-    private var header: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "bird")
-                .font(.system(size: 14, weight: .regular))
-                .foregroundStyle(HootColor.textPrimary)
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { onHeightChange($0) }
+        // Until the panel catches up with a new height, keep the header at the top.
+        .frame(maxHeight: .infinity, alignment: .top)
+        // The panel blurs the desktop; the design's `material` tint goes on top, so text keeps its
+        // contrast over any wallpaper. With Reduce Transparency, the opaque ground replaces both.
+        .background(reduceTransparency ? HootColor.background : HootColor.material)
+        .animation(HootMotion.animation(HootMotion.expand, reduceMotion: reduceMotion), value: model.expandedID)
+        .onKeyPress(.downArrow) { moveFocus(by: 1) }
+        .onKeyPress(.upArrow) { moveFocus(by: -1) }
+        .background {
+            // ⌘F focuses search (R3). A hidden button carries the shortcut.
+            Button("Find") { focusSearch() }
+                .keyboardShortcut("f", modifiers: .command)
+                .hidden()
                 .accessibilityHidden(true)
-            Text("Hoot")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(HootColor.textPrimary)
-            Spacer()
-            iconButton("arrow.clockwise", label: "Refresh", action: model.refresh)
-                .keyboardShortcut("r", modifiers: .command)
-                .disabled(model.isRefreshing)
-            iconButton("gearshape", label: "Settings", action: model.openSettings)
-                .accessibilityIdentifier("settings-button")
-                .keyboardShortcut(",", modifiers: .command)
         }
-        .padding(.horizontal, HootSpace.s14)
-        .frame(height: HootSize.headerHeight)
+        // Keep the model's copy of focus current, for Esc; and apply focus the model moves.
+        .onChange(of: focus) { _, newValue in model.focus = newValue }
+        .onChange(of: model.focus) { _, newValue in
+            if focus != newValue {
+                focus = newValue
+            }
+        }
+        .onChange(of: model.openCount, initial: true) { focusSearch() }
+        .onChange(of: model.searchFocusRequests) { focusSearch() }
+        // The first repositories can arrive after the popover opened; search is focused once it exists.
+        .onChange(of: showsTools) { _, shows in
+            if shows, focus == nil {
+                focusSearch()
+            }
+        }
     }
 
-    private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 13))
-                .frame(width: 26, height: 26)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(HootColor.textSecondary)
-        .help(label)
-        .accessibilityLabel(label)
+    private var maxListHeight: CGFloat {
+        // 0.5 pt separator above the footer, and the 30 pt footer.
+        max(0, HootSize.popoverMaxHeight - chromeHeight - 30.5)
     }
 
-    private var searchField: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(HootColor.textTertiary)
-                .accessibilityHidden(true)
-            TextField("Search repositories", text: $model.searchText)
-                .textFieldStyle(.plain)
-                .focused($searchFocused)
-                .accessibilityIdentifier("search-field")
-                .font(.system(size: 13))
-        }
-        .padding(.horizontal, 8)
-        .frame(height: HootSize.controlHeight)
-        .background(HootColor.surface, in: RoundedRectangle(cornerRadius: HootRadius.sm))
-        .overlay(
-            RoundedRectangle(cornerRadius: HootRadius.sm)
-                .strokeBorder(HootColor.controlBorder, lineWidth: 0.5)
-        )
+    private var separator: some View {
+        Rectangle()
+            .fill(HootColor.separator)
+            .frame(height: 0.5)
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 6) {
-            Image(systemName: "bird")
-                .font(.system(size: 28, weight: .light))
-                .foregroundStyle(HootColor.textTertiary)
-                .accessibilityHidden(true)
-            Text("No repositories yet")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(HootColor.textPrimary)
-            Text("Add a repository or scan a folder to get started.")
-                .font(.system(size: 12))
-                .foregroundStyle(HootColor.textSecondary)
-                .multilineTextAlignment(.center)
-        }
-        .padding(.horizontal, 24)
+    private func focusSearch() {
+        guard showsTools else { return }
+        // Focus can't move to a field added in this same update; wait for the next one.
+        Task { @MainActor in focus = .search }
     }
 
-    private var footer: some View {
-        HStack {
-            Text(model.gitSummary)
-                .font(.system(size: 11))
-                .foregroundStyle(HootColor.textSecondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .help(model.gitSummary)
-                .accessibilityIdentifier("git-summary")
-            Spacer()
-        }
-        .padding(.horizontal, HootSpace.s14)
-        .frame(height: 30)
+    private func moveFocus(by offset: Int) -> KeyPress.Result {
+        guard focus != nil else { return .ignored }
+        model.moveFocus(by: offset)
+        return .handled
     }
 }

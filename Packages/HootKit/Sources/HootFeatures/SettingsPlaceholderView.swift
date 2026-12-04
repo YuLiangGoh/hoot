@@ -1,9 +1,13 @@
+import HootDesign
 import SwiftUI
 
-/// Phase 0 Settings window content. Proves the window opens in front of other apps
-/// from a menu-bar-only app. Real Settings arrive in Phase 7.
+/// Until the real Settings window (Phase 7): a way to add repositories once the list isn't empty.
 public struct SettingsPlaceholderView: View {
-    public init() {}
+    let model: PopoverModel
+
+    public init(model: PopoverModel) {
+        self.model = model
+    }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -11,6 +15,11 @@ public struct SettingsPlaceholderView: View {
                 .font(.title2.weight(.semibold))
             Text("General, Appearance, Repositories and Git & Refresh arrive in Phase 7.")
                 .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                Button("Scan Folder…", action: model.scanFolder)
+                Button("Add Repository…", action: model.addRepository)
+            }
+            .padding(.top, 8)
         }
         .padding(24)
         .frame(width: 480, alignment: .leading)

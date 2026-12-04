@@ -1,0 +1,152 @@
+#if DEBUG
+    import Foundation
+    import HootCore
+    import HootGit
+
+    /// Real Git repositories in a temporary folder, set up to show each Overview state (spec 5.6)
+    /// without touching your own list. Debug builds only: launch with `-HootDemo <scenario>`.
+    ///
+    /// The mixed scenario matches the Overview prototype's sample data: changes, ahead, behind,
+    /// both, a fetch error (a remote that doesn't exist), clean repositories and a missing folder.
+    public enum DemoWorkspace {
+        public enum Scenario: String, CaseIterable, Sendable {
+            /// Every kind of row.
+            case mixed
+            /// Every repository clean and synced.
+            case clean
+            /// No repositories.
+            case empty
+            /// Like `mixed`, but the first statuses are held back for a few seconds ("Checking…", R10).
+            case loading
+        }
+
+        /// Builds the scenario's repositories and returns the persistence file that lists them.
+        /// `failingFetch` names the repository whose fetch fails; the caller fetches it after starting.
+        public static func make(
+            _ scenario: Scenario,
+            runner: GitRunner
+        ) async throws -> (persistence: RepositoryPersistence, failingFetch: String?) {
+            let base = FileManager.default.temporaryDirectory
+                .appendingPathComponent("HootDemo-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
+            try? FileManager.default.removeItem(at: base)
+            try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+            let builder = Builder(base: base, runner: runner)
+            let persistence = RepositoryPersistence(fileURL: base.appendingPathComponent("repositories.json"))
+
+            var repositories: [URL] = []
+            var failingFetch: String?
+            switch scenario {
+            case .empty:
+                break
+            case .clean:
+                for name in [
+                    "track-api",
+                    "web-frontend",
+                    "mobile-app",
+                    "design-tokens",
+                    "billing-service",
+                    "data-pipeline",
+                    "docs-site",
+                    "infra",
+                ] {
+                    try await repositories.append(builder.clone(name))
+                }
+            case .mixed, .loading:
+                try await repositories.append(builder.clone("track-api", changes: 4, ahead: 2))
+                try await repositories.append(builder.clone("web-frontend", branch: "feat/login-redesign", behind: 3))
+                try await repositories.append(builder.clone("mobile-app", branch: "release/2.4", ahead: 1, behind: 2))
+                try await repositories.append(builder.clone("design-tokens", changes: 7))
+                try await repositories.append(builder.clone("billing-service", ahead: 3))
+                let pipeline = try await builder.clone("data-pipeline", branch: "develop")
+                try await builder.git(
+                    ["remote", "set-url", "origin", base.appendingPathComponent("gone/data-pipeline.git").path],
+                    in: pipeline
+                )
+                repositories.append(pipeline)
+                failingFetch = "data-pipeline"
+                try await repositories.append(builder.clone("docs-site"))
+                try await repositories.append(builder.clone("infra"))
+                repositories.append(base.appendingPathComponent("old-prototype"))
+            }
+            try persistence.save(repositories.map { Repository(path: $0) })
+            return (persistence, failingFetch)
+        }
+
+        private struct Builder {
+            let base: URL
+            let runner: GitRunner
+
+            /// A clone of a fresh remote on `branch`, `behind` commits behind it (a teammate pushed and
+            /// the clone fetched), with `ahead` local commits and `changes` uncommitted files.
+            func clone(
+                _ name: String,
+                branch: String = "main",
+                changes: Int = 0,
+                ahead: Int = 0,
+                behind: Int = 0
+            ) async throws -> URL {
+                let seed = base.appendingPathComponent("remotes/\(name)-seed")
+                let remote = base.appendingPathComponent("remotes/\(name).git")
+                let clone = base.appendingPathComponent("code/\(name)")
+                try FileManager.default.createDirectory(at: seed, withIntermediateDirectories: true)
+                try FileManager.default.createDirectory(at: clone.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try await git(["init", "-q", "-b", branch], in: seed)
+                try write("# \(name)\n", to: "README.md", in: seed)
+                try await commitAll("Initial commit", in: seed)
+                try await git(["clone", "-q", "--bare", seed.path, remote.path], in: base)
+                try await git(["clone", "-q", remote.path, clone.path], in: base)
+                if behind > 0 {
+                    try await git(["remote", "add", "origin", remote.path], in: seed)
+                    for index in 1 ... behind {
+                        try write("change \(index)\n", to: "teammate-\(index).txt", in: seed)
+                        try await commitAll("Teammate change \(index)", in: seed)
+                    }
+                    try await git(["push", "-q", "origin", branch], in: seed)
+                    try await git(["fetch", "-q"], in: clone)
+                }
+                for index in 0 ..< ahead {
+                    try write("local \(index)\n", to: "local-\(index).txt", in: clone)
+                    try await commitAll("Local change \(index + 1)", in: clone)
+                }
+                let paths = [
+                    "README.md",
+                    "src/routes/user.ts",
+                    "src/app.ts",
+                    "package.json",
+                    "docs/setup.md",
+                    "tokens/color.json",
+                    "tokens/space.json",
+                ]
+                for index in 0 ..< changes {
+                    try write(
+                        "edited \(index)\nmore\n",
+                        to: paths[index % paths.count] + (index < paths.count ? "" : "\(index)"),
+                        in: clone
+                    )
+                }
+                return clone
+            }
+
+            func write(_ content: String, to path: String, in repo: URL) throws {
+                let file = repo.appendingPathComponent(path)
+                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try content.write(to: file, atomically: true, encoding: .utf8)
+            }
+
+            func commitAll(_ message: String, in repo: URL) async throws {
+                try await git(["add", "-A"], in: repo)
+                try await git(
+                    ["-c", "user.name=Hoot Demo", "-c", "user.email=demo@hoot.invalid", "commit", "-q", "-m", message],
+                    in: repo
+                )
+            }
+
+            func git(_ args: [String], in dir: URL) async throws {
+                let result = try await runner.run(args, in: dir, readOnly: false, timeout: .seconds(30))
+                guard result.succeeded else {
+                    throw GitError(kind: .unknown, command: args, exitCode: result.exitCode, output: result.stderr)
+                }
+            }
+        }
+    }
+#endif

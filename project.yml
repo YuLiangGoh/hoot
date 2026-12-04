@@ -25,6 +25,8 @@ targets:
       - path: Hoot
     dependencies:
       - package: HootKit
+        product: HootGit
+      - package: HootKit
         product: HootCore
       - package: HootKit
         product: HootDesign

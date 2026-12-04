@@ -46,7 +46,8 @@ public struct RepoRowModel: Sendable, Equatable {
 
     /// The row's spoken summary, e.g. "track-api, branch main, 4 changed files, 2 commits to push".
     public var accessibilityLabel: String {
-        var parts = [name, "branch \(branch)"]
+        // The branch is unknown until the first status, and for a missing folder.
+        var parts = branch.isEmpty ? [name] : [name, "branch \(branch)"]
         switch problem {
         case let .error(title):
             parts.append("error: \(title)")
@@ -88,6 +89,8 @@ public struct RepoRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isFocused: Bool
     @State private var isHovered = false
+    /// A click focuses the row too, but the ring is for keyboard focus only (like `:focus-visible`).
+    @State private var focusedByPointer = false
 
     public init(
         _ model: RepoRowModel,
@@ -131,9 +134,17 @@ public struct RepoRow: View {
         .padding(.vertical, HootSpace.s8)
         .frame(minHeight: HootSize.rowHeight)
         .background(background, in: RoundedRectangle(cornerRadius: HootRadius.sm))
-        .hootFocusRing(isFocused || forced == .focus, cornerRadius: HootRadius.sm, inset: 0)
+        .hootFocusRing((isFocused && !focusedByPointer) || forced == .focus, cornerRadius: HootRadius.sm, inset: 0)
         .contentShape(Rectangle())
-        .onTapGesture(perform: onToggle)
+        .onTapGesture {
+            focusedByPointer = true
+            onToggle()
+        }
+        .onChange(of: isFocused) { _, focused in
+            if !focused {
+                focusedByPointer = false
+            }
+        }
         .trackingHover($isHovered)
         .focusable()
         .focused($isFocused)
@@ -184,6 +195,9 @@ public struct RepoRow: View {
                 Text(title).foregroundStyle(HootColor.danger)
             case .unavailable:
                 Text("Folder not found").foregroundStyle(HootColor.textSecondary)
+            case nil where model.branch.isEmpty:
+                // Not read yet ("Checking…"): keep the line's height, without a bare branch icon.
+                Text(" ")
             case nil:
                 HStack(spacing: HootSpace.s4) {
                     Image(systemName: "arrow.branch")

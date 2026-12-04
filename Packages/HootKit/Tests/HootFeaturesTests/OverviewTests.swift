@@ -1,0 +1,253 @@
+import Foundation
+import HootCore
+import HootDesign
+@testable import HootFeatures
+import HootGit
+import XCTest
+
+private func item(
+    _ name: String,
+    branch: String? = "main",
+    changes: Int = 0,
+    ahead: Int = 0,
+    behind: Int = 0,
+    upstream: String? = "origin/main",
+    refreshError: GitError.Kind? = nil,
+    fetchError: GitError.Kind? = nil,
+    checking: Bool = false
+) -> RepoItem {
+    let files = (0 ..< changes).map { FileChange(path: "f\($0).txt", kind: .modified, statusCode: ".M") }
+    let status = RepoStatus(
+        branch: BranchStatus(head: branch, commit: "1a2b3c4d5e", upstream: upstream, ahead: ahead, behind: behind),
+        changes: files
+    )
+    var snapshot = RepoSnapshot(status: checking ? nil : status)
+    snapshot.refreshError = refreshError.map { GitError(kind: $0) }
+    snapshot.fetchError = fetchError.map { GitError(kind: $0, command: ["fetch"], exitCode: 128, output: "fatal: nope") }
+    return RepoItem(repository: Repository(path: URL(fileURLWithPath: "/code/\(name)"), displayName: name), snapshot: snapshot)
+}
+
+final class ErrorCopyTests: XCTestCase {
+    func testEveryErrorExplainsWhatFailedAndWhatToDo() {
+        let kinds: [GitError.Kind] = [
+            .gitNotFound, .pathMissing, .notARepository, .authenticationFailed, .sshKeyRejected,
+            .hostKeyVerificationFailed, .networkUnavailable, .remoteRepositoryNotFound, .pushRejected,
+            .mergeConflict(paths: ["a.txt"]), .localChangesWouldBeOverwritten(paths: ["a", "b"]), .divergentBranches,
+            .operationInProgress(.rebase), .noUpstream, .noRemote, .nothingToCommit, .emptyMessage, .indexLocked,
+            .permissionDenied, .hookFailed, .timedOut, .cancelled, .unknown,
+        ]
+        for kind in kinds {
+            let copy = ErrorCopy(GitError(kind: kind), action: .pull, remote: "origin")
+            XCTAssertEqual(copy.title, "Couldn’t pull from origin")
+            XCTAssertTrue(copy.message.hasSuffix("."), "\(kind): a full sentence")
+            // Hoot never speaks in the first person (design README).
+            for word in [" I ", "I’m", " we ", "We "] {
+                XCTAssertFalse(copy.message.contains(word), "\(kind): \(copy.message)")
+            }
+        }
+    }
+
+    func testTitlesNameTheAction() {
+        let error = GitError(kind: .networkUnavailable)
+        XCTAssertEqual(ErrorCopy(error, action: .fetch, remote: "origin").title, "Couldn’t fetch from origin")
+        XCTAssertEqual(ErrorCopy(error, action: .push, remote: "upstream").title, "Couldn’t push to upstream")
+        XCTAssertEqual(ErrorCopy(error, action: nil).title, "Couldn’t read this repository")
+        XCTAssertEqual(ErrorCopy(GitError(kind: .notARepository), action: nil).title, "Not a Git repository")
+    }
+
+    func testSpecificDetailsAreNamed() {
+        XCTAssertEqual(
+            ErrorCopy(GitError(kind: .sshKeyRejected), action: .fetch).message,
+            "The server rejected your SSH key. Check that the key is loaded with `ssh-add -l`, then try again."
+        )
+        XCTAssertTrue(ErrorCopy(GitError(kind: .mergeConflict(paths: ["src/a.ts"])), action: .pull).message
+            .contains("`src/a.ts`"))
+        XCTAssertTrue(ErrorCopy(GitError(kind: .operationInProgress(.cherryPick)), action: .pull).message
+            .hasPrefix("A cherry-pick"))
+    }
+}
+
+final class OverviewPresentationTests: XCTestCase {
+    func testRowShowsTheMostImportantProblem() {
+        XCTAssertEqual(OverviewPresentation.problem(item("a", refreshError: .pathMissing), failure: nil), .unavailable)
+        let fetchFailed = item("b", fetchError: .sshKeyRejected)
+        XCTAssertEqual(
+            OverviewPresentation.rowModel(fetchFailed, failure: nil).problem,
+            .error(title: "Couldn’t fetch from origin")
+        )
+        XCTAssertNil(OverviewPresentation.problem(item("c"), failure: nil))
+    }
+
+    func testFailedPushOrPullClearsOnceThereIsNothingLeftToDo() {
+        let push = ActionFailure(action: .push, error: GitError(kind: .pushRejected))
+        XCTAssertEqual(
+            OverviewPresentation.problem(item("a", ahead: 2), failure: push),
+            .failed(action: .push, error: GitError(kind: .pushRejected))
+        )
+        XCTAssertNil(OverviewPresentation.problem(item("a", ahead: 0), failure: push), "pushed from Terminal meanwhile")
+        let pull = ActionFailure(action: .pull, error: GitError(kind: .divergentBranches))
+        XCTAssertNil(OverviewPresentation.problem(item("a", behind: 0), failure: pull))
+    }
+
+    func testBranchLabels() {
+        XCTAssertEqual(OverviewPresentation.rowModel(item("a", branch: "feat/x"), failure: nil).branch, "feat/x")
+        XCTAssertEqual(OverviewPresentation.rowModel(item("a", branch: nil), failure: nil).branch, "detached at 1a2b3c4")
+        var merging = item("a")
+        merging.snapshot.status?.operationInProgress = .merge
+        XCTAssertEqual(OverviewPresentation.branchLabel(merging.snapshot.status), "main · merging")
+        XCTAssertEqual(OverviewPresentation.rowModel(item("a", checking: true), failure: nil).branch, "")
+    }
+
+    func testBusyLabels() {
+        XCTAssertEqual(OverviewPresentation.busyLabel(item("a", checking: true).snapshot), "Checking…")
+        var pulling = item("a").snapshot
+        pulling.busyAction = .pull
+        XCTAssertEqual(OverviewPresentation.busyLabel(pulling), "Pulling…")
+        XCTAssertNil(OverviewPresentation.busyLabel(item("a").snapshot))
+    }
+
+    func testOwl() {
+        let changes = MenuBarSummary(state: .changes, changedFileCount: 11)
+        XCTAssertEqual(OverviewPresentation.owlState(changes, isLoading: false, hasRepositories: true), .awake)
+        XCTAssertEqual(OverviewPresentation.owlState(changes, isLoading: true, hasRepositories: true), .awake)
+        XCTAssertEqual(
+            OverviewPresentation
+                .owlState(MenuBarSummary(state: .error, changedFileCount: 0), isLoading: false, hasRepositories: true),
+            .error
+        )
+        XCTAssertEqual(
+            OverviewPresentation
+                .owlState(MenuBarSummary(state: .pull, changedFileCount: 0), isLoading: false, hasRepositories: true),
+            .pull
+        )
+        XCTAssertEqual(
+            OverviewPresentation
+                .owlState(MenuBarSummary(state: .clean, changedFileCount: 0), isLoading: false, hasRepositories: false),
+            .asleep
+        )
+        XCTAssertEqual(OverviewPresentation.menuBarLabel(changes, state: .awake), "Hoot, 11 changed files")
+        XCTAssertEqual(
+            OverviewPresentation.menuBarLabel(MenuBarSummary(state: .error, changedFileCount: 1), state: .error),
+            "Hoot, a repository needs attention, 1 changed file"
+        )
+    }
+
+    func testFooterText() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertNil(OverviewPresentation.updatedText(nil, now: now))
+        XCTAssertEqual(OverviewPresentation.updatedText(now.addingTimeInterval(-20), now: now), "just now")
+        XCTAssertEqual(OverviewPresentation.updatedText(now.addingTimeInterval(-125), now: now), "2 min ago")
+        XCTAssertEqual(OverviewPresentation.updatedText(now.addingTimeInterval(-7300), now: now), "2 h ago")
+        XCTAssertEqual(OverviewPresentation.autoFetchText(.fifteenMinutes), "Auto-fetch every 15 min")
+        XCTAssertEqual(OverviewPresentation.autoFetchText(.off), "Auto-fetch off")
+    }
+
+    func testSuccessMessagesStateTheResult() {
+        let behind = item("web", branch: "feat/login", behind: 3).snapshot
+        XCTAssertEqual(
+            OverviewPresentation.successMessage(.pull, name: "web", before: behind, after: nil),
+            "Pulled 3 commits into feat/login."
+        )
+        let ahead = item("api", ahead: 1).snapshot
+        XCTAssertEqual(
+            OverviewPresentation.successMessage(.push, name: "api", before: ahead, after: nil),
+            "Pushed 1 commit to origin/main."
+        )
+        XCTAssertEqual(
+            OverviewPresentation.successMessage(.fetch, name: "api", before: ahead, after: ahead),
+            "api is up to date."
+        )
+        XCTAssertEqual(
+            OverviewPresentation.successMessage(.fetch, name: "web", before: behind, after: behind),
+            "web: 3 incoming commits."
+        )
+    }
+
+    func testScanSummary() {
+        let repo = Repository(path: URL(fileURLWithPath: "/code/a"))
+        XCTAssertEqual(
+            PopoverModel.scanSummary(.init(added: [repo, repo], alreadyAdded: 0, failed: []), folder: "code"),
+            "Added 2 repositories from code."
+        )
+        XCTAssertEqual(
+            PopoverModel.scanSummary(.init(added: [], alreadyAdded: 3, failed: []), folder: "code"),
+            "Every repository in code is already in Hoot."
+        )
+        XCTAssertEqual(
+            PopoverModel.scanSummary(.init(added: [], alreadyAdded: 0, failed: []), folder: "code"),
+            "No Git repositories found in code."
+        )
+    }
+}
+
+/// Keyboard order with a store whose saved repositories haven't been read yet (no Git needed).
+@MainActor
+final class PopoverModelKeyboardTests: XCTestCase {
+    private var directory: URL!
+
+    override func setUp() async throws {
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() async throws {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    private func makeModel(_ names: [String]) throws -> PopoverModel {
+        let persistence = RepositoryPersistence(fileURL: directory.appendingPathComponent("repositories.json"))
+        try persistence.save(names.map { Repository(path: directory.appendingPathComponent($0)) })
+        let runner = try XCTUnwrap(GitRunner(preferredPath: nil))
+        let store = RepositoryStore(runner: runner, persistence: persistence, watchesFiles: false)
+        store.loadSaved()
+        return PopoverModel(store: store)
+    }
+
+    func testArrowsMoveBetweenSearchAndRows() throws {
+        let model = try makeModel(["a", "b"])
+        let ids = model.visibleItems.map(\.id)
+        model.focus = .search
+        model.moveFocus(by: 1)
+        XCTAssertEqual(model.focus, .row(ids[0]))
+        model.moveFocus(by: 1)
+        XCTAssertEqual(model.focus, .row(ids[1]))
+        model.moveFocus(by: 1)
+        XCTAssertEqual(model.focus, .row(ids[1]), "stays on the last row")
+        model.moveFocus(by: -1)
+        model.moveFocus(by: -1)
+        XCTAssertEqual(model.focus, .search, "↑ from the first row returns to search")
+    }
+
+    func testEscapeOrder() throws {
+        let model = try makeModel(["a", "b"])
+        let first = try XCTUnwrap(model.visibleItems.first).id
+        model.focus = .search
+        model.searchText = "a"
+        XCTAssertTrue(model.handleEscape())
+        XCTAssertEqual(model.searchText, "", "1. clears the search")
+        XCTAssertTrue(model.handleEscape())
+        XCTAssertEqual(model.focus, .row(first), "2. leaves the field")
+        model.expandedID = first
+        XCTAssertTrue(model.handleEscape())
+        XCTAssertNil(model.expandedID, "3. collapses the expanded repository")
+        XCTAssertFalse(model.handleEscape(), "4. closes the popover")
+    }
+
+    func testSearchOrFilterChangeCollapses() throws {
+        let model = try makeModel(["a"])
+        model.expandedID = model.visibleItems.first?.id
+        model.filter = .changed
+        XCTAssertNil(model.expandedID)
+    }
+
+    func testCheckingRowsDoNotExpand() throws {
+        let model = try makeModel(["a"])
+        let id = try XCTUnwrap(model.visibleItems.first).id
+        model.toggleExpanded(id)
+        XCTAssertNil(model.expandedID, "still Checking…")
+    }
+
+    func testWithoutGitTheOwlShowsAnError() {
+        XCTAssertEqual(PopoverModel(store: nil).owlState, .error)
+    }
+}

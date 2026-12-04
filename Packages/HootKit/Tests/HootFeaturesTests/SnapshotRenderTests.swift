@@ -14,7 +14,7 @@ final class SnapshotRenderTests: XCTestCase {
         )
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
-            let view = PopoverRootView(model: PopoverModel(onOpenSettings: {}))
+            let view = PopoverRootView(model: PopoverModel(store: nil))
                 // The real panel uses a translucent material; render on the opaque fallback colour.
                 .background(scheme == .dark ? Color(white: 0.125) : Color(white: 0.96))
                 .environment(\.colorScheme, scheme)
