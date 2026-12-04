@@ -131,6 +131,51 @@ final class RepositoryStoreTests: XCTestCase {
         XCTAssertEqual(names(third.items), ["two"])
     }
 
+    func testSavedRepositoriesShowAsCheckingUntilRefreshed() async throws {
+        let repo = try await fixture.makeRepo("one")
+        let first = makeStore()
+        await first.start()
+        try await first.add(repo)
+        first.stop()
+
+        let second = makeStore()
+        second.loadSaved()
+        XCTAssertEqual(names(second.items), ["one"])
+        XCTAssertTrue(second.isLoading, "listed before any status arrives (R10)")
+        await second.start()
+        defer { second.stop() }
+        XCTAssertFalse(second.isLoading)
+        XCTAssertEqual(second.items.count, 1, "start doesn't list them twice")
+    }
+
+    func testLocateMovesAMissingRepositoryToItsNewFolder() async throws {
+        let repo = try await fixture.makeRepo("old-name")
+        try fixture.write("x\n", to: "new.txt", in: repo)
+        let store = makeStore()
+        await store.start()
+        defer { store.stop() }
+        let added = try await store.add(repo)
+        let moved = fixture.url("new-name")
+        try FileManager.default.moveItem(at: repo, to: moved)
+        await store.refresh(added.id)
+        XCTAssertEqual(store.items.first?.snapshot.refreshError?.kind, .pathMissing)
+
+        let plain = fixture.url("plain")
+        try FileManager.default.createDirectory(at: plain, withIntermediateDirectories: true)
+        await assertGitError(.notARepository) { try await store.relocate(added.id, to: plain) }
+
+        try await store.relocate(added.id, to: moved)
+        let item = try XCTUnwrap(store.items.first)
+        XCTAssertEqual(item.id, added.id)
+        XCTAssertEqual(item.repository.displayName, "new-name", "a name taken from the folder follows it")
+        XCTAssertNil(item.snapshot.error)
+        XCTAssertEqual(item.snapshot.changedFileCount, 1)
+
+        let reloaded = makeStore()
+        reloaded.loadSaved()
+        XCTAssertEqual(try realPath(XCTUnwrap(reloaded.items.first).repository.path.path), realPath(moved.path))
+    }
+
     func testAddingTwiceOrFromSubfolderKeepsOneEntry() async throws {
         let repo = try await fixture.makeRepo()
         try fixture.write("x\n", to: "src/deep/file.txt", in: repo)
