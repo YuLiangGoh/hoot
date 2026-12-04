@@ -20,6 +20,8 @@ jobs:
         run: swiftlint --strict --reporter github-actions-logging
       - name: SwiftFormat
         run: swiftformat --lint .
+      - name: Generated tokens are current
+        run: swift scripts/gen-tokens.swift --check
 
   test:
     runs-on: macos-latest

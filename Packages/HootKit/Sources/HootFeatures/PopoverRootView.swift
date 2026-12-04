@@ -7,6 +7,7 @@ import SwiftUI
 public struct PopoverRootView: View {
     @Bindable private var model: PopoverModel
     @FocusState private var searchFocused: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     public init(model: PopoverModel) {
         self.model = model
@@ -17,7 +18,7 @@ public struct PopoverRootView: View {
             header
             Divider().overlay(HootColor.separator)
             searchField
-                .padding(.horizontal, HootMetrics.contentPadding)
+                .padding(.horizontal, HootSpace.s14)
                 .padding(.vertical, 10)
             emptyState
                 .frame(maxWidth: .infinity)
@@ -25,8 +26,10 @@ public struct PopoverRootView: View {
             Divider().overlay(HootColor.separator)
             footer
         }
-        .frame(width: HootMetrics.popoverWidth)
-        .frame(maxHeight: HootMetrics.popoverMaxHeight)
+        .frame(width: HootSize.popoverWidth)
+        .frame(maxHeight: HootSize.popoverMaxHeight)
+        // The panel draws the translucent material; with Reduce Transparency, cover it with the opaque ground.
+        .background(reduceTransparency ? HootColor.background : .clear)
         .onChange(of: model.openCount, initial: true) { searchFocused = true }
     }
 
@@ -47,8 +50,8 @@ public struct PopoverRootView: View {
                 .accessibilityIdentifier("settings-button")
                 .keyboardShortcut(",", modifiers: .command)
         }
-        .padding(.horizontal, HootMetrics.contentPadding)
-        .frame(height: HootMetrics.headerHeight)
+        .padding(.horizontal, HootSpace.s14)
+        .frame(height: HootSize.headerHeight)
     }
 
     private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -76,10 +79,10 @@ public struct PopoverRootView: View {
                 .font(.system(size: 13))
         }
         .padding(.horizontal, 8)
-        .frame(height: HootMetrics.controlHeight)
-        .background(HootColor.surface, in: RoundedRectangle(cornerRadius: HootMetrics.radiusSmall))
+        .frame(height: HootSize.controlHeight)
+        .background(HootColor.surface, in: RoundedRectangle(cornerRadius: HootRadius.sm))
         .overlay(
-            RoundedRectangle(cornerRadius: HootMetrics.radiusSmall)
+            RoundedRectangle(cornerRadius: HootRadius.sm)
                 .strokeBorder(HootColor.controlBorder, lineWidth: 0.5)
         )
     }
@@ -112,7 +115,7 @@ public struct PopoverRootView: View {
                 .accessibilityIdentifier("git-summary")
             Spacer()
         }
-        .padding(.horizontal, HootMetrics.contentPadding)
+        .padding(.horizontal, HootSpace.s14)
         .frame(height: 30)
     }
 }

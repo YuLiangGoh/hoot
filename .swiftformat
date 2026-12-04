@@ -6,4 +6,4 @@
 --commas always
 --stripunusedargs closure-only
 --header ignore
---exclude Packages/HootKit/.build
+--exclude Packages/HootKit/.build,Packages/HootKit/Sources/HootDesign/Generated

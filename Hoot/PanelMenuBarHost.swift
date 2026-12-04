@@ -99,7 +99,7 @@ final class PopoverPanel: NSPanel {
 
     init() {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: HootMetrics.popoverWidth, height: 200),
+            contentRect: NSRect(x: 0, y: 0, width: HootSize.popoverWidth, height: 200),
             styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
             backing: .buffered,
             defer: true
@@ -134,7 +134,7 @@ final class PopoverPanel: NSPanel {
         material.blendingMode = .behindWindow
         material.state = .active
         material.wantsLayer = true
-        material.layer?.cornerRadius = HootMetrics.radiusLarge
+        material.layer?.cornerRadius = HootRadius.lg
         material.layer?.masksToBounds = true
 
         let hosting = NSHostingView(rootView: view)
@@ -155,8 +155,8 @@ final class PopoverPanel: NSPanel {
         guard let hostingView else { return }
         let fitting = hostingView.fittingSize
         let size = NSSize(
-            width: HootMetrics.popoverWidth,
-            height: min(fitting.height, HootMetrics.popoverMaxHeight)
+            width: HootSize.popoverWidth,
+            height: min(fitting.height, HootSize.popoverMaxHeight)
         )
         setContentSize(size)
     }

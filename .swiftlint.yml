@@ -4,6 +4,7 @@ included:
   - Packages/HootKit/Tests
 excluded:
   - Packages/HootKit/.build
+  - Packages/HootKit/Sources/HootDesign/Generated  # written by scripts/gen-tokens.swift
 disabled_rules:
   - todo                 # TODO(Phase n) markers are intentional while building in phases
   - trailing_comma       # SwiftFormat owns comma style
