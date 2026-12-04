@@ -21,6 +21,7 @@ let package = Package(
         .target(name: "HootTestSupport", dependencies: ["HootGit"], path: "Tests/HootTestSupport"),
         .testTarget(name: "HootGitTests", dependencies: ["HootGit", "HootTestSupport"]),
         .testTarget(name: "HootCoreTests", dependencies: ["HootCore", "HootTestSupport"]),
+        .testTarget(name: "HootDesignTests", dependencies: ["HootDesign"]),
         .testTarget(name: "HootFeaturesTests", dependencies: ["HootFeatures"]),
     ]
 )

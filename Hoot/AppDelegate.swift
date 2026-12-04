@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import HootDesign
 import HootFeatures
 import SwiftUI
 
@@ -12,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panelHost: PanelMenuBarHost?
     private var hotKey: GlobalHotKey?
     private var settingsWindow: NSWindow?
+    private var galleryWindow: NSWindow?
 
     func applicationDidFinishLaunching(_: Notification) {
         panelHost = PanelMenuBarHost(model: popoverModel)
@@ -24,7 +26,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if ProcessInfo.processInfo.arguments.contains("-HootOpenPopoverOnLaunch") {
             panelHost?.open()
         }
+        #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-HootDesignGallery") {
+                showDesignGallery()
+            }
+        #endif
     }
+
+    #if DEBUG
+        /// Every design-system component in Light and Dark, to compare with doc/Hoot/components/*/preview.html.
+        func showDesignGallery() {
+            if galleryWindow == nil {
+                let window = NSWindow(contentViewController: NSHostingController(rootView: HootGallery()))
+                window.title = "Hoot Design Gallery"
+                window.identifier = NSUserInterfaceItemIdentifier("design-gallery")
+                window.styleMask = [.titled, .closable, .resizable, .miniaturizable]
+                window.isReleasedWhenClosed = false
+                window.setContentSize(NSSize(width: GallerySectionView.width, height: 900))
+                window.center()
+                galleryWindow = window
+            }
+            NSApp.activate()
+            galleryWindow?.makeKeyAndOrderFront(nil)
+        }
+    #endif
 
     /// Opens Settings as a plain window we own.
     ///

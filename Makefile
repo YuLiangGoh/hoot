@@ -1,4 +1,4 @@
-.PHONY: project build test uitest lint format run clean
+.PHONY: project build test uitest lint format run clean tokens gallery design-previews
 
 project:            ## Generate Hoot.xcodeproj from project.yml
 	xcodegen generate
@@ -10,9 +10,19 @@ build: project      ## Build the app (unsigned, Debug)
 test:               ## Run package unit tests
 	swift test --package-path Packages/HootKit
 
-lint:               ## Lint and check formatting
+lint:               ## Lint, check formatting, check generated tokens are current
 	swiftlint --strict
 	swiftformat --lint .
+	swift scripts/gen-tokens.swift --check
+
+tokens:             ## Regenerate HootDesign tokens from doc/Hoot/tokens.json
+	swift scripts/gen-tokens.swift
+
+gallery: build      ## Open the debug design gallery (every component, Light and Dark)
+	open build/Build/Products/Debug/Hoot.app --args -HootDesignGallery
+
+design-previews:    ## Render the design's HTML previews to build/design-previews (needs Chrome)
+	scripts/render-design-previews.sh
 
 format:             ## Apply formatting
 	swiftformat .

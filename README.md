@@ -24,7 +24,9 @@ brew install xcodegen swiftlint swiftformat
 make run      # generate the Xcode project, build, and launch Hoot
 make test     # unit tests (real git, temp repos)
 make uitest   # UI tests that drive the real app
-make lint     # SwiftLint --strict + SwiftFormat check
+make lint     # SwiftLint --strict + SwiftFormat check + generated tokens are current
+make tokens   # regenerate design tokens from doc/Hoot/tokens.json
+make gallery  # open the debug design gallery (every component, Light and Dark)
 ```
 
 `Hoot.xcodeproj` is generated from `project.yml` and isn't committed. Run `make project` after changing `project.yml` or adding files.
