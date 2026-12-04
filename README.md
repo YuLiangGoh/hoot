@@ -27,6 +27,7 @@ make uitest   # UI tests that drive the real app
 make lint     # SwiftLint --strict + SwiftFormat check + generated tokens are current
 make tokens   # regenerate design tokens from doc/Hoot/tokens.json
 make gallery  # open the debug design gallery (every component, Light and Dark)
+make demo     # open the popover with fixture repositories (SCENARIO=mixed|clean|empty|loading)
 ```
 
 `Hoot.xcodeproj` is generated from `project.yml` and isn't committed. Run `make project` after changing `project.yml` or adding files.
