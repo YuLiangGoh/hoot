@@ -1,0 +1,3 @@
+# Tests only: implicitly unwrapped fixtures set in setUp() are the standard XCTest pattern.
+disabled_rules:
+  - implicitly_unwrapped_optional

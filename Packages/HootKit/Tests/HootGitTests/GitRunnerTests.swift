@@ -60,6 +60,20 @@ final class GitRunnerTests: XCTestCase {
         XCTAssertLessThan(ContinuousClock.now - start, .seconds(3))
     }
 
+    func testTimeoutAlsoKillsChildrenHoldingThePipes() async throws {
+        // Like `git fetch` running `sh -c ssh …`: the grandchild inherits stdout/stderr.
+        let start = ContinuousClock.now
+        do {
+            _ = try await runner.run(
+                ["-c", "alias.hang=!sh -c 'sleep 30 & sleep 30; wait'", "hang"],
+                in: tempDir,
+                timeout: .milliseconds(300)
+            )
+            XCTFail("Expected a timeout")
+        } catch GitRunnerError.timedOut {}
+        XCTAssertLessThan(ContinuousClock.now - start, .seconds(3), "returned without waiting for the children")
+    }
+
     func testCancellationTerminatesGit() async throws {
         let runner = runner
         let dir = tempDir

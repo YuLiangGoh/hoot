@@ -1,0 +1,164 @@
+import Foundation
+
+/// The kind of change shown for a file. Maps to the M / A / D / ? markers in the design,
+/// plus renames and unresolved conflicts.
+public enum ChangeKind: String, Sendable, Equatable, CaseIterable {
+    case modified = "M"
+    case added = "A"
+    case deleted = "D"
+    case renamed = "R"
+    case untracked = "?"
+    case conflicted = "U"
+}
+
+/// One changed file, combining what's staged and what's in the working tree,
+/// compared with `HEAD`. Hoot has no staging step, so the split doesn't matter to the UI.
+public struct FileChange: Sendable, Equatable, Identifiable {
+    /// Path relative to the repository root.
+    public let path: String
+    /// The old path, for renames.
+    public let originalPath: String?
+    public let kind: ChangeKind
+    /// Raw two-letter porcelain status (index, worktree), e.g. "M.", ".M", "A.", "??".
+    public let statusCode: String
+    public var additions: Int?
+    public var deletions: Int?
+    public var isBinary: Bool
+
+    public var id: String {
+        path
+    }
+
+    /// Every path the change touches. Selecting a rename for commit must include both.
+    public var allPaths: [String] {
+        [originalPath, path].compactMap(\.self)
+    }
+
+    public init(
+        path: String,
+        originalPath: String? = nil,
+        kind: ChangeKind,
+        statusCode: String,
+        additions: Int? = nil,
+        deletions: Int? = nil,
+        isBinary: Bool = false
+    ) {
+        self.path = path
+        self.originalPath = originalPath
+        self.kind = kind
+        self.statusCode = statusCode
+        self.additions = additions
+        self.deletions = deletions
+        self.isBinary = isBinary
+    }
+}
+
+/// Branch and tracking information from `git status --branch`.
+public struct BranchStatus: Sendable, Equatable {
+    /// Branch name, or `nil` when HEAD is detached.
+    public var head: String?
+    /// Current commit, or `nil` before the first commit.
+    public var commit: String?
+    /// Upstream, e.g. "origin/main", or `nil` when not tracking anything.
+    public var upstream: String?
+    public var ahead: Int
+    public var behind: Int
+
+    public var isDetached: Bool {
+        head == nil && commit != nil
+    }
+
+    public var isInitial: Bool {
+        commit == nil
+    }
+
+    public var hasUpstream: Bool {
+        upstream != nil
+    }
+
+    public init(head: String? = nil, commit: String? = nil, upstream: String? = nil, ahead: Int = 0, behind: Int = 0) {
+        self.head = head
+        self.commit = commit
+        self.upstream = upstream
+        self.ahead = ahead
+        self.behind = behind
+    }
+}
+
+/// A multi-step Git operation left unfinished in the repository.
+public enum RepoOperation: String, Sendable, Equatable {
+    case merge
+    case rebase
+    case cherryPick = "cherry-pick"
+    case revert
+    case bisect
+}
+
+/// Everything the UI needs about a repository's local state.
+public struct RepoStatus: Sendable, Equatable {
+    public var branch: BranchStatus
+    public var changes: [FileChange]
+    public var operationInProgress: RepoOperation?
+
+    public var hasChanges: Bool {
+        !changes.isEmpty
+    }
+
+    public var hasConflicts: Bool {
+        changes.contains { $0.kind == .conflicted }
+    }
+
+    public init(branch: BranchStatus, changes: [FileChange], operationInProgress: RepoOperation? = nil) {
+        self.branch = branch
+        self.changes = changes
+        self.operationInProgress = operationInProgress
+    }
+}
+
+/// One commit in the History tab.
+public struct Commit: Sendable, Equatable, Identifiable {
+    public let hash: String
+    public let shortHash: String
+    public let subject: String
+    public let authorName: String
+    public let authorEmail: String
+    public let date: Date
+    /// `false` for local commits that no remote has yet (highlighted in the UI).
+    public var isPushed: Bool
+
+    public var id: String {
+        hash
+    }
+
+    public init(
+        hash: String,
+        shortHash: String,
+        subject: String,
+        authorName: String,
+        authorEmail: String,
+        date: Date,
+        isPushed: Bool = true
+    ) {
+        self.hash = hash
+        self.shortHash = shortHash
+        self.subject = subject
+        self.authorName = authorName
+        self.authorEmail = authorEmail
+        self.date = date
+        self.isPushed = isPushed
+    }
+}
+
+/// The History tab's data: recent commits plus where the upstream points.
+public struct RepoHistory: Sendable, Equatable {
+    public var commits: [Commit]
+    /// Upstream name and the commit it points at, for the `origin/main` marker.
+    public var upstream: String?
+    public var upstreamCommit: String?
+
+    public init(commits: [Commit], upstream: String? = nil, upstreamCommit: String? = nil) {
+        self.commits = commits
+        self.upstream = upstream
+        self.upstreamCommit = upstreamCommit
+    }
+}
