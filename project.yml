@@ -4,7 +4,7 @@ name: Hoot
 options:
   bundleIdPrefix: io.github.yulianggoh
   deploymentTarget:
-    macOS: "13.0"
+    macOS: "15.0"
   createIntermediateGroups: true
   developmentLanguage: en
 settings:
@@ -49,11 +49,27 @@ targets:
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "-" # ad-hoc until a Developer ID is set up (Phase 9)
         COMBINE_HIDPI_IMAGES: YES
+  HootUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: HootUITests
+    dependencies:
+      - target: Hoot
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.yulianggoh.hoot.uitests
+        TEST_TARGET_NAME: Hoot
+        CODE_SIGN_IDENTITY: "-"
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   Hoot:
     build:
       targets:
         Hoot: all
+    test:
+      targets:
+        - HootUITests
     run:
       config: Debug
     archive:

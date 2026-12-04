@@ -1,5 +1,3 @@
-import HootCore
-import HootFeatures
 import SwiftUI
 
 @main
@@ -7,14 +5,10 @@ struct HootApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        // Spike A, option "extra": SwiftUI MenuBarExtra. Only inserted when selected.
-        MenuBarExtra(isInserted: .constant(appDelegate.hostKind == .extra)) {
-            PopoverRootView(model: appDelegate.popoverModel)
-                .onAppear { appDelegate.popoverModel.popoverDidOpen() }
-        } label: {
-            Image(systemName: "bird")
-                .accessibilityLabel("Hoot")
+        // The popover and Settings are AppKit-hosted (see PanelMenuBarHost and AppDelegate),
+        // so the app declares no SwiftUI windows. A scene is still required; this one never shows.
+        Settings {
+            EmptyView()
         }
-        .menuBarExtraStyle(.window)
     }
 }

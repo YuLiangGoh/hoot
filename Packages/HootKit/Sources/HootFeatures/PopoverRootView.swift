@@ -2,12 +2,10 @@ import HootCore
 import HootDesign
 import SwiftUI
 
-/// Phase 0 popover: header, search field and the "No repositories yet" empty state.
-///
-/// It exists to prove the menu bar host (Spike A): sizing, focus, Esc, Settings and
-/// vibrancy. The real Overview arrives in Phase 4.
+/// Placeholder popover: header, search field and the "No repositories yet" empty state.
+/// The real Overview arrives in Phase 4.
 public struct PopoverRootView: View {
-    @ObservedObject private var model: PopoverModel
+    @Bindable private var model: PopoverModel
     @FocusState private var searchFocused: Bool
 
     public init(model: PopoverModel) {
@@ -29,7 +27,7 @@ public struct PopoverRootView: View {
         }
         .frame(width: HootMetrics.popoverWidth)
         .frame(maxHeight: HootMetrics.popoverMaxHeight)
-        .onReceive(model.focusSearchRequests) { searchFocused = true }
+        .onChange(of: model.openCount, initial: true) { searchFocused = true }
     }
 
     private var header: some View {
@@ -46,6 +44,7 @@ public struct PopoverRootView: View {
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(model.isRefreshing)
             iconButton("gearshape", label: "Settings", action: model.openSettings)
+                .accessibilityIdentifier("settings-button")
                 .keyboardShortcut(",", modifiers: .command)
         }
         .padding(.horizontal, HootMetrics.contentPadding)
@@ -73,6 +72,7 @@ public struct PopoverRootView: View {
             TextField("Search repositories", text: $model.searchText)
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
+                .accessibilityIdentifier("search-field")
                 .font(.system(size: 13))
         }
         .padding(.horizontal, 8)
@@ -109,10 +109,8 @@ public struct PopoverRootView: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .help(model.gitSummary)
+                .accessibilityIdentifier("git-summary")
             Spacer()
-            Text(model.hostLabel)
-                .font(.system(size: 11))
-                .foregroundStyle(HootColor.textTertiary)
         }
         .padding(.horizontal, HootMetrics.contentPadding)
         .frame(height: 30)

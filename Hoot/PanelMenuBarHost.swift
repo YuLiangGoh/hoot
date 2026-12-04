@@ -3,10 +3,10 @@ import HootDesign
 import HootFeatures
 import SwiftUI
 
-/// Spike A, option "panel": an `NSStatusItem` that shows a borderless `NSPanel` hosting SwiftUI.
+/// The menu bar item: an `NSStatusItem` that shows a borderless `NSPanel` hosting SwiftUI.
 ///
-/// Unlike `MenuBarExtra`, this can be opened and closed from code (global hotkey),
-/// and we control focus, Esc, sizing and the material.
+/// Chosen over SwiftUI `MenuBarExtra` in Phase 0 (Spike A): `MenuBarExtra` can't be opened
+/// from code, which the global hotkey needs, and gives no control over focus, Esc or sizing.
 @MainActor
 final class PanelMenuBarHost: NSObject {
     private let model: PopoverModel
@@ -27,6 +27,7 @@ final class PanelMenuBarHost: NSObject {
             button.target = self
             button.action = #selector(statusItemClicked)
             button.sendAction(on: [.leftMouseDown, .rightMouseDown])
+            button.setAccessibilityIdentifier("hoot-status-item")
         }
 
         panel.setContent(PopoverRootView(model: model))
@@ -57,21 +58,26 @@ final class PanelMenuBarHost: NSObject {
     }
 
     func open() {
-        guard let button = statusItem.button, let buttonWindow = button.window else { return }
         panel.layoutToFit()
-        let buttonFrame = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        let screen = buttonWindow.screen ?? NSScreen.main
-        let visible = screen?.visibleFrame ?? .zero
-        var origin = NSPoint(
-            x: buttonFrame.midX - panel.frame.width / 2,
-            y: buttonFrame.minY - panel.frame.height - 4
-        )
-        // Keep the whole panel on screen.
-        origin.x = min(max(origin.x, visible.minX + 8), visible.maxX - panel.frame.width - 8)
+        let anchor = statusItemFrame()
+        let screen = anchor.flatMap { frame in NSScreen.screens.first { $0.frame.intersects(frame) } }
+            ?? NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
+            ?? NSScreen.main
+        guard let screen else { return }
+        let origin = PopoverPlacement.origin(size: panel.frame.size, anchor: anchor, visibleFrame: screen.visibleFrame)
         panel.setFrameOrigin(origin)
-        button.highlight(true)
+        statusItem.button?.highlight(anchor != nil)
         panel.makeKeyAndOrderFront(nil)
         model.popoverDidOpen()
+    }
+
+    /// The menu bar icon's frame on screen, or `nil` if macOS is hiding it
+    /// (for example behind the notch when the menu bar is full).
+    private func statusItemFrame() -> NSRect? {
+        guard let button = statusItem.button, let window = button.window, let screen = window.screen else { return nil }
+        let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
+        let isOnScreen = window.isVisible && window.occlusionState.contains(.visible)
+        return PopoverPlacement.isUsableAnchor(window.frame, isOnScreen: isOnScreen, screenFrame: screen.frame) ? frame : nil
     }
 
     func close() {

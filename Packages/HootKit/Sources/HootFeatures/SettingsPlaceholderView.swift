@@ -1,4 +1,3 @@
-import HootCore
 import SwiftUI
 
 /// Phase 0 Settings window content. Proves the window opens in front of other apps
@@ -11,9 +10,6 @@ public struct SettingsPlaceholderView: View {
             Text("Settings")
                 .font(.title2.weight(.semibold))
             Text("General, Appearance, Repositories and Git & Refresh arrive in Phase 7.")
-                .foregroundStyle(.secondary)
-            Text("Menu bar host: \(MenuBarHostKind.current().rawValue)")
-                .font(.callout.monospaced())
                 .foregroundStyle(.secondary)
         }
         .padding(24)

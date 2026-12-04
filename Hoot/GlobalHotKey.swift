@@ -7,7 +7,7 @@ import Carbon.HIToolbox
 @MainActor
 final class GlobalHotKey {
     // Only touched in init and deinit; `nonisolated(unsafe)` lets the plain deinit release them
-    // without `isolated deinit`, which needs a newer OS runtime than macOS 13.
+    // without `isolated deinit`, which needs macOS 15.4+ at runtime.
     private nonisolated(unsafe) var hotKeyRef: EventHotKeyRef?
     private nonisolated(unsafe) var handlerRef: EventHandlerRef?
     private let action: () -> Void

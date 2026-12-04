@@ -20,13 +20,4 @@ final class GitEnvironmentTests: XCTestCase {
             return XCTFail("Expected failure, got \(environment.status)")
         }
     }
-
-    func testMenuBarHostDefaultsToPanel() throws {
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "HootCoreTests-\(UUID().uuidString)"))
-        XCTAssertEqual(MenuBarHostKind.current(defaults), .panel)
-        defaults.set("extra", forKey: MenuBarHostKind.defaultsKey)
-        XCTAssertEqual(MenuBarHostKind.current(defaults), .extra)
-        defaults.set("bogus", forKey: MenuBarHostKind.defaultsKey)
-        XCTAssertEqual(MenuBarHostKind.current(defaults), .panel)
-    }
 }

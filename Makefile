@@ -1,4 +1,4 @@
-.PHONY: project build test lint format run clean
+.PHONY: project build test uitest lint format run clean
 
 project:            ## Generate Hoot.xcodeproj from project.yml
 	xcodegen generate
@@ -22,3 +22,7 @@ run: build          ## Build and launch the app
 
 clean:
 	rm -rf build Packages/HootKit/.build Hoot.xcodeproj
+
+uitest: project     ## Run UI tests against the real app (needs UI automation permission)
+	xcodebuild -project Hoot.xcodeproj -scheme Hoot -destination 'platform=macOS' \
+		-derivedDataPath build test

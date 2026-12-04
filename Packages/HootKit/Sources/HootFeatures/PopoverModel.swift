@@ -1,24 +1,20 @@
-import Combine
 import Foundation
 import HootCore
+import Observation
 
-/// State and actions for the Phase 0 popover.
-///
-/// Uses `ObservableObject` rather than `@Observable` because the deployment target is macOS 13.
+/// State and actions for the popover.
 @MainActor
-public final class PopoverModel: ObservableObject {
-    @Published public var searchText = ""
-    @Published public private(set) var gitSummary = "Checking Git…"
-    @Published public private(set) var isRefreshing = false
+@Observable
+public final class PopoverModel {
+    public var searchText = ""
+    public private(set) var gitSummary = "Checking Git…"
+    public private(set) var isRefreshing = false
+    /// Incremented each time the popover opens, so the view can focus the search field.
+    public private(set) var openCount = 0
 
-    public let hostLabel: String
-    /// Fires when the popover opens, so the view can focus the search field.
-    public let focusSearchRequests = PassthroughSubject<Void, Never>()
+    @ObservationIgnored private let onOpenSettings: () -> Void
 
-    private let onOpenSettings: () -> Void
-
-    public init(hostKind: MenuBarHostKind, onOpenSettings: @escaping () -> Void) {
-        hostLabel = "Host: \(hostKind.rawValue)"
+    public init(onOpenSettings: @escaping () -> Void) {
         self.onOpenSettings = onOpenSettings
     }
 
@@ -37,7 +33,7 @@ public final class PopoverModel: ObservableObject {
     }
 
     public func popoverDidOpen() {
-        focusSearchRequests.send()
+        openCount += 1
     }
 
     /// Esc handling. Returns `true` when Esc was consumed (search cleared) and the popover should stay open.

@@ -5,7 +5,7 @@ import PackageDescription
 /// HootFeatures → HootDesign + HootCore → HootGit
 let package = Package(
     name: "HootKit",
-    platforms: [.macOS(.v13)],
+    platforms: [.macOS(.v15)],
     products: [
         .library(name: "HootGit", targets: ["HootGit"]),
         .library(name: "HootCore", targets: ["HootCore"]),
@@ -19,5 +19,6 @@ let package = Package(
         .target(name: "HootFeatures", dependencies: ["HootCore", "HootDesign"]),
         .testTarget(name: "HootGitTests", dependencies: ["HootGit"]),
         .testTarget(name: "HootCoreTests", dependencies: ["HootCore"]),
+        .testTarget(name: "HootFeaturesTests", dependencies: ["HootFeatures"]),
     ]
 )
