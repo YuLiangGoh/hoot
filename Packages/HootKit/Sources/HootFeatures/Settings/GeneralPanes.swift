@@ -12,7 +12,7 @@ struct GeneralPane: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Open Hoot when you log in", isOn: Binding(get: { loginStatus != .disabled }, set: setLogin))
+                Toggle("Open Hoot when you log in", isOn: Binding(get: { loginStatus != .disabled }, set: { setLogin($0) }))
                     .accessibilityIdentifier("launch-at-login")
                 if loginStatus == .requiresApproval {
                     HStack {
