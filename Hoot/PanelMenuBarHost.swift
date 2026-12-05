@@ -58,7 +58,7 @@ final class PanelMenuBarHost: NSObject {
     private func install(_ model: PopoverModel) {
         panel.setContent(PopoverRootView(model: model) { [weak self] height in
             // Resizing the window from inside SwiftUI's layout pass can leave it laid out for the old size.
-            DispatchQueue.main.async { self?.panel.setHeight(height) }
+            DispatchQueue.main.async { self?.panel.contentHeightDidChange(height) }
         })
         panel.onEscape = { [weak self] in
             guard let self else { return }
@@ -148,8 +148,13 @@ final class PanelMenuBarHost: NSObject {
     /// Runs an app-modal picker or alert above the popover, keeping the popover open behind it.
     private func presentModal<T>(_ body: () -> T) -> T {
         isPresentingModal = true
-        NSApp.activate()
+        // The popover is a non-activating panel, so Hoot is usually not the active app here. The
+        // cooperative `activate()` would leave the picker behind the app in front; a picker the user
+        // asked for must come forward. The popover also drops below the picker's modal level.
+        NSApp.activate(ignoringOtherApps: true)
+        panel.level = .floating
         let result = body()
+        panel.level = .popUpMenu
         isPresentingModal = false
         if isOpen {
             panel.makeKeyAndOrderFront(nil)
@@ -195,6 +200,9 @@ extension PanelMenuBarHost: PopoverHost {
 final class PopoverPanel: NSPanel {
     var onEscape: (() -> Void)?
     private var hostingView: NSView?
+    /// The height SwiftUI last reported. SwiftUI reports only changes, so a popover whose content
+    /// never changes after launch (no repositories yet) must reuse it each time it opens.
+    private var contentHeight: CGFloat?
 
     init() {
         super.init(
@@ -256,7 +264,15 @@ final class PopoverPanel: NSPanel {
     /// Sizes the panel to its SwiftUI content before it opens.
     func layoutToFit() {
         guard let hostingView else { return }
-        setHeight(hostingView.fittingSize.height)
+        hostingView.layoutSubtreeIfNeeded()
+        if let contentHeight {
+            setHeight(contentHeight)
+        }
+    }
+
+    func contentHeightDidChange(_ height: CGFloat) {
+        contentHeight = height
+        setHeight(height)
     }
 
     /// Changes the height while keeping the top edge under the menu bar.
