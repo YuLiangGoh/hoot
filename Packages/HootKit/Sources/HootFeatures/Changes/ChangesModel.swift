@@ -32,12 +32,22 @@ public enum PendingAction: Equatable, Sendable {
 /// Why Commit is disabled, shown as its tooltip.
 public enum CommitBlocker: Equatable, Sendable {
     case noFilesSelected, emptyMessage, busy
+    /// Rebases are continued or aborted outside Hoot.
+    case rebaseInProgress
+    /// A merge, cherry-pick or revert can only be committed whole.
+    case mustIncludeAll(RepoOperation)
+    /// A selected file still has conflict markers.
+    case unresolvedConflicts(path: String)
 
     public var hint: String {
         switch self {
         case .noFilesSelected: "Select at least one file to commit."
         case .emptyMessage: "Write a commit message first."
         case .busy: "Wait for the current action to finish."
+        case .rebaseInProgress: "A rebase is in progress. Continue or abort it in your editor or Terminal."
+        case let .mustIncludeAll(operation): "A \(operation.displayName) commit includes every file. Select all files."
+        case let .unresolvedConflicts(path):
+            "\((path as NSString).lastPathComponent) still has conflict markers. Resolve them first."
         }
     }
 }
@@ -86,8 +96,21 @@ public extension PopoverModel {
         if !canStart(item) {
             return .busy
         }
-        if selectedChanges(item).isEmpty {
+        let operation = item.snapshot.status?.operationInProgress
+        if operation == .rebase {
+            return .rebaseInProgress
+        }
+        let selected = selectedChanges(item)
+        if selected.isEmpty {
             return .noFilesSelected
+        }
+        if let operation, operation != .bisect, selected.count < item.snapshot.changedFileCount {
+            return .mustIncludeAll(operation)
+        }
+        if let conflicted = selected.first(where: {
+            $0.kind == .conflicted && ConflictMarkers.present(in: item.repository.path.appendingPathComponent($0.path))
+        }) {
+            return .unresolvedConflicts(path: conflicted.path)
         }
         if draft(item.id).message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return .emptyMessage
@@ -206,5 +229,31 @@ public extension PopoverModel {
         guard let url = fileURL(id, change) else { return }
         launcher.copy(url.path)
         showFooter("Copied \(change.path).", isSuccess: true)
+    }
+}
+
+/// Whether a file still has Git's conflict markers. A conflicted file stays "U" until it's added,
+/// even after it's resolved in an editor, so Hoot checks the content before committing it.
+enum ConflictMarkers {
+    static let maxBytes = 4 * 1024 * 1024
+
+    static func present(in url: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: maxBytes), let text = String(data: data, encoding: .utf8) else {
+            return false
+        }
+        var start = false
+        var separator = false
+        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            if line.hasPrefix("<<<<<<< ") || line == "<<<<<<<" {
+                start = true
+            } else if start, line.hasPrefix("=======") {
+                separator = true
+            } else if separator, line.hasPrefix(">>>>>>> ") || line == ">>>>>>>" {
+                return true
+            }
+        }
+        return false
     }
 }

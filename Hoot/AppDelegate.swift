@@ -139,11 +139,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     #if DEBUG
-        /// `-HootDemo mixed|clean|empty|loading`: fixture repositories in a temporary folder, so every
+        /// `-HootDemo mixed|clean|empty|loading|edge|stress`: fixture repositories in a temporary folder, so every
         /// Overview state can be shown (and screenshotted by the UI tests) without touching your own list.
         private func startDemo(_ scenario: DemoWorkspace.Scenario, store: RepositoryStore) async {
             guard let runner = GitRunner(preferredPath: nil),
-                  let (persistence, failingFetch) = try? await DemoWorkspace.make(scenario, runner: runner)
+                  let (persistence, failingFetches) = try? await DemoWorkspace.make(scenario, runner: runner)
             else { return }
             let demoStore = RepositoryStore(runner: runner, persistence: persistence)
             store.stop()
@@ -153,7 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try? await Task.sleep(for: .seconds(4))
             }
             await demoStore.start()
-            if let failingFetch, let item = demoStore.items.first(where: { $0.repository.displayName == failingFetch }) {
+            for item in demoStore.items where failingFetches.contains(item.repository.displayName) {
                 try? await demoStore.fetch(item.id)
             }
         }

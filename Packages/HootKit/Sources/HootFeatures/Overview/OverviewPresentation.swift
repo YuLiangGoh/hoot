@@ -51,7 +51,7 @@ public enum OverviewPresentation {
     /// A failed push stops mattering once nothing is left to push; a failed pull once nothing is left to pull.
     static func isStillRelevant(_ failure: ActionFailure, _ snapshot: RepoSnapshot) -> Bool {
         switch failure.action {
-        case .push: snapshot.ahead > 0
+        case .push: snapshot.ahead > 0 || snapshot.status?.branch.hasUpstream == false
         case .pull: snapshot.behind > 0
         case .commit, .discard: snapshot.changedFileCount > 0
         case .fetch: true
@@ -94,6 +94,7 @@ public enum OverviewPresentation {
             ahead: snapshot.ahead,
             behind: snapshot.behind,
             problem: rowProblem,
+            hasUpstream: snapshot.status.map(\.branch.hasUpstream) ?? true,
             path: abbreviatedPath(item.repository.path)
         )
     }

@@ -6,16 +6,19 @@ public struct FileRowModel: Sendable, Equatable, Identifiable {
     public var status: FileStatus
     public var additions: Int?
     public var deletions: Int?
+    /// A short tag after the path, e.g. "submodule".
+    public var note: String?
 
     public var id: String {
         path
     }
 
-    public init(path: String, status: FileStatus, additions: Int? = nil, deletions: Int? = nil) {
+    public init(path: String, status: FileStatus, additions: Int? = nil, deletions: Int? = nil, note: String? = nil) {
         self.path = path
         self.status = status
         self.additions = additions
         self.deletions = deletions
+        self.note = note
     }
 
     /// "src/routes/" and "user.ts". The directory truncates; the filename never does.
@@ -34,7 +37,8 @@ public struct FileRow: View {
     @Binding var isIncluded: Bool
     let openLabel: String
     let onOpen: () -> Void
-    let onDiscard: () -> Void
+    /// `nil` hides Discard, for changes Hoot can't undo (submodules).
+    let onDiscard: (() -> Void)?
 
     @Environment(\.hootForcedInteraction) private var forced
     @State private var isHovered = false
@@ -44,7 +48,7 @@ public struct FileRow: View {
         isIncluded: Binding<Bool>,
         openLabel: String = "Open",
         onOpen: @escaping () -> Void,
-        onDiscard: @escaping () -> Void
+        onDiscard: (() -> Void)?
     ) {
         self.model = model
         _isIncluded = isIncluded
@@ -77,6 +81,14 @@ public struct FileRow: View {
             .font(HootType.path.font)
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
+            if let note = model.note {
+                Text(note)
+                    .font(HootType.meta.font)
+                    .foregroundStyle(HootColor.textSecondary)
+                    .padding(.horizontal, HootSpace.s4)
+                    .overlay(Capsule().strokeBorder(HootColor.separator, lineWidth: 0.5))
+                    .fixedSize()
+            }
             trailing
                 .frame(minWidth: 52, alignment: .trailing)
         }
@@ -87,7 +99,7 @@ public struct FileRow: View {
         .trackingHover($isHovered)
         .help(model.path)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(model.status.name), \(model.path)\(countsDescription)")
+        .accessibilityLabel("\(model.status.name), \(model.path)\(model.note.map { ", \($0)" } ?? "")\(countsDescription)")
     }
 
     @ViewBuilder private var trailing: some View {
@@ -99,13 +111,15 @@ public struct FileRow: View {
                     danger: false,
                     action: onOpen
                 )
-                actionButton(
-                    "arrow.uturn.backward",
-                    label: "Discard changes to \(model.directoryAndFile.file)…",
-                    danger: true,
-                    action: onDiscard
-                )
-                .padding(.leading, HootSpace.s6)
+                if let onDiscard {
+                    actionButton(
+                        "arrow.uturn.backward",
+                        label: "Discard changes to \(model.directoryAndFile.file)…",
+                        danger: true,
+                        action: onDiscard
+                    )
+                    .padding(.leading, HootSpace.s6)
+                }
             }
         } else {
             HStack(spacing: HootSpace.s6) {

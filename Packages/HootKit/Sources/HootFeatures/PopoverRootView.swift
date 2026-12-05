@@ -11,6 +11,11 @@ public struct PopoverRootView: View {
     private let onHeightChange: (CGFloat) -> Void
     @FocusState private var focus: PopoverFocus?
     @State private var listHeight: CGFloat = 0
+    /// A repository just expanded, to scroll to the top once the panel has grown to fit it.
+    @State private var pendingScroll: UUID?
+    @State private var scrollRequest: ScrollRequest?
+    /// The panel's actual height, which follows the content a moment later.
+    @State private var panelHeight: CGFloat = 0
     @State private var chromeHeight: CGFloat = 0
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -52,6 +57,12 @@ public struct PopoverRootView: View {
                         proxy.scrollTo(id)
                     }
                 }
+                .onChange(of: scrollRequest) { _, request in
+                    // Not animated: an animated scroll started as the panel finishes growing is cut short.
+                    if let request {
+                        proxy.scrollTo(request.id, anchor: .top)
+                    }
+                }
             }
 
             separator
@@ -62,6 +73,16 @@ public struct PopoverRootView: View {
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { onHeightChange($0) }
         // Until the panel catches up with a new height, keep the header at the top.
         .frame(maxHeight: .infinity, alignment: .top)
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { panelHeight = $0 }
+        // A repository expanded near the bottom would open out of sight, so its row scrolls to the
+        // top. Not before the panel has grown to fit: resizing it cancels a scroll in progress.
+        .onChange(of: model.expandedID) { _, id in
+            // Not yet: the well isn't laid out, so there'd be nothing to scroll to. The list's
+            // height changing says it is.
+            pendingScroll = id
+        }
+        .onChange(of: listHeight) { scrollIfSettled() }
+        .onChange(of: panelHeight) { scrollIfSettled() }
         // The panel blurs the desktop; the design's `material` tint goes on top, so text keeps its
         // contrast over any wallpaper. With Reduce Transparency, the opaque ground replaces both.
         .background(reduceTransparency ? HootColor.background : HootColor.material)
@@ -97,6 +118,14 @@ public struct PopoverRootView: View {
         max(0, HootSize.popoverMaxHeight - chromeHeight - 30.5)
     }
 
+    private func scrollIfSettled() {
+        guard let id = pendingScroll else { return }
+        let wanted = min(chromeHeight + min(listHeight, maxListHeight) + 30.5, HootSize.popoverMaxHeight)
+        guard abs(panelHeight - wanted) < 1 else { return }
+        pendingScroll = nil
+        scrollRequest = ScrollRequest(id: id)
+    }
+
     private var separator: some View {
         Rectangle()
             .fill(HootColor.separator)
@@ -118,4 +147,10 @@ public struct PopoverRootView: View {
         model.moveFocus(by: offset)
         return .handled
     }
+}
+
+/// Asks the list to scroll a row to the top. A new value each time, so the same row can be asked again.
+private struct ScrollRequest: Equatable {
+    let id: UUID
+    let nonce = UUID()
 }

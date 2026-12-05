@@ -36,9 +36,31 @@ final class ChangesUITests: XCTestCase {
         wait(for: [expectation(for: predicate, evaluatedWith: element)], timeout: timeout)
     }
 
+    /// Expands a row once the list has stopped re-sorting (statuses arrive one by one after launch),
+    /// then waits for the list to scroll it to the top.
     private func expand(_ name: String) {
-        XCTAssertTrue(row(name).waitForExistence(timeout: 20))
-        row(name).click()
+        XCTAssertTrue(row(name).waitForExistence(timeout: 20), name)
+        waitUntilStill(row(name))
+        tap(row(name))
+        waitUntilStill(row(name))
+    }
+
+    private func waitUntilStill(_ element: XCUIElement) {
+        var frame = element.frame
+        var stillFor = 0
+        for _ in 0 ..< 40 where stillFor < 3 {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+            let now = element.frame
+            stillFor = now == frame ? stillFor + 1 : 0
+            frame = now
+        }
+    }
+
+    /// Points at the element, then clicks, as a person does. A click synthesized where content has
+    /// just scrolled into place, with no pointer movement before it, is dropped by AppKit.
+    private func tap(_ element: XCUIElement) {
+        element.hover()
+        element.click()
     }
 
     func testCommitAndPushTheSelectedFilesLight() {
@@ -59,14 +81,14 @@ final class ChangesUITests: XCTestCase {
         attach("changes-\(appearance)")
 
         // Leave README.md out of the commit.
-        app.checkBoxes["Include README.md in commit"].click()
+        tap(app.checkBoxes["Include README.md in commit"])
         XCTAssertTrue(app.staticTexts["3 of 4 files selected"].waitForExistence(timeout: 2))
-        message.click()
+        tap(message)
         message.typeText("Add user routes")
         XCTAssertTrue(element("commit-push-button").isEnabled)
         attach("changes-ready-\(appearance)")
 
-        element("commit-push-button").click()
+        tap(element("commit-push-button"))
         waitForLabel(element("footer"), containing: "Committed and pushed to origin/main.")
         XCTAssertEqual(row("track-api").label, "track-api, branch main, 1 changed file, in sync with origin")
         XCTAssertEqual(message.value as? String ?? "", "", "the message clears after committing")
@@ -79,7 +101,7 @@ final class ChangesUITests: XCTestCase {
         expand("design-tokens")
         let message = element("commit-message")
         XCTAssertTrue(message.waitForExistence(timeout: 3))
-        message.click()
+        tap(message)
         message.typeText("Update tokens")
         message.typeKey(.return, modifierFlags: .command)
         waitForLabel(element("footer"), containing: "Committed to main.")
@@ -88,7 +110,7 @@ final class ChangesUITests: XCTestCase {
         // Nothing left to commit: the tab says so and offers the push.
         XCTAssertTrue(app.staticTexts["No local changes"].waitForExistence(timeout: 3))
         attach("no-changes-push-light")
-        element("push-button").click()
+        tap(element("push-button"))
         waitForLabel(element("footer"), containing: "Pushed 1 commit to origin/main.")
     }
 
@@ -96,7 +118,7 @@ final class ChangesUITests: XCTestCase {
         launch()
         expand("web-frontend")
         XCTAssertTrue(element("pull-button").waitForExistence(timeout: 3))
-        element("pull-button").click()
+        tap(element("pull-button"))
         waitForLabel(element("footer"), containing: "Pulled 3 commits into feat/login-redesign.")
         XCTAssertTrue(app.staticTexts["Tracking origin/feat/login-redesign"].exists)
     }
@@ -106,13 +128,14 @@ final class ChangesUITests: XCTestCase {
         expand("track-api")
         let file = element("file-row-README.md")
         XCTAssertTrue(file.waitForExistence(timeout: 3))
+        file.hover()
         file.rightClick()
         XCTAssertTrue(app.menuItems["Copy Path"].waitForExistence(timeout: 3))
-        app.menuItems["Discard Changes…"].click()
+        tap(app.menuItems["Discard Changes…"])
 
         XCTAssertTrue(app.staticTexts["Discard changes to “README.md”?"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Cancel"].exists)
-        app.buttons["Discard Changes"].click()
+        tap(app.buttons["Discard Changes"])
         waitForLabel(element("footer"), containing: "Discarded changes to README.md.")
         XCTAssertFalse(file.exists)
         XCTAssertTrue(popover.exists, "the popover stays open behind the confirmation")
@@ -123,15 +146,15 @@ final class ChangesUITests: XCTestCase {
         expand("track-api")
         let message = element("commit-message")
         XCTAssertTrue(message.waitForExistence(timeout: 3))
-        message.click()
+        tap(message)
         message.typeText("Half-written")
-        app.buttons["History"].click()
+        tap(app.buttons["History"])
         XCTAssertFalse(message.exists)
-        app.buttons["Changes, 4"].click()
+        tap(app.buttons["Changes, 4"])
         XCTAssertEqual(element("commit-message").value as? String, "Half-written")
         // Collapsing keeps it too.
-        row("track-api").click()
-        row("track-api").click()
+        tap(row("track-api"))
+        tap(row("track-api"))
         XCTAssertEqual(element("commit-message").value as? String, "Half-written")
     }
 
@@ -149,7 +172,7 @@ final class ChangesUITests: XCTestCase {
         launch(appearance: appearance)
         expand("track-api")
         XCTAssertTrue(app.buttons["History"].waitForExistence(timeout: 3))
-        app.buttons["History"].click()
+        tap(app.buttons["History"])
         let list = element("commit-list")
         XCTAssertTrue(list.waitForExistence(timeout: 5))
         waitForLabel(element("history-summary"), containing: "2 commits not pushed to origin/main")
@@ -165,7 +188,7 @@ final class ChangesUITests: XCTestCase {
         XCTAssertLessThan(marker.frame.minY, rows.element(boundBy: 2).frame.minY)
         attach("history-\(appearance)")
 
-        element("push-button").click()
+        tap(element("push-button"))
         waitForLabel(element("footer"), containing: "Pushed 2 commits to origin/main.")
         waitForLabel(element("history-summary"), containing: "In sync with origin/main")
         XCTAssertFalse(rows.element(boundBy: 0).label.hasSuffix("not pushed"))
@@ -177,12 +200,12 @@ final class ChangesUITests: XCTestCase {
     func testHistoryShowsIncomingCommitsAndPullsThem() {
         launch()
         expand("web-frontend")
-        app.buttons["History"].click()
+        tap(app.buttons["History"])
         waitForLabel(element("history-summary"), containing: "3 incoming commits on origin/feat/login-redesign")
         XCTAssertTrue(element("pull-button").exists)
         waitForLabel(element("upstream-marker"), containing: "has 3 commits you don’t have yet")
         attach("history-behind")
-        element("pull-button").click()
+        tap(element("pull-button"))
         waitForLabel(element("history-summary"), containing: "In sync with origin/feat/login-redesign")
         let top = element("commit-list").descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'commit-row-'")).element(boundBy: 0)

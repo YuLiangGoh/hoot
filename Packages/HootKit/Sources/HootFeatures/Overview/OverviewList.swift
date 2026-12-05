@@ -139,8 +139,9 @@ struct RepoMenuState {
         !isBlocked && item.snapshot.behind > 0
     }
 
+    /// Something to push, or a branch to publish.
     var canPush: Bool {
-        !isBlocked && item.snapshot.ahead > 0
+        !isBlocked && (item.snapshot.ahead > 0 || item.snapshot.status?.branch.canPublish == true)
     }
 
     var isUnavailable: Bool {

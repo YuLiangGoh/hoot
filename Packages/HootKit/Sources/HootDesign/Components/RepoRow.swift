@@ -15,6 +15,9 @@ public struct RepoRowModel: Sendable, Equatable {
     public var ahead: Int
     public var behind: Int
     public var problem: Problem?
+    /// `false` when the branch tracks no remote branch (never pushed, no remote, detached HEAD):
+    /// there's nothing to be in sync with.
+    public var hasUpstream: Bool
     /// Full path, for the tooltip.
     public var path: String?
 
@@ -25,6 +28,7 @@ public struct RepoRowModel: Sendable, Equatable {
         ahead: Int = 0,
         behind: Int = 0,
         problem: Problem? = nil,
+        hasUpstream: Bool = true,
         path: String? = nil
     ) {
         self.name = name
@@ -33,6 +37,7 @@ public struct RepoRowModel: Sendable, Equatable {
         self.ahead = ahead
         self.behind = behind
         self.problem = problem
+        self.hasUpstream = hasUpstream
         self.path = path
     }
 
@@ -62,7 +67,7 @@ public struct RepoRowModel: Sendable, Equatable {
                 parts.append(plural(behind, "commit") + " to pull")
             }
             if isSynced {
-                parts.append("in sync with origin")
+                parts.append(hasUpstream ? "in sync with origin" : "no upstream branch")
             }
         }
         return parts.joined(separator: ", ")
@@ -242,7 +247,12 @@ public struct RepoRow: View {
     }
 
     @ViewBuilder private var syncLine: some View {
-        if model.isSynced {
+        if model.isSynced, !model.hasUpstream {
+            Text("No upstream")
+                .font(HootType.meta.font)
+                .foregroundStyle(HootColor.textSecondary)
+                .help("This branch doesn’t track a remote branch.")
+        } else if model.isSynced {
             HStack(spacing: HootSpace.s4) {
                 Image(systemName: "checkmark")
                     .font(.system(size: 9, weight: .medium))

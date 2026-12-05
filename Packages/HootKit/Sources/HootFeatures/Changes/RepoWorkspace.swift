@@ -57,6 +57,9 @@ private struct ChangesTab: View {
     var body: some View {
         let changes = item.snapshot.status?.changes ?? []
         VStack(alignment: .leading, spacing: HootSpace.s10) {
+            if let operation = item.snapshot.status?.operationInProgress {
+                OperationNotice(model: model, item: item, operation: operation)
+            }
             if changes.isEmpty {
                 NoChanges(model: model, item: item)
             } else {
@@ -124,12 +127,15 @@ private struct FileLine: View {
 
     var body: some View {
         let editor = model.launcher.editor
+        // Submodules are shown, not managed (spec 1.2): their changes are undone inside the submodule.
+        let canDiscard = change.submodule == nil
         FileRow(
             FileRowModel(
                 path: change.path,
                 status: FileStatus(rawValue: change.kind.rawValue) ?? .modified,
-                additions: change.additions,
-                deletions: change.deletions
+                additions: change.submodule == nil ? change.additions : nil,
+                deletions: change.submodule == nil ? change.deletions : nil,
+                note: change.submodule.map(Self.submoduleNote)
             ),
             isIncluded: Binding(
                 get: { model.isIncluded(change, in: id) },
@@ -137,20 +143,34 @@ private struct FileLine: View {
             ),
             openLabel: editor == nil ? "Show in Finder" : "Open",
             onOpen: { model.openFile(id, change) },
-            onDiscard: { model.discard(id, change) }
+            onDiscard: canDiscard ? { model.discard(id, change) } : nil
         )
+        .help(change.submodule.map(Self.submoduleHelp) ?? change.path)
         .contextMenu {
             Button(editor.map { "Open in \($0.name)" } ?? "Open", systemImage: "arrow.up.right.square") {
                 model.openFile(id, change)
             }
             Button("Reveal in Finder", systemImage: "folder") { model.revealFile(id, change) }
             Button("Copy Path", systemImage: "doc.on.doc") { model.copyFilePath(id, change) }
-            Divider()
-            Button("Discard Changes…", systemImage: "arrow.uturn.backward", role: .destructive) {
-                model.discard(id, change)
+            if canDiscard {
+                Divider()
+                Button("Discard Changes…", systemImage: "arrow.uturn.backward", role: .destructive) {
+                    model.discard(id, change)
+                }
             }
         }
         .accessibilityIdentifier("file-row-\(change.path)")
+    }
+
+    /// Short, so the path keeps its room; the tooltip says what changed.
+    static func submoduleNote(_: SubmoduleChange) -> String {
+        "submodule"
+    }
+
+    static func submoduleHelp(_ submodule: SubmoduleChange) -> String {
+        submodule.commitChanged
+            ? "This submodule points at a new commit. Committing records it here."
+            : "This submodule has changes of its own. Commit them inside the submodule."
     }
 }
 

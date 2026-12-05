@@ -18,14 +18,18 @@
             case empty
             /// Like `mixed`, but the first statuses are held back for a few seconds ("Checking…", R10).
             case loading
+            /// The edge states of spec 11 that `mixed` doesn't cover, plus Git's own edge cases.
+            case edge
+            /// 50 repositories, one with 5,000 changed files and one with 20,000 tracked files (Phase 8).
+            case stress
         }
 
         /// Builds the scenario's repositories and returns the persistence file that lists them.
-        /// `failingFetch` names the repository whose fetch fails; the caller fetches it after starting.
+        /// `failingFetches` names the repositories whose fetch fails; the caller fetches them after starting.
         public static func make(
             _ scenario: Scenario,
             runner: GitRunner
-        ) async throws -> (persistence: RepositoryPersistence, failingFetch: String?) {
+        ) async throws -> (persistence: RepositoryPersistence, failingFetches: [String]) {
             let base = FileManager.default.temporaryDirectory
                 .appendingPathComponent("HootDemo-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
             try? FileManager.default.removeItem(at: base)
@@ -34,7 +38,7 @@
             let persistence = RepositoryPersistence(fileURL: base.appendingPathComponent("repositories.json"))
 
             var repositories: [URL] = []
-            var failingFetch: String?
+            var failingFetches: [String] = []
             switch scenario {
             case .empty:
                 break
@@ -55,7 +59,10 @@
                 try await repositories.append(builder.clone("track-api", changes: 4, ahead: 2))
                 try await repositories.append(builder.clone("web-frontend", branch: "feat/login-redesign", behind: 3))
                 try await repositories.append(builder.clone("mobile-app", branch: "release/2.4", ahead: 1, behind: 2))
-                try await repositories.append(builder.clone("design-tokens", changes: 7))
+                // Every file already committed, so all seven show as modified (spec 11, state 4).
+                try await repositories.append(builder.clone("design-tokens", files: Builder.samplePaths.reduce(into: [:]) {
+                    $0[$1] = "original\n"
+                }, changes: 7))
                 try await repositories.append(builder.clone("billing-service", ahead: 3))
                 let pipeline = try await builder.clone("data-pipeline", branch: "develop")
                 try await builder.git(
@@ -63,16 +70,21 @@
                     in: pipeline
                 )
                 repositories.append(pipeline)
-                failingFetch = "data-pipeline"
+                failingFetches = ["data-pipeline"]
                 try await repositories.append(builder.clone("docs-site"))
                 try await repositories.append(builder.clone("infra"))
                 repositories.append(base.appendingPathComponent("old-prototype"))
+            case .edge:
+                repositories = try await builder.edgeRepositories()
+                failingFetches = ["billing-service"]
+            case .stress:
+                repositories = try await builder.stressRepositories()
             }
             try persistence.save(repositories.map { Repository(path: $0) })
-            return (persistence, failingFetch)
+            return (persistence, failingFetches)
         }
 
-        private struct Builder {
+        struct Builder {
             let base: URL
             let runner: GitRunner
 
@@ -81,6 +93,7 @@
             func clone(
                 _ name: String,
                 branch: String = "main",
+                files: [String: String] = [:],
                 changes: Int = 0,
                 ahead: Int = 0,
                 behind: Int = 0
@@ -92,6 +105,9 @@
                 try FileManager.default.createDirectory(at: clone.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try await git(["init", "-q", "-b", branch], in: seed)
                 try write("# \(name)\n", to: "README.md", in: seed)
+                for (path, content) in files {
+                    try write(content, to: path, in: seed)
+                }
                 try await commitAll("Initial commit", in: seed)
                 try await git(["clone", "-q", "--bare", seed.path, remote.path], in: base)
                 try await git(["clone", "-q", remote.path, clone.path], in: base)
@@ -111,15 +127,7 @@
                     try write("local \(index)\n", to: "local-\(index).txt", in: clone)
                     try await commitAll("Local change \(index + 1)", in: clone)
                 }
-                let paths = [
-                    "README.md",
-                    "src/routes/user.ts",
-                    "src/app.ts",
-                    "package.json",
-                    "docs/setup.md",
-                    "tokens/color.json",
-                    "tokens/space.json",
-                ]
+                let paths = Self.samplePaths
                 for index in 0 ..< changes {
                     try write(
                         "edited \(index)\nmore\n",
@@ -129,6 +137,16 @@
                 }
                 return clone
             }
+
+            static let samplePaths = [
+                "README.md",
+                "src/routes/user.ts",
+                "src/app.ts",
+                "package.json",
+                "docs/setup.md",
+                "tokens/color.json",
+                "tokens/space.json",
+            ]
 
             func write(_ content: String, to path: String, in repo: URL) throws {
                 let file = repo.appendingPathComponent(path)
