@@ -28,6 +28,11 @@ public enum PopoverFocus: Hashable, Sendable {
 public struct FooterMessage: Equatable, Sendable {
     public var text: String
     public var isSuccess: Bool
+
+    public init(text: String, isSuccess: Bool) {
+        self.text = text
+        self.isSuccess = isSuccess
+    }
 }
 
 /// State and actions for the popover's Overview.
@@ -135,84 +140,6 @@ public final class PopoverModel {
     public func refresh() {
         guard let store, !store.isRefreshingAll else { return }
         Task { await store.refreshAndFetchAll() }
-    }
-
-    public func addRepository() {
-        Task {
-            guard let store, let url = await host?.chooseFolder(
-                title: "Add Repository",
-                prompt: "Add",
-                message: "Choose a folder inside a Git repository."
-            ) else { return }
-            do throws(GitError) {
-                let repository = try await store.add(url)
-                showFooter("Added \(repository.displayName).", isSuccess: true)
-            } catch {
-                showFooter(
-                    error.kind == .notARepository ? "That folder isn’t in a Git repository." : ErrorCopy(error, action: nil)
-                        .message,
-                    isSuccess: false
-                )
-            }
-        }
-    }
-
-    public func scanFolder() {
-        Task {
-            guard let store, let url = await host?.chooseFolder(
-                title: "Scan Folder",
-                prompt: "Scan",
-                message: "Hoot adds every Git repository it finds in this folder."
-            ) else { return }
-            let outcome = await store.addRepositories(in: url)
-            showFooter(Self.scanSummary(outcome, folder: url.lastPathComponent), isSuccess: !outcome.added.isEmpty)
-        }
-    }
-
-    nonisolated static func scanSummary(_ outcome: RepositoryStore.ScanOutcome, folder: String) -> String {
-        if !outcome.added.isEmpty {
-            let count = OverviewPresentation.countLabel(outcome.added.count, "repository", plural: "repositories")
-            return "Added \(count) from \(folder)."
-        }
-        if outcome.alreadyAdded > 0 {
-            return "Every repository in \(folder) is already in Hoot."
-        }
-        return "No Git repositories found in \(folder)."
-    }
-
-    public func locate(_ id: UUID) {
-        Task {
-            guard let store, let item = item(id), let url = await host?.chooseFolder(
-                title: "Locate \(item.repository.displayName)",
-                prompt: "Choose",
-                message: "Choose the folder where \(item.repository.displayName) is now."
-            ) else { return }
-            do throws(GitError) {
-                try await store.relocate(id, to: url)
-                showFooter("Found \(item.repository.displayName).", isSuccess: true)
-            } catch {
-                showFooter(
-                    error.kind == .notARepository ? "That folder isn’t in a Git repository." : ErrorCopy(error, action: nil)
-                        .message,
-                    isSuccess: false
-                )
-            }
-        }
-    }
-
-    public func remove(_ id: UUID) {
-        Task {
-            guard let store, let item = item(id),
-                  await host?.confirmRemove(name: item.repository.displayName) == true else { return }
-            if expandedID == id {
-                expandedID = nil
-            }
-            failures[id] = nil
-            drafts[id] = nil
-            histories[id] = nil
-            store.remove(id)
-            showFooter("Removed \(item.repository.displayName) from Hoot.", isSuccess: true)
-        }
     }
 
     public func fetch(_ id: UUID) {

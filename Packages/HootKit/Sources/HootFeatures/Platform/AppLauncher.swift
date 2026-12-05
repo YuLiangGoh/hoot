@@ -10,8 +10,8 @@ public struct ExternalApp: Equatable, Sendable, Identifiable {
         bundleIdentifier
     }
 
-    /// Code editors Hoot looks for, in order, until Settings lets you choose one (Phase 7).
-    static let editors: [ExternalApp] = [
+    /// Code editors Hoot supports, in the order it picks one when none is chosen in Settings.
+    public static let editors: [ExternalApp] = [
         ExternalApp(
             bundleIdentifier: "com.microsoft.VSCode",
             name: "VS Code",
@@ -45,6 +45,8 @@ public struct AppLauncher {
     public var open: (URL, String) -> Void
     public var reveal: (URL) -> Void
     public var copy: (String) -> Void
+    /// The editor chosen in Settings, if any.
+    public var preferredEditorID: () -> String? = { nil }
 
     public init(
         isInstalled: @escaping (String) -> Bool,
@@ -73,9 +75,14 @@ public struct AppLauncher {
         }
     )
 
-    /// The first installed code editor, until Settings lets you choose one (Phase 7).
+    /// The editor chosen in Settings if it's still installed, otherwise the first installed one.
     public var editor: ExternalApp? {
-        ExternalApp.editors.first { isInstalled($0.bundleIdentifier) }
+        let installed = installedEditors
+        return installed.first { $0.bundleIdentifier == preferredEditorID() } ?? installed.first
+    }
+
+    public var installedEditors: [ExternalApp] {
+        ExternalApp.editors.filter { isInstalled($0.bundleIdentifier) }
     }
 
     /// The first installed editor, then Terminal: the "Open in" items of the row menu (spec 6.6).

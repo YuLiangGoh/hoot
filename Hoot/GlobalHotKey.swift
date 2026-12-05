@@ -2,8 +2,8 @@ import Carbon.HIToolbox
 
 /// A system-wide hotkey using Carbon's `RegisterEventHotKey`.
 ///
-/// Needs no Accessibility permission. Phase 7 may swap this for the KeyboardShortcuts
-/// package, which wraps the same API and adds a shortcut recorder for Settings.
+/// Needs no Accessibility permission. The shortcut is chosen in Settings → General
+/// (`HotKeyRecorder`); `init` returns `nil` when another app already owns it.
 @MainActor
 final class GlobalHotKey {
     // Only touched in init and deinit; `nonisolated(unsafe)` lets the plain deinit release them

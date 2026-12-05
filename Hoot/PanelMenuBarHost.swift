@@ -11,6 +11,7 @@ import SwiftUI
 @MainActor
 final class PanelMenuBarHost: NSObject {
     private var model: PopoverModel
+    private let settings: AppSettings
     private let onOpenSettings: () -> Void
     private let statusItem: NSStatusItem
     private let panel: PopoverPanel
@@ -21,8 +22,9 @@ final class PanelMenuBarHost: NSObject {
     /// it, and then delivers the click. Without this, that click would open it again at once.
     private var closedOnResignAt: Date?
 
-    init(model: PopoverModel, onOpenSettings: @escaping () -> Void) {
+    init(model: PopoverModel, settings: AppSettings, onOpenSettings: @escaping () -> Void) {
         self.model = model
+        self.settings = settings
         self.onOpenSettings = onOpenSettings
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         panel = PopoverPanel()
@@ -48,7 +50,7 @@ final class PanelMenuBarHost: NSObject {
         }
     }
 
-    /// Debug fixtures swap in a model backed by their own store.
+    /// Swaps in a model backed by another store: debug fixtures, or Git found after launch.
     func replaceModel(_ model: PopoverModel) {
         let wasOpen = isOpen
         self.model = model
@@ -75,27 +77,27 @@ final class PanelMenuBarHost: NSObject {
 
     // MARK: - Menu bar icon
 
-    /// Redraws the owl whenever the aggregate state or count changes (R8).
+    /// Redraws the owl whenever the aggregate state, the count or the Settings choice changes (R8).
     private func observeMenuBarState() {
         let model = model
+        let settings = settings
         let state = withObservationTracking {
-            (model.owlState, model.changedFileCount)
+            (model.owlState, model.changedFileCount, settings.showsChangeCount)
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self, self.model === model else { return }
                 self.observeMenuBarState()
             }
         }
-        updateStatusItem(owl: state.0, count: state.1)
+        updateStatusItem(owl: state.0, count: state.1, showsCount: state.2)
     }
 
-    private func updateStatusItem(owl: OwlState, count: Int) {
+    private func updateStatusItem(owl: OwlState, count: Int, showsCount: Bool) {
         guard let button = statusItem.button else { return }
         let image = OwlIcon.menuBarImage(owl)
         image.isTemplate = owl != .error
         button.image = image
-        let showsCount = Preferences.showsChangeCount && count > 0
-        button.title = showsCount ? String(count) : ""
+        button.title = showsCount && count > 0 ? String(count) : ""
         button.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium)
         button.setAccessibilityLabel(OverviewPresentation.menuBarLabel(
             MenuBarSummary(state: .clean, changedFileCount: count), state: owl

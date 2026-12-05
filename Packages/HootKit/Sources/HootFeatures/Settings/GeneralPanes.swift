@@ -1,0 +1,137 @@
+import HootDesign
+import SwiftUI
+
+/// Settings → General (spec 9.1): launch at login, the menu bar item, the shortcut and the editor.
+struct GeneralPane: View {
+    let model: PopoverModel
+    @Bindable var settings: AppSettings
+    let loginItem: LoginItem
+    @State private var loginStatus: LoginItemStatus = .disabled
+    @State private var loginError: String?
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Open Hoot when you log in", isOn: Binding(get: { loginStatus != .disabled }, set: setLogin))
+                    .accessibilityIdentifier("launch-at-login")
+                if loginStatus == .requiresApproval {
+                    HStack {
+                        Text("macOS is waiting for you to allow Hoot in Login Items.")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Open Login Items…") { loginItem.openSystemSettings() }
+                    }
+                }
+                if let loginError {
+                    Text(loginError)
+                        .foregroundStyle(HootColor.danger)
+                        .accessibilityIdentifier("launch-at-login-error")
+                }
+            }
+            Section("Menu bar") {
+                Picker("Show", selection: $settings.showsChangeCount) {
+                    Text("Owl and changed-file count").tag(true)
+                    Text("Owl only").tag(false)
+                }
+                .pickerStyle(.radioGroup)
+                .accessibilityIdentifier("menu-bar-mode")
+            }
+            Section {
+                LabeledContent("Show or hide Hoot") {
+                    HotKeyRecorder(settings: settings)
+                }
+                if let problem = settings.hotKeyProblem {
+                    Text(problem)
+                        .foregroundStyle(HootColor.danger)
+                        .accessibilityIdentifier("hotkey-problem")
+                }
+            } header: {
+                Text("Keyboard shortcut")
+            } footer: {
+                Text("Works from any app.")
+                    .foregroundStyle(.secondary)
+            }
+            Section("Open in") {
+                EditorPicker(model: model, settings: settings)
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { loginStatus = loginItem.status }
+    }
+
+    private func setLogin(_ enabled: Bool) {
+        do {
+            try loginItem.setEnabled(enabled)
+            loginError = nil
+        } catch {
+            loginError = enabled
+                ? "macOS didn’t add Hoot to Login Items: \(error.localizedDescription)"
+                : "macOS didn’t remove Hoot from Login Items: \(error.localizedDescription)"
+        }
+        loginStatus = loginItem.status
+    }
+}
+
+/// The editor used by Open in… and for opening files.
+private struct EditorPicker: View {
+    let model: PopoverModel
+    @Bindable var settings: AppSettings
+
+    var body: some View {
+        let installed = model.launcher.installedEditors
+        if let first = installed.first {
+            Picker("Editor", selection: Binding(
+                // A chosen editor that's since been uninstalled shows as Automatic.
+                get: { installed.contains { $0.bundleIdentifier == settings.editorID } ? settings.editorID : nil },
+                set: { settings.editorID = $0 }
+            )) {
+                Text("Automatic (\(first.name))").tag(String?.none)
+                Divider()
+                ForEach(installed) { editor in
+                    Text(editor.name).tag(String?.some(editor.bundleIdentifier))
+                }
+            }
+            .accessibilityIdentifier("editor-picker")
+        } else {
+            LabeledContent("Editor") {
+                Text("None found")
+                    .foregroundStyle(.secondary)
+            }
+            Text("Install VS Code, Cursor, Zed, Sublime Text or Xcode to open repositories and files from Hoot.")
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Settings → Appearance (spec 4.1, 9.2). Applies at once, everywhere but the menu bar owl.
+struct AppearancePane: View {
+    @Bindable var settings: AppSettings
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Appearance", selection: $settings.appearance) {
+                    ForEach(AppearanceMode.allCases, id: \.self) { mode in
+                        Text(mode.title).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("appearance-picker")
+            } footer: {
+                Text(footer)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var footer: String {
+        let mode = switch settings.appearance {
+        case .system: "System follows the appearance set in macOS, and switches when macOS does."
+        case .light: "Hoot stays light, even when macOS is dark."
+        case .dark: "Hoot stays dark, even when macOS is light."
+        }
+        return mode + " The owl in the menu bar always matches the menu bar."
+    }
+}

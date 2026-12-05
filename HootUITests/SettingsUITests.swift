@@ -1,0 +1,213 @@
+import XCTest
+
+/// The Settings window against fixture repositories (`-HootDemo mixed`). Settings are kept in a
+/// separate defaults suite that starts empty each launch, and launch at login is simulated, so
+/// these tests never change your own preferences or login items.
+@MainActor
+final class SettingsUITests: XCTestCase {
+    private var app = XCUIApplication()
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    override func tearDown() {
+        app.terminate()
+    }
+
+    private func launch(_ extra: [String] = []) {
+        app.launchArguments = [
+            "-HootDemo", "mixed",
+            "-HootOpenPopoverOnLaunch",
+            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests",
+        ] + extra
+        app.launch()
+    }
+
+    private var window: XCUIElement {
+        app.windows["settings-window"]
+    }
+
+    private func element(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any)[identifier].firstMatch
+    }
+
+    private func waitForLabel(_ element: XCUIElement, containing value: String, timeout: TimeInterval = 10) {
+        let predicate = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", value, value)
+        wait(for: [expectation(for: predicate, evaluatedWith: element)], timeout: timeout)
+    }
+
+    private func openSettings(_ pane: String? = nil) {
+        let gear = element("settings-button")
+        XCTAssertTrue(gear.waitForExistence(timeout: 20), "the popover is open")
+        XCTAssertTrue(element("repo-row-track-api").waitForExistence(timeout: 20), "repositories loaded")
+        gear.click()
+        XCTAssertTrue(window.waitForExistence(timeout: 3), "Settings opens")
+        if let pane {
+            show(pane)
+        }
+    }
+
+    private func show(_ pane: String) {
+        window.toolbars.buttons[pane].click()
+    }
+
+    private func togglePopover() {
+        app.typeKey("g", modifierFlags: [.command, .option])
+    }
+
+    func testEveryPaneLightAndDark() {
+        launch(["-appearance", "light"])
+        openSettings()
+        for pane in ["General", "Appearance", "Repositories", "Git & Refresh"] {
+            show(pane)
+            attach(window, "settings-\(pane)-light")
+        }
+        show("Appearance")
+        window.radioButtons["Dark"].click()
+        for pane in ["General", "Appearance", "Repositories", "Git & Refresh"] {
+            show(pane)
+            attach(window, "settings-\(pane)-dark")
+        }
+    }
+
+    /// Spec 4.2: switching theme doesn't reset the expanded repository or a half-typed message.
+    func testAppearanceAppliesAtOnceAndKeepsPopoverState() {
+        launch(["-appearance", "light"])
+        XCTAssertTrue(element("repo-row-track-api").waitForExistence(timeout: 20))
+        element("repo-row-track-api").click()
+        let message = element("commit-message")
+        XCTAssertTrue(message.waitForExistence(timeout: 3))
+        message.click()
+        message.typeText("Half-written")
+        attach(app.dialogs["hoot-popover"], "popover-before-theme")
+
+        openSettings("Appearance")
+        window.radioButtons["Dark"].click()
+        XCTAssertEqual(window.radioButtons["Dark"].value as? Int, 1, "Dark is selected")
+        togglePopover()
+        XCTAssertTrue(app.dialogs["hoot-popover"].waitForExistence(timeout: 3), "the shortcut opens the popover")
+        XCTAssertTrue(message.waitForExistence(timeout: 3), "still expanded")
+        XCTAssertEqual(message.value as? String, "Half-written")
+        attach(app.dialogs["hoot-popover"], "popover-after-theme")
+    }
+
+    func testRepositoriesPaneAddsAndRemoves() {
+        launch()
+        openSettings("Repositories")
+        let list = element("settings-repositories")
+        XCTAssertTrue(list.waitForExistence(timeout: 3))
+        XCTAssertFalse(element("settings-remove").isEnabled, "nothing selected")
+
+        // Remove: confirm, and the folder is left alone.
+        element("settings-repo-data-pipeline").click()
+        element("settings-remove").click()
+        let alert = app.sheets.firstMatch.exists ? app.sheets.firstMatch : app.dialogs.firstMatch
+        XCTAssertTrue(app.buttons["Remove"].waitForExistence(timeout: 3))
+        attach(alert, "remove-confirmation")
+        app.buttons["Remove"].click()
+        waitForLabel(element("settings-repositories-message"), containing: "Removed data-pipeline from Hoot.")
+        XCTAssertFalse(element("settings-repo-data-pipeline").exists)
+
+        // Add a folder that isn't a repository, then this repository.
+        add(path: "/System")
+        waitForLabel(element("settings-repositories-message"), containing: "System isn’t in a Git repository")
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        add(path: root.path)
+        waitForLabel(element("settings-repositories-message"), containing: "Added \(root.lastPathComponent).")
+        XCTAssertTrue(element("settings-repo-\(root.lastPathComponent)").waitForExistence(timeout: 3))
+        attach(window, "repositories-after")
+
+        // The popover shows the same list.
+        togglePopover()
+        XCTAssertTrue(element("repo-row-\(root.lastPathComponent)").waitForExistence(timeout: 10))
+        XCTAssertFalse(element("repo-row-data-pipeline").exists)
+    }
+
+    /// Types a path into the folder picker (⇧⌘G) and adds it.
+    private func add(path: String) {
+        element("settings-add").click()
+        let picker = app.sheets.firstMatch.exists ? app.sheets.firstMatch : app.dialogs["Add Repository"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        app.typeKey("g", modifierFlags: [.command, .shift])
+        app.typeText(path + "\n")
+        let addButton = picker.buttons["Add"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 3))
+        addButton.click()
+    }
+
+    func testShortcutCanBeRecordedAndUsed() {
+        launch()
+        openSettings("General")
+        let recorder = element("hotkey-recorder")
+        XCTAssertTrue(recorder.waitForExistence(timeout: 3))
+        waitForLabel(recorder, containing: "⌥⌘G")
+        recorder.click()
+        waitForLabel(recorder, containing: "Recording")
+        // Without ⌘, ⌥ or ⌃ it isn't accepted.
+        app.typeKey("h", modifierFlags: [])
+        waitForLabel(recorder, containing: "Recording")
+        app.typeKey("h", modifierFlags: [.control, .option])
+        waitForLabel(recorder, containing: "⌃⌥H")
+        attach(window, "shortcut-recorded")
+
+        let search = element("search-field")
+        app.typeKey("h", modifierFlags: [.control, .option])
+        XCTAssertTrue(search.waitForExistence(timeout: 3), "the new shortcut opens the popover")
+        togglePopover()
+        XCTAssertTrue(search.exists, "⌥⌘G no longer does anything")
+        app.typeKey("h", modifierFlags: [.control, .option])
+        XCTAssertTrue(search.waitForNonExistence(timeout: 3), "and closes it")
+    }
+
+    func testGeneralOptions() {
+        launch()
+        openSettings("General")
+        let login = element("launch-at-login")
+        XCTAssertTrue(login.waitForExistence(timeout: 3))
+        XCTAssertEqual(login.value as? Int, 0)
+        login.click()
+        XCTAssertEqual(login.value as? Int, 1)
+        XCTAssertFalse(element("launch-at-login-error").exists)
+
+        window.radioButtons["Owl only"].click()
+        XCTAssertTrue(window.radioButtons["Owl only"].isSelected)
+        let statusItem = app.statusItems.firstMatch
+        if statusItem.exists {
+            XCTAssertEqual(statusItem.title, "", "no count next to the owl")
+        }
+        window.radioButtons["Owl and changed-file count"].click()
+        if statusItem.exists {
+            XCTAssertEqual(statusItem.title, "11", "4 + 7 changed files")
+        }
+    }
+
+    func testGitAndRefreshOptions() {
+        launch()
+        openSettings("Git & Refresh")
+        let fetch = element("auto-fetch-picker")
+        XCTAssertTrue(fetch.waitForExistence(timeout: 3))
+        fetch.click()
+        app.menuItems["Off"].click()
+        togglePopover()
+        waitForLabel(element("footer"), containing: "Auto-fetch off")
+        element("settings-button").click()
+        show("Git & Refresh")
+        let status = element("git-status")
+        waitForLabel(status, containing: "Using /")
+        let path = element("git-path-field")
+        path.click()
+        path.typeText("/nope/git\n")
+        waitForLabel(status, containing: "There’s no git Hoot can run at /nope/git")
+        attach(window, "git-path-problem")
+        window.buttons["Find Git Automatically"].click()
+        waitForLabel(status, containing: "Using /")
+    }
+
+    private func attach(_ element: XCUIElement, _ name: String) {
+        let attachment = XCTAttachment(screenshot: element.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

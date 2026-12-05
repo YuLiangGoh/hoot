@@ -1,5 +1,4 @@
 import AppKit
-import Carbon.HIToolbox
 import HootCore
 import HootDesign
 import HootFeatures
@@ -13,22 +12,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKey: GlobalHotKey?
     private var settingsWindow: NSWindow?
     private var galleryWindow: NSWindow?
+    private var settings = AppSettings()
+    private var loginItem: LoginItem = AppLoginItem()
 
     func applicationDidFinishLaunching(_: Notification) {
-        Appearance.apply()
-        let runner = GitRunner(preferredPath: UserDefaults.standard.string(forKey: "gitPath"))
-        let store = runner.map { RepositoryStore(runner: $0, persistence: repositoryList()) }
-        store?.autoFetchInterval = Preferences.autoFetchInterval
-        let model = PopoverModel(store: store)
+        #if DEBUG
+            // UI tests keep their settings apart from yours, start from defaults, and never touch
+            // your login items.
+            if let suite = UserDefaults.standard.string(forKey: "HootDefaultsSuite"),
+               let defaults = UserDefaults(suiteName: suite)
+            {
+                defaults.removePersistentDomain(forName: suite)
+                settings = AppSettings(defaults: defaults)
+                loginItem = InMemoryLoginItem()
+            }
+        #endif
+        NSApp.appearance = settings.appearance.appearance
+        let store = GitRunner(preferredPath: settings.gitPath).map { RepositoryStore(runner: $0, persistence: repositoryList()) }
+        let model = makeModel(store)
         popoverModel = model
-        let host = PanelMenuBarHost(model: model) { [weak self] in self?.showSettings() }
+        let host = PanelMenuBarHost(model: model, settings: settings) { [weak self] in self?.showSettings() }
         panelHost = host
         model.host = host
+        settings.onChange = { [weak self] change in self?.apply(change) }
+        registerHotKey()
 
-        // ⌥⌘G toggles the popover (spec 8.4). Phase 7 makes this configurable.
-        hotKey = GlobalHotKey(keyCode: UInt32(kVK_ANSI_G), modifiers: UInt32(cmdKey | optionKey)) { [weak self] in
-            self?.panelHost?.toggle()
-        }
         // UI tests launch with this argument to start with the popover open.
         if ProcessInfo.processInfo.arguments.contains("-HootOpenPopoverOnLaunch") {
             host.open()
@@ -44,6 +52,72 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_: Notification) {
         popoverModel?.store?.stop()
+    }
+
+    private func makeModel(_ store: RepositoryStore?) -> PopoverModel {
+        store?.autoFetchInterval = settings.autoFetchInterval
+        store?.refreshesOnFileChange = settings.refreshesOnFileChange
+        var launcher = AppLauncher.system
+        launcher.preferredEditorID = { [settings] in settings.editorID }
+        return PopoverModel(store: store, launcher: launcher)
+    }
+
+    // MARK: - Settings
+
+    /// Applies a change made in Settings straight away (spec 9).
+    private func apply(_ change: AppSettings.Change) {
+        let store = popoverModel?.store
+        switch change {
+        case .appearance:
+            // Views keep their state: filters, the expanded repository and typed messages survive.
+            NSApp.appearance = settings.appearance.appearance
+        case .menuBar, .editor:
+            break // read live by the menu bar item and Open in…
+        case .autoFetch:
+            store?.autoFetchInterval = settings.autoFetchInterval
+        case .fileWatching:
+            store?.refreshesOnFileChange = settings.refreshesOnFileChange
+        case .hotKey:
+            registerHotKey()
+        case .gitPath:
+            useGit()
+        }
+    }
+
+    /// The popover's shortcut, off while Settings records a new one.
+    private func registerHotKey() {
+        hotKey = nil
+        settings.hotKeyProblem = nil
+        guard !settings.isRecordingHotKey, let shortcut = settings.hotKey else { return }
+        hotKey = GlobalHotKey(keyCode: shortcut.keyCode, modifiers: shortcut.carbonModifiers) { [weak self] in
+            self?.panelHost?.toggle()
+        }
+        if hotKey == nil {
+            settings.hotKeyProblem =
+                "\(shortcut.displayString) is already used by another app or by macOS. Choose another shortcut."
+        }
+    }
+
+    /// Switches every repository to the `git` chosen in Settings. If Hoot started without finding
+    /// Git, this is where the repository list first appears.
+    private func useGit() {
+        guard let runner = GitRunner(preferredPath: settings.gitPath) else { return }
+        if let store = popoverModel?.store {
+            Task { await store.useGit(runner) }
+            return
+        }
+        let store = RepositoryStore(runner: runner, persistence: repositoryList())
+        let model = makeModel(store)
+        popoverModel = model
+        panelHost?.replaceModel(model)
+        model.host = panelHost
+        let wasShowingSettings = settingsWindow?.isVisible == true
+        settingsWindow?.close()
+        settingsWindow = nil
+        if wasShowingSettings {
+            showSettings()
+        }
+        Task { await store.start() }
     }
 
     private func repositoryList() -> RepositoryPersistence {
@@ -85,8 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         private func replaceStore(with store: RepositoryStore) {
-            store.autoFetchInterval = Preferences.autoFetchInterval
-            let model = PopoverModel(store: store)
+            let model = makeModel(store)
             popoverModel = model
             panelHost?.replaceModel(model)
             model.host = panelHost
@@ -116,41 +189,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func showSettings() {
         panelHost?.close()
         if settingsWindow == nil, let popoverModel {
-            let window =
-                NSWindow(contentViewController: NSHostingController(rootView: SettingsPlaceholderView(model: popoverModel)))
-            window.title = "Hoot Settings"
-            window.identifier = NSUserInterfaceItemIdentifier("settings-window")
-            window.styleMask = [.titled, .closable, .miniaturizable]
-            window.isReleasedWhenClosed = false
-            window.center()
-            settingsWindow = window
+            settingsWindow = SettingsWindow.make(model: popoverModel, settings: settings, loginItem: loginItem)
         }
         NSApp.activate()
         settingsWindow?.makeKeyAndOrderFront(nil)
-    }
-}
-
-/// Preferences read at launch. Settings (Phase 7) will edit them.
-enum Preferences {
-    static var autoFetchInterval: AutoFetchInterval {
-        let minutes = UserDefaults.standard.object(forKey: "autoFetchMinutes") as? Int
-        return minutes.flatMap(AutoFetchInterval.init(rawValue:)) ?? .fifteenMinutes
-    }
-
-    /// "Icon + count" (default) or icon only (spec 9.1).
-    static var showsChangeCount: Bool {
-        UserDefaults.standard.object(forKey: "menuBarShowsCount") as? Bool ?? true
-    }
-}
-
-/// System / Light / Dark (spec 9.2). The menu bar icon is a template image and always follows macOS.
-@MainActor
-enum Appearance {
-    static func apply() {
-        switch UserDefaults.standard.string(forKey: "appearance") {
-        case "light": NSApp.appearance = NSAppearance(named: .aqua)
-        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
-        default: NSApp.appearance = nil
-        }
     }
 }
