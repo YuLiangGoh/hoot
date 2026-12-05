@@ -19,15 +19,17 @@ public struct HootButtonStyle: ButtonStyle {
     let kind: Kind
     let size: Size
     let isLoading: Bool
+    let activity: OwlActivity
 
-    public init(_ kind: Kind, size: Size = .regular, isLoading: Bool = false) {
+    public init(_ kind: Kind, size: Size = .regular, isLoading: Bool = false, activity: OwlActivity = .working) {
         self.kind = kind
         self.size = size
         self.isLoading = isLoading
+        self.activity = activity
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        HootButtonBody(configuration: configuration, kind: kind, size: size, isLoading: isLoading)
+        HootButtonBody(configuration: configuration, kind: kind, size: size, isLoading: isLoading, activity: activity)
     }
 }
 
@@ -36,10 +38,12 @@ private struct HootButtonBody: View {
     let kind: HootButtonStyle.Kind
     let size: HootButtonStyle.Size
     let isLoading: Bool
+    let activity: OwlActivity
 
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.hootControlFocused) private var isFocused
     @Environment(\.hootForcedInteraction) private var forced
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var isHovered = false
 
     private var hovered: Bool {
@@ -114,11 +118,20 @@ private struct HootButtonBody: View {
         isEnabled && (kind == .secondary || kind == .danger)
     }
 
+    /// The primary button is a glass capsule; the others keep the small radius.
+    private var cornerRadius: CGFloat {
+        kind == .primary ? height / 2 : HootRadius.sm
+    }
+
+    private var isLitPrimary: Bool {
+        kind == .primary && isEnabled && !isLoading && !reduceTransparency
+    }
+
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: HootRadius.sm, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         HStack(spacing: HootSpace.s6) {
             if isLoading, kind != .icon {
-                HootSpinner()
+                HootSpinner(activity, size: size == .small ? 12 : 14)
             }
             configuration.label
         }
@@ -130,9 +143,19 @@ private struct HootButtonBody: View {
         .background(fill, in: shape)
         .overlay(shape.fill(wash))
         .overlay(shape.strokeBorder(hasOutline ? HootColor.controlBorder : .clear, lineWidth: 0.5))
+        .overlay {
+            // Light along the top of the glass, and a glow of its colour beneath.
+            if isLitPrimary {
+                shape.strokeBorder(
+                    LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0)], startPoint: .top, endPoint: .center),
+                    lineWidth: 1
+                )
+            }
+        }
+        .shadow(color: isLitPrimary ? HootColor.accent.opacity(pressed ? 0.2 : 0.35) : .clear, radius: 6, y: 3)
         .modifier(OutlineShadow(isOn: hasOutline))
         .contentShape(shape)
-        .hootFocusRing(isFocused || forced == .focus, cornerRadius: HootRadius.sm)
+        .hootFocusRing(isFocused || forced == .focus, cornerRadius: cornerRadius)
         .trackingHover($isHovered)
         .allowsHitTesting(!isLoading)
         .accessibilityAddTraits(isLoading ? .updatesFrequently : [])
@@ -158,20 +181,24 @@ public struct HootButton: View {
     private let kind: HootButtonStyle.Kind
     private let size: HootButtonStyle.Size
     private let loadingTitle: String?
+    private let loadingActivity: OwlActivity
     private let isSpinning: Bool
     private let action: () -> Void
     @FocusState private var isFocused: Bool
 
-    /// - Parameter loadingTitle: When set, the button is busy: a spinner and this label
-    ///   ("Pushing…") replace the title, and clicks are ignored.
+    /// - Parameters:
+    ///   - loadingTitle: When set, the button is busy: the owl acting out `loadingActivity` and this
+    ///     label ("Pushing…") replace the title, and clicks are ignored.
     public init(
         _ title: String,
         systemImage: String? = nil,
         kind: HootButtonStyle.Kind = .secondary,
         size: HootButtonStyle.Size = .regular,
         loadingTitle: String? = nil,
+        loadingActivity: OwlActivity = .working,
         action: @escaping () -> Void
     ) {
+        self.loadingActivity = loadingActivity
         self.title = title
         self.systemImage = systemImage
         accessibilityText = loadingTitle ?? title
@@ -191,6 +218,7 @@ public struct HootButton: View {
         kind = .icon
         size = .regular
         loadingTitle = nil
+        loadingActivity = .working
         self.isSpinning = isSpinning
         self.action = action
     }
@@ -213,7 +241,9 @@ public struct HootButton: View {
             }
         }
         // Busy (a loading title, or a spinning icon) ignores clicks.
-        .buttonStyle(HootButtonStyle(kind, size: size, isLoading: loadingTitle != nil || isSpinning))
+        .buttonStyle(HootButtonStyle(
+            kind, size: size, isLoading: loadingTitle != nil || isSpinning, activity: loadingActivity
+        ))
         .focused($isFocused)
         .environment(\.hootControlFocused, isFocused)
         .focusEffectDisabled()

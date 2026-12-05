@@ -34,13 +34,12 @@ public struct PopoverRootView: View {
             VStack(spacing: 0) {
                 OverviewHeader(model: model)
                 if showsTools {
-                    VStack(spacing: HootSpace.s8) {
+                    VStack(spacing: HootSpace.s10) {
                         SearchField(model: model, focus: $focus)
                         FilterBar(model: model)
                     }
-                    .padding(.horizontal, HootSpace.s14)
-                    .padding(.bottom, HootSpace.s10)
-                    separator
+                    .padding(.horizontal, HootSpace.s16)
+                    .padding(.bottom, HootSpace.s6)
                 }
             }
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { chromeHeight = $0 }
@@ -83,9 +82,9 @@ public struct PopoverRootView: View {
         }
         .onChange(of: listHeight) { scrollIfSettled() }
         .onChange(of: panelHeight) { scrollIfSettled() }
-        // The panel blurs the desktop; the design's `material` tint goes on top, so text keeps its
+        // The panel blurs the desktop (glass on macOS 26); a tint goes on top, so text keeps its
         // contrast over any wallpaper. With Reduce Transparency, the opaque ground replaces both.
-        .background(reduceTransparency ? HootColor.background : HootColor.material)
+        .background(reduceTransparency ? HootColor.background : HootGlass.panelTint)
         .animation(HootMotion.animation(HootMotion.expand, reduceMotion: reduceMotion), value: model.expandedID)
         .onKeyPress(.downArrow) { moveFocus(by: 1) }
         .onKeyPress(.upArrow) { moveFocus(by: -1) }

@@ -110,6 +110,11 @@ public final class PopoverModel {
         return OverviewPresentation.owlState(store.summary, isLoading: store.isLoading, hasRepositories: hasRepositories)
     }
 
+    /// What the menu bar owl acts out while an action runs, or nil when it shows the state.
+    public var menuBarActivity: OwlActivity? {
+        OverviewPresentation.menuBarActivity(items.compactMap(\.snapshot.busyAction))
+    }
+
     public var changedFileCount: Int {
         store?.summary.changedFileCount ?? 0
     }
@@ -117,6 +122,11 @@ public final class PopoverModel {
     /// True when every repository has reported, none has a problem, and all are clean and synced.
     public var allClean: Bool {
         hasRepositories && !isLoading && items.allSatisfy { problem(for: $0) == nil && $0.snapshot.tier == .clean }
+    }
+
+    /// Repositories with changes, commits to sync, or a problem: the header's "3 need attention".
+    public var attentionCount: Int {
+        items.count { !$0.snapshot.isChecking && (problem(for: $0) != nil || $0.snapshot.tier != .clean) }
     }
 
     public func problem(for item: RepoItem) -> RepoProblem? {

@@ -23,8 +23,9 @@ public enum OwlState: String, Sendable, CaseIterable {
     }
 }
 
-/// The owl drawing, in the design's 18-unit-high coordinate space (from `Hoot.owl` in bundle.js).
-/// The drawing is a placeholder from the design system; replace the paths once the final mark exists.
+/// The owl drawing ("Commit owl"), in an 18-unit-high coordinate space: the eyes are commits joined by
+/// a branch, and the ear tufts are branches ending in commits. In the error state, the right ear's
+/// commit turns red.
 enum OwlDrawing {
     static let strokeWidth: CGFloat = 1.3
 
@@ -38,34 +39,66 @@ enum OwlDrawing {
         let style: Ink
     }
 
+    private static let eyes = [CGPoint(x: 5.4, y: 9.6), CGPoint(x: 12.6, y: 9.6)]
+    private static let leftEar = CGPoint(x: 2.4, y: 2.6)
+    private static let rightEar = CGPoint(x: 15.6, y: 2.6)
+
     static func parts(for state: OwlState, showsErrorDot: Bool = true) -> [Part] {
-        let body = "M4.3 5.4L3.7 2.1l3 1.8C7.4 3.6 8.2 3.5 9 3.5s1.6.1 2.3.4l3-1.8-.6 3.3c.8 1.2 1.3 2.6 1.3 4.1 "
-            + "0 3.8-2.6 6.6-6 6.6s-6-2.8-6-6.6c0-1.5.5-2.9 1.3-4.1z"
+        let hasErrorDot = state == .error && showsErrorDot
         var parts = [
-            Part(path: SVGPath.parse(body), style: .stroke),
-            Part(path: SVGPath.parse("M8.3 11.5L9 12.7l.7-1.2z"), style: .fill), // beak
+            // Tufts, the branch between the eyes, the beak and the chest.
+            Part(path: SVGPath.parse("M4.1 7.2C3.3 5.9 2.8 4.7 2.5 3.4M13.9 7.2c.8-1.3 1.3-2.5 1.6-3.8"), style: .stroke),
+            Part(path: SVGPath.parse("M8 9.6h2M7.6 12.6L9 14.6l1.4-2M4.4 15.9q4.6 2 9.2 0"), style: .stroke),
+            Part(path: circles(radius: 1.05, at: hasErrorDot ? [leftEar] : [leftEar, rightEar]), style: .fill),
+            Part(path: circles(radius: 2.6, at: eyes), style: .stroke),
         ]
         switch state {
         case .asleep:
-            parts.append(Part(path: SVGPath.parse("M4.9 9.1q1.7 1.3 3.3 0M9.8 9.1q1.7 1.3 3.3 0"), style: .stroke))
+            parts.append(Part(path: SVGPath.parse("M4.1 9.9h2.6M11.3 9.9h2.6"), style: .stroke)) // closed eyes
         case .error:
-            let eyes = [CGPoint(x: 6.5, y: 8.9), CGPoint(x: 11.5, y: 8.9)] // wide-eyed
-            parts.append(Part(path: circles(radius: 2.45, at: eyes), style: .stroke))
-            parts.append(Part(path: circles(radius: 0.7, at: eyes), style: .fill))
-            if showsErrorDot {
-                parts.append(Part(path: circles(radius: 2.4, at: [CGPoint(x: 15.2, y: 3.2)]), style: .errorDot))
-            }
+            parts.append(Part(path: circles(radius: 0.7, at: eyes), style: .fill)) // wide-eyed
         case .awake, .push, .pull:
-            let eyes = [CGPoint(x: 6.6, y: 9), CGPoint(x: 11.4, y: 9)]
-            let pupils = [CGPoint(x: 6.9, y: 9.2), CGPoint(x: 11.1, y: 9.2)]
-            parts.append(Part(path: circles(radius: 1.95, at: eyes), style: .stroke))
-            parts.append(Part(path: circles(radius: 0.95, at: pupils), style: .fill))
+            parts.append(Part(path: circles(radius: 1.1, at: eyes), style: .fill))
+        }
+        if hasErrorDot {
+            parts.append(Part(path: circles(radius: 2, at: [rightEar]), style: .errorDot))
         }
         if state == .push {
             parts.append(Part(path: SVGPath.parse("M21 14.5V8.6M18.6 10.9L21 8.5l2.4 2.4"), style: .stroke))
         }
         if state == .pull {
             parts.append(Part(path: SVGPath.parse("M21 8.5v5.9M18.6 12.1L21 14.5l2.4-2.4"), style: .stroke))
+        }
+        return parts
+    }
+
+    /// The owl in motion (`OwlActivityView`): the same face, its pupils moved by `pose.look`, its eyes
+    /// closed by `pose.lid`, nodding by `pose.nod`; and the push or pull arrow, bobbing.
+    static func parts(pose: OwlPose, arrow: OwlState?) -> [Part] {
+        let nod = CGAffineTransform(translationX: 0, y: pose.nod)
+        var face = [
+            Part(path: SVGPath.parse("M4.1 7.2C3.3 5.9 2.8 4.7 2.5 3.4M13.9 7.2c.8-1.3 1.3-2.5 1.6-3.8"), style: .stroke),
+            Part(path: SVGPath.parse("M8 9.6h2M7.6 12.6L9 14.6l1.4-2M4.4 15.9q4.6 2 9.2 0"), style: .stroke),
+            Part(path: circles(radius: 1.05, at: [leftEar, rightEar]), style: .fill),
+            Part(path: circles(radius: 2.6, at: eyes), style: .stroke),
+        ]
+        if pose.lid > 0.75 {
+            face.append(Part(path: SVGPath.parse("M4.1 9.9h2.6M11.3 9.9h2.6"), style: .stroke))
+        } else {
+            var pupils = Path()
+            let height = 2.2 * (1 - pose.lid)
+            for eye in eyes {
+                pupils.addEllipse(in: CGRect(
+                    x: eye.x + pose.look.x - 1.1, y: eye.y + pose.look.y - height / 2, width: 2.2, height: height
+                ))
+            }
+            face.append(Part(path: pupils, style: .fill))
+        }
+        var parts = face.map { Part(path: $0.path.applying(nod), style: $0.style) }
+        if let arrow, arrow == .push || arrow == .pull {
+            let path = arrow == .push ? "M21 14.5V8.6M18.6 10.9L21 8.5l2.4 2.4" : "M21 8.5v5.9M18.6 12.1L21 14.5l2.4-2.4"
+            let bob = CGAffineTransform(translationX: 0, y: pose.arrowOffset)
+            parts.append(Part(path: SVGPath.parse(path).applying(bob), style: .stroke))
         }
         return parts
     }
@@ -116,23 +149,42 @@ public extension OwlIcon {
     /// pressed highlight), except for the error state: its red dot needs colour, so that image draws
     /// the owl in `labelColor`, which follows the menu bar's appearance.
     static func menuBarImage(_ state: OwlState, height: CGFloat = 18) -> NSImage {
-        let size = NSSize(width: height * state.unitWidth / 18, height: height)
-        let image = NSImage(size: size, flipped: true) { _ in
+        let ink = state == .error ? NSColor.labelColor : NSColor.black
+        let image = drawn(OwlDrawing.parts(for: state), unitWidth: state.unitWidth, height: height, ink: ink)
+        image.isTemplate = state != .error
+        image.accessibilityDescription = state.accessibilityLabel
+        return image
+    }
+
+    /// One frame of the menu bar owl acting out `activity` at `time` (a template image). Under Reduce
+    /// Motion, pass `animated: false` for the still pose.
+    static func menuBarImage(
+        _ activity: OwlActivity, at time: TimeInterval, animated: Bool = true, height: CGFloat = 18
+    ) -> NSImage {
+        let pose = animated ? OwlPose.at(time, for: activity) : OwlPose.still(for: activity)
+        let unitWidth = activity.arrow?.unitWidth ?? 18
+        let image = drawn(OwlDrawing.parts(pose: pose, arrow: activity.arrow), unitWidth: unitWidth, height: height, ink: .black)
+        image.isTemplate = true
+        return image
+    }
+
+    private static func drawn(_ parts: [OwlDrawing.Part], unitWidth: CGFloat, height: CGFloat, ink: NSColor) -> NSImage {
+        let size = NSSize(width: height * unitWidth / 18, height: height)
+        return NSImage(size: size, flipped: true) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             let scale = height / 18
             context.scaleBy(x: scale, y: scale)
             context.setLineWidth(OwlDrawing.strokeWidth)
             context.setLineCap(.round)
             context.setLineJoin(.round)
-            let ink = state == .error ? NSColor.labelColor.cgColor : NSColor.black.cgColor
-            for part in OwlDrawing.parts(for: state) {
+            for part in parts {
                 context.addPath(part.path.cgPath)
                 switch part.style {
                 case .stroke:
-                    context.setStrokeColor(ink)
+                    context.setStrokeColor(ink.cgColor)
                     context.strokePath()
                 case .fill:
-                    context.setFillColor(ink)
+                    context.setFillColor(ink.cgColor)
                     context.fillPath()
                 case .errorDot:
                     context.setFillColor(HootPalette.danger.nsColor.cgColor)
@@ -141,9 +193,6 @@ public extension OwlIcon {
             }
             return true
         }
-        image.isTemplate = state != .error
-        image.accessibilityDescription = state.accessibilityLabel
-        return image
     }
 }
 

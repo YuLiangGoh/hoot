@@ -106,6 +106,15 @@ final class OverviewPresentationTests: XCTestCase {
         XCTAssertNil(OverviewPresentation.busyLabel(item("a").snapshot))
     }
 
+    /// The menu bar owl acts out the most visible running action, and ignores fetches.
+    func testMenuBarActivity() {
+        XCTAssertNil(OverviewPresentation.menuBarActivity([]))
+        XCTAssertNil(OverviewPresentation.menuBarActivity([.fetch, .fetch]))
+        XCTAssertEqual(OverviewPresentation.menuBarActivity([.fetch, .commit]), .commit)
+        XCTAssertEqual(OverviewPresentation.menuBarActivity([.discard, .pull, .commit]), .pull)
+        XCTAssertEqual(OverviewPresentation.menuBarActivity([.pull, .push]), .push)
+    }
+
     func testOwl() {
         let changes = MenuBarSummary(state: .changes, changedFileCount: 11)
         XCTAssertEqual(OverviewPresentation.owlState(changes, isLoading: false, hasRepositories: true), .awake)

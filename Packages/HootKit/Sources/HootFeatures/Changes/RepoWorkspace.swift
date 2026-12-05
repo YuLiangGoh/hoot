@@ -39,11 +39,9 @@ struct RepoWorkspace: View {
                 .frame(height: 0.5)
             OpenInBar(model: model, item: item)
         }
-        .padding(.top, HootSpace.s10)
-        .padding(.horizontal, HootSpace.s12)
-        .padding(.bottom, HootSpace.s10)
-        .background(HootColor.surface, in: RoundedRectangle(cornerRadius: HootRadius.md))
-        .overlay(RoundedRectangle(cornerRadius: HootRadius.md).strokeBorder(HootColor.separator, lineWidth: 0.5))
+        // On the expanded repository's raised card, which draws the background.
+        .padding(.top, HootSpace.s4)
+        .padding(.horizontal, HootSpace.s2)
     }
 }
 
@@ -212,12 +210,12 @@ private struct CommitMessageField: View {
         }
         .padding(.horizontal, HootSpace.s8)
         .padding(.vertical, 5)
-        .frame(minHeight: HootSize.controlHeight)
-        .background(HootColor.background, in: RoundedRectangle(cornerRadius: HootRadius.sm))
+        .frame(minHeight: 30)
+        .background(HootColor.background.opacity(0.7), in: RoundedRectangle(cornerRadius: HootRadius.md, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: HootRadius.sm)
+            RoundedRectangle(cornerRadius: HootRadius.md, style: .continuous)
                 .strokeBorder(isFocused ? Color.clear : HootColor.controlBorder, lineWidth: 0.5)
         }
-        .hootFocusRing(isFocused, cornerRadius: HootRadius.sm, inset: 0)
+        .hootFocusRing(isFocused, cornerRadius: HootRadius.md, inset: 0)
     }
 }

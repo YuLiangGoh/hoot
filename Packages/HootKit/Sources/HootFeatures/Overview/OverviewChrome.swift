@@ -11,13 +11,23 @@ struct OverviewHeader: View {
     }
 
     var body: some View {
-        HStack(spacing: HootSpace.s6) {
-            OwlIcon(.awake, height: 16)
+        HStack(spacing: HootSpace.s10) {
+            OwlIcon(.awake, height: 26)
                 .foregroundStyle(HootColor.textPrimary)
+                .frame(width: 30, height: 32)
                 .accessibilityHidden(true)
-            Text("Hoot")
-                .hootText(HootType.appTitle)
-                .foregroundStyle(HootColor.textPrimary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Hoot")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(HootColor.textPrimary)
+                if model.hasRepositories {
+                    summary
+                        .font(.system(size: 12))
+                        .foregroundStyle(HootColor.textSecondary)
+                        .lineLimit(1)
+                }
+            }
+            .accessibilityElement(children: .combine)
             Spacer()
             HootButton(
                 systemImage: "arrow.clockwise",
@@ -25,18 +35,33 @@ struct OverviewHeader: View {
                 isSpinning: isRefreshing,
                 action: model.refresh
             )
+            .frame(width: 30, height: 30)
+            .hootGlass(cornerRadius: HootRadius.md)
             .help("Refresh (⌘R)")
             .keyboardShortcut("r", modifiers: .command)
             .disabled(!model.hasRepositories || model.isLoading)
             .accessibilityIdentifier("refresh-button")
             HootButton(systemImage: "gearshape", label: "Settings", action: model.openSettings)
+                .frame(width: 30, height: 30)
+                .hootGlass(cornerRadius: HootRadius.md)
                 .help("Settings (⌘,)")
                 .keyboardShortcut(",", modifiers: .command)
                 .accessibilityIdentifier("settings-button")
         }
-        .padding(.leading, HootSpace.s14)
-        .padding(.trailing, HootSpace.s8)
-        .frame(height: HootSize.headerHeight)
+        .padding(.horizontal, HootSpace.s16)
+        .padding(.top, HootSpace.s16)
+        .padding(.bottom, HootSpace.s12)
+    }
+
+    /// "9 repositories · 3 need attention", the second part in the warning colour.
+    private var summary: Text {
+        let count = Text(OverviewPresentation.countLabel(model.items.count, "repository", plural: "repositories"))
+        let attention = model.attentionCount
+        guard !model.isLoading, attention > 0 else { return count }
+        let needs = Text("\(attention) need\(attention == 1 ? "s" : "") attention")
+            .fontWeight(.semibold)
+            .foregroundColor(HootColor.warning)
+        return Text("\(count) · \(needs)")
     }
 }
 
@@ -52,7 +77,7 @@ struct SearchField: View {
     var body: some View {
         HStack(spacing: HootSpace.s6) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 12))
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(HootColor.textSecondary)
                 .accessibilityHidden(true)
             TextField(
@@ -87,20 +112,19 @@ struct SearchField: View {
                 .accessibilityLabel("Clear search")
             } else if !isFocused {
                 Text("⌘F")
-                    .font(HootType.meta.font)
-                    .foregroundStyle(HootColor.textTertiary)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(HootColor.textSecondary)
+                    .padding(.horizontal, 6)
+                    .frame(height: 18)
+                    .background(HootColor.fillHover, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                     .accessibilityHidden(true)
             }
         }
-        .padding(.leading, HootSpace.s8)
-        .padding(.trailing, HootSpace.s6)
-        .frame(height: HootSize.controlHeight)
-        .background(HootColor.surface, in: RoundedRectangle(cornerRadius: HootRadius.sm))
-        .overlay {
-            RoundedRectangle(cornerRadius: HootRadius.sm)
-                .strokeBorder(isFocused ? Color.clear : HootColor.controlBorder, lineWidth: 0.5)
-        }
-        .hootFocusRing(isFocused, cornerRadius: HootRadius.sm, inset: 0)
+        .padding(.leading, HootSpace.s10)
+        .padding(.trailing, HootSpace.s8)
+        .frame(height: 34)
+        .hootGlass(cornerRadius: HootRadius.lg - 2)
+        .hootFocusRing(isFocused, cornerRadius: HootRadius.lg - 2, inset: 0)
         .contentShape(Rectangle())
         .onTapGesture { focus.wrappedValue = .search }
     }
@@ -110,21 +134,25 @@ struct SearchField: View {
 /// while the first statuses load, because they'd be wrong.
 struct FilterBar: View {
     @Bindable var model: PopoverModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let counts = model.store?.counts ?? [:]
-        HStack(spacing: HootSpace.s6) {
+        HStack(spacing: 2) {
             ForEach(RepoFilter.allCases, id: \.self) { filter in
                 FilterChip(
                     filter.title,
+                    shortTitle: filter.shortTitle,
                     count: filter == .all || model.isLoading ? nil : counts[filter] ?? 0,
                     isSelected: model.filter == filter
                 ) {
                     model.filter = filter
                 }
             }
-            Spacer(minLength: 0)
         }
+        .padding(3)
+        .hootGlass(cornerRadius: HootRadius.lg - 2)
+        .animation(HootMotion.animation(HootMotion.hover, reduceMotion: reduceMotion), value: model.filter)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Filter repositories")
     }
@@ -137,6 +165,15 @@ extension RepoFilter {
         case .changed: "Changed"
         case .needsPush: "Needs push"
         case .needsPull: "Needs pull"
+        }
+    }
+
+    /// Four segments share the popover's width, so the longer titles are shortened on screen.
+    var shortTitle: String? {
+        switch self {
+        case .needsPush: "Push"
+        case .needsPull: "Pull"
+        default: nil
         }
     }
 }

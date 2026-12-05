@@ -23,7 +23,7 @@ struct CommitActions: View {
             RepoActionsMenu(model: model, item: item)
             Spacer(minLength: 0)
             if Self.canPush(item) {
-                HootButton("Commit", loadingTitle: pending == .action(.commit) ? "Committing…" : nil) {
+                HootButton("Commit", loadingTitle: pending == .action(.commit) ? "Committing…" : nil, loadingActivity: .commit) {
                     model.commit(id, andPush: false)
                 }
                 .disabled(blocker != nil && pending != .action(.commit))
@@ -32,7 +32,9 @@ struct CommitActions: View {
                 HootButton(
                     "Commit & Push",
                     kind: .primary,
-                    loadingTitle: pending == .commitAndPush ? busy ?? "Committing…" : nil
+                    loadingTitle: pending == .commitAndPush ? busy ?? "Committing…" : nil,
+                    // Commits, then the push shows as the busy action.
+                    loadingActivity: item.snapshot.busyAction == .push ? .push : .commit
                 ) {
                     model.commit(id, andPush: true)
                 }
@@ -40,7 +42,12 @@ struct CommitActions: View {
                 .help(blocker?.hint ?? "Commit the selected files, then push (⇧⌘↩)")
                 .accessibilityIdentifier("commit-push-button")
             } else {
-                HootButton("Commit", kind: .primary, loadingTitle: pending == .action(.commit) ? "Committing…" : nil) {
+                HootButton(
+                    "Commit",
+                    kind: .primary,
+                    loadingTitle: pending == .action(.commit) ? "Committing…" : nil,
+                    loadingActivity: .commit
+                ) {
                     model.commit(id, andPush: false)
                 }
                 .disabled(blocker != nil && pending != .action(.commit))
@@ -67,7 +74,8 @@ struct SyncButtons: View {
             HootButton(
                 "Pull \(snapshot.behind)",
                 systemImage: "arrow.down",
-                loadingTitle: pending == .action(.pull) ? "Pulling…" : nil
+                loadingTitle: pending == .action(.pull) ? "Pulling…" : nil,
+                loadingActivity: .pull
             ) { model.pull(id) }
                 .disabled(!enabled && pending != .action(.pull))
                 .help("Pull \(OverviewPresentation.countLabel(snapshot.behind, "commit")) into your branch")
@@ -78,7 +86,8 @@ struct SyncButtons: View {
                 "Push \(snapshot.ahead)",
                 systemImage: "arrow.up",
                 kind: .primary,
-                loadingTitle: pending == .action(.push) ? "Pushing…" : nil
+                loadingTitle: pending == .action(.push) ? "Pushing…" : nil,
+                loadingActivity: .push
             ) { model.push(id) }
                 .disabled(!enabled && pending != .action(.push))
                 .accessibilityIdentifier("push-button")
@@ -141,7 +150,8 @@ struct NoChanges: View {
                     HootButton(
                         "Publish Branch",
                         systemImage: "arrow.up",
-                        loadingTitle: model.pending[item.id] == .action(.push) ? "Pushing…" : nil
+                        loadingTitle: model.pending[item.id] == .action(.push) ? "Pushing…" : nil,
+                        loadingActivity: .push
                     ) { model.push(item.id) }
                         .disabled(!model.canStart(item) && model.pending[item.id] != .action(.push))
                         .help("Push \(branch.head ?? "this branch") and track it on the remote")

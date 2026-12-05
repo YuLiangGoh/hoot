@@ -59,39 +59,19 @@ public extension View {
 
 // MARK: - Spinner
 
-/// The design's spinner: a 12 px ring in the current text colour with a quarter gap, one turn
-/// every 0.8 s. It's drawn rather than native so it takes the label's colour (white on a primary
-/// button). Under Reduce Motion it holds still as a full, dimmer ring.
+/// Hoot's progress indicator: the owl acting out what's happening (see `OwlActivity`), in the
+/// current text colour (white on a primary button). Under Reduce Motion it holds still.
 public struct HootSpinner: View {
+    let activity: OwlActivity
     let size: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(size: CGFloat = 12) {
+    public init(_ activity: OwlActivity = .working, size: CGFloat = 14) {
+        self.activity = activity
         self.size = size
     }
 
     public var body: some View {
-        Group {
-            if reduceMotion {
-                ring(trim: 1).opacity(0.5)
-            } else {
-                TimelineView(.animation) { context in
-                    let turns = context.date.timeIntervalSinceReferenceDate / 0.8
-                    ring(trim: 0.75)
-                        .opacity(0.85)
-                        .rotationEffect(.degrees(turns.truncatingRemainder(dividingBy: 1) * 360))
-                }
-            }
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
-    }
-
-    private func ring(trim: CGFloat) -> some View {
-        Circle()
-            .inset(by: 0.75)
-            .trim(from: 0, to: trim)
-            .stroke(.foreground, style: StrokeStyle(lineWidth: 1.5, lineCap: .butt))
+        OwlActivityView(activity, height: size)
     }
 }
 

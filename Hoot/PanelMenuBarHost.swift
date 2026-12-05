@@ -21,6 +21,9 @@ final class PanelMenuBarHost: NSObject {
     /// Clicking the owl while the popover is open first takes key status from the panel, which closes
     /// it, and then delivers the click. Without this, that click would open it again at once.
     private var closedOnResignAt: Date?
+    /// Redraws the owl about 15 times a second while an action runs.
+    private var animationTimer: Timer?
+    private var animatingActivity: OwlActivity?
 
     init(model: PopoverModel, settings: AppSettings, onOpenSettings: @escaping () -> Void) {
         self.model = model
@@ -82,7 +85,7 @@ final class PanelMenuBarHost: NSObject {
         let model = model
         let settings = settings
         let state = withObservationTracking {
-            (model.owlState, model.changedFileCount, settings.showsChangeCount)
+            (model.owlState, model.changedFileCount, settings.showsChangeCount, model.menuBarActivity)
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self, self.model === model else { return }
@@ -90,6 +93,31 @@ final class PanelMenuBarHost: NSObject {
             }
         }
         updateStatusItem(owl: state.0, count: state.1, showsCount: state.2)
+        animate(state.3)
+    }
+
+    /// While a pull, push, commit or discard runs, the owl acts it out in the menu bar; then it goes
+    /// back to showing the state. Under Reduce Motion it holds the activity's still pose.
+    private func animate(_ activity: OwlActivity?) {
+        animationTimer?.invalidate()
+        animationTimer = nil
+        animatingActivity = activity
+        guard activity != nil else { return } // updateStatusItem has drawn the state
+        drawAnimationFrame()
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let timer = Timer(timeInterval: 1.0 / 15, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.drawAnimationFrame() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        animationTimer = timer
+    }
+
+    private func drawAnimationFrame() {
+        guard let activity = animatingActivity else { return }
+        statusItem.button?.image = OwlIcon.menuBarImage(
+            activity, at: Date.timeIntervalSinceReferenceDate,
+            animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        )
     }
 
     private func updateStatusItem(owl: OwlState, count: Int, showsCount: Bool) {
@@ -266,29 +294,44 @@ final class PopoverPanel: NSPanel {
     }
 
     func setContent(_ view: some View) {
-        // One translucent material layer, as the design system requires.
+        let hosting = NSHostingView(rootView: view)
+        // The panel follows the content's height itself (top edge fixed), so the hosting view
+        // mustn't resize the window from its bottom-left origin.
+        hosting.sizingOptions = []
+        // The tint SwiftUI draws over the backdrop has the panel's rounded corners too.
+        hosting.wantsLayer = true
+        hosting.layer?.cornerRadius = HootGlass.panelRadius
+        hosting.layer?.cornerCurve = .continuous
+        hosting.layer?.masksToBounds = true
+        contentView = Self.backdrop(around: hosting)
+        hostingView = hosting
+    }
+
+    /// One translucent layer behind the content, as the design system requires: Liquid Glass on
+    /// macOS 26, the popover material before it. Both turn opaque under Reduce Transparency.
+    private static func backdrop(around content: NSView) -> NSView {
+        if #available(macOS 26, *) {
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = HootGlass.panelRadius
+            glass.contentView = content
+            return glass
+        }
         let material = NSVisualEffectView()
         material.material = .popover
         material.blendingMode = .behindWindow
         material.state = .active
         material.wantsLayer = true
-        material.layer?.cornerRadius = HootRadius.lg
+        material.layer?.cornerRadius = HootGlass.panelRadius
         material.layer?.masksToBounds = true
-
-        let hosting = NSHostingView(rootView: view)
-        // The panel follows the content's height itself (top edge fixed), so the hosting view
-        // mustn't resize the window from its bottom-left origin.
-        hosting.sizingOptions = []
-        hosting.translatesAutoresizingMaskIntoConstraints = false
-        material.addSubview(hosting)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        material.addSubview(content)
         NSLayoutConstraint.activate([
-            hosting.leadingAnchor.constraint(equalTo: material.leadingAnchor),
-            hosting.trailingAnchor.constraint(equalTo: material.trailingAnchor),
-            hosting.topAnchor.constraint(equalTo: material.topAnchor),
-            hosting.bottomAnchor.constraint(equalTo: material.bottomAnchor),
+            content.leadingAnchor.constraint(equalTo: material.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: material.trailingAnchor),
+            content.topAnchor.constraint(equalTo: material.topAnchor),
+            content.bottomAnchor.constraint(equalTo: material.bottomAnchor),
         ])
-        contentView = material
-        hostingView = hosting
+        return material
     }
 
     /// Sizes the panel to its SwiftUI content before it opens.

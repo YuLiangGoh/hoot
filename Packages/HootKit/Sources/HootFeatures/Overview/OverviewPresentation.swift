@@ -107,6 +107,17 @@ public enum OverviewPresentation {
         return snapshot.isChecking ? "Checking…" : nil
     }
 
+    /// What the owl beside the busy label acts out.
+    public static func busyActivity(_ snapshot: RepoSnapshot) -> OwlActivity {
+        snapshot.busyAction?.owlActivity ?? .working
+    }
+
+    /// The action the menu bar owl acts out, most visible first. Fetches are left out: background
+    /// fetches run every few minutes, and the owl shouldn't fidget for them.
+    public static func menuBarActivity(_ running: [RepoAction]) -> OwlActivity? {
+        [RepoAction.push, .pull, .commit, .discard].first(where: running.contains)?.owlActivity
+    }
+
     /// The menu bar owl (R8). While the first statuses load, the owl is awake; with no repositories it sleeps.
     public static func owlState(_ summary: MenuBarSummary, isLoading: Bool, hasRepositories: Bool) -> OwlState {
         guard hasRepositories else { return .asleep }
@@ -215,6 +226,19 @@ extension RepoOperation {
         case .cherryPick: "cherry-picking"
         case .revert: "reverting"
         case .bisect: "bisecting"
+        }
+    }
+}
+
+extension RepoAction {
+    /// The owl's animation while this runs.
+    var owlActivity: OwlActivity {
+        switch self {
+        case .fetch: .fetch
+        case .pull: .pull
+        case .push: .push
+        case .commit: .commit
+        case .discard: .discard
         }
     }
 }

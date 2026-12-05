@@ -23,7 +23,7 @@ struct OverviewList: View {
         } else if model.visibleItems.isEmpty {
             noMatches
         } else {
-            LazyVStack(spacing: 0) {
+            LazyVStack(spacing: HootSpace.s4) {
                 if model.allClean, model.filter == .all, model.searchText.isEmpty {
                     InlineFeedback(.success, message: "All repositories are up to date.", compact: true)
                         .padding(.top, HootSpace.s2)
@@ -33,8 +33,9 @@ struct OverviewList: View {
                     OverviewRow(model: model, item: item, focus: focus)
                 }
             }
-            .padding(.vertical, HootSpace.s6)
-            .padding(.horizontal, HootSpace.s8)
+            .padding(.top, HootSpace.s4)
+            .padding(.bottom, HootSpace.s10)
+            .padding(.horizontal, HootSpace.s10)
         }
     }
 
@@ -79,6 +80,7 @@ private struct OverviewRow: View {
                 model.rowModel(for: item),
                 isExpanded: isExpanded,
                 busyLabel: busy,
+                busyActivity: OverviewPresentation.busyActivity(item.snapshot),
                 onToggle: { model.toggleExpanded(item.id) },
                 onRetry: { model.retry(item.id) },
                 onLocate: { model.locate(item.id) }
@@ -93,6 +95,13 @@ private struct OverviewRow: View {
                     .transition(.opacity)
             }
         }
+        // Expanded, the repository is one raised card: its row on top, its work below.
+        .background {
+            if isExpanded {
+                Color.clear.hootGlass(.raised, cornerRadius: 14)
+            }
+        }
+        .padding(.vertical, isExpanded ? HootSpace.s2 : 0)
     }
 }
 
@@ -209,9 +218,8 @@ private struct ExpandedWell: View {
                 RepoWorkspace(model: model, item: item, failure: problem, focus: focus)
             }
         }
-        .padding(.leading, 22)
-        .padding(.top, HootSpace.s2)
-        .padding(.bottom, HootSpace.s6)
+        .padding(.horizontal, HootSpace.s10)
+        .padding(.bottom, HootSpace.s10)
     }
 }
 

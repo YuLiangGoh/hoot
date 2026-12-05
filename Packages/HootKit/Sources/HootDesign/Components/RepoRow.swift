@@ -86,12 +86,13 @@ public struct RepoRow: View {
     let isExpanded: Bool
     /// When set, a spinner and this label ("Pulling…") replace the counts.
     let busyLabel: String?
+    /// What the owl beside `busyLabel` acts out.
+    let busyActivity: OwlActivity
     let onToggle: () -> Void
     let onRetry: () -> Void
     let onLocate: () -> Void
 
     @Environment(\.hootForcedInteraction) private var forced
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isFocused: Bool
     @State private var isHovered = false
     /// A click focuses the row too, but the ring is for keyboard focus only (like `:focus-visible`).
@@ -101,6 +102,7 @@ public struct RepoRow: View {
         _ model: RepoRowModel,
         isExpanded: Bool = false,
         busyLabel: String? = nil,
+        busyActivity: OwlActivity = .working,
         onToggle: @escaping () -> Void = {},
         onRetry: @escaping () -> Void = {},
         onLocate: @escaping () -> Void = {}
@@ -108,18 +110,18 @@ public struct RepoRow: View {
         self.model = model
         self.isExpanded = isExpanded
         self.busyLabel = busyLabel
+        self.busyActivity = busyActivity
         self.onToggle = onToggle
         self.onRetry = onRetry
         self.onLocate = onLocate
     }
 
     public var body: some View {
-        HStack(spacing: HootSpace.s8) {
-            statusGlyph
-                .frame(width: 16, height: 16)
-            VStack(alignment: .leading, spacing: 3) {
+        HStack(spacing: 11) {
+            tile
+            VStack(alignment: .leading, spacing: 2) {
                 Text(model.name)
-                    .font(.system(size: 13, weight: nameIsQuiet ? .medium : .semibold))
+                    .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(nameIsQuiet ? HootColor.textSecondary : HootColor.textPrimary)
                     .lineLimit(1)
                 meta
@@ -127,19 +129,12 @@ public struct RepoRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             aside
                 .fixedSize()
-            Image(systemName: "chevron.right")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(HootColor.textTertiary)
-                .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                .animation(HootMotion.animation(HootMotion.expand, reduceMotion: reduceMotion), value: isExpanded)
-                .frame(width: 12)
         }
-        .padding(.leading, HootSpace.s6)
-        .padding(.trailing, HootSpace.s8)
-        .padding(.vertical, HootSpace.s8)
+        .padding(.horizontal, HootSpace.s10)
+        .padding(.vertical, 9)
         .frame(minHeight: HootSize.rowHeight)
-        .background(background, in: RoundedRectangle(cornerRadius: HootRadius.sm))
-        .hootFocusRing((isFocused && !focusedByPointer) || forced == .focus, cornerRadius: HootRadius.sm, inset: 0)
+        .background(background, in: RoundedRectangle(cornerRadius: HootRadius.lg, style: .continuous))
+        .hootFocusRing((isFocused && !focusedByPointer) || forced == .focus, cornerRadius: HootRadius.lg, inset: 0)
         .contentShape(Rectangle())
         .onTapGesture {
             focusedByPointer = true
@@ -167,8 +162,13 @@ public struct RepoRow: View {
     }
 
     private var background: Color {
+        // A failed repository is a tinted card, so it stands out from the list (expanded, it sits
+        // on the raised card instead).
+        if case .error = model.problem, !isExpanded {
+            return HootColor.dangerFill
+        }
         if isExpanded {
-            return HootColor.fillPressed
+            return .clear
         }
         return isHovered || forced == .hover ? HootColor.fillHover : .clear
     }
@@ -178,19 +178,26 @@ public struct RepoRow: View {
         model.isClean || model.problem == .unavailable
     }
 
-    @ViewBuilder private var statusGlyph: some View {
+    /// The initial on its status colour: changes, commits to sync, in sync; or the problem's symbol.
+    @ViewBuilder private var tile: some View {
         switch model.problem {
         case .error:
-            Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 13))
-                .foregroundStyle(HootColor.danger)
+            StatusTile(systemImage: "exclamationmark.triangle.fill", tone: .danger)
         case .unavailable:
-            Image(systemName: "folder.badge.questionmark")
-                .font(.system(size: 13))
-                .foregroundStyle(HootColor.textSecondary)
+            StatusTile(systemImage: "folder.badge.questionmark", tone: .neutral)
         case nil:
-            StatusDot(model.changes > 0 ? .changed : (model.isSynced ? .clean : .sync))
+            StatusTile(initialOf: model.name, tone: tone)
         }
+    }
+
+    private var tone: HootTone {
+        if model.branch.isEmpty {
+            return .neutral // still checking
+        }
+        if model.changes > 0 {
+            return .warning
+        }
+        return model.isSynced ? .neutral : .info
     }
 
     private var meta: some View {
@@ -204,13 +211,10 @@ public struct RepoRow: View {
                 // Not read yet ("Checking…"): keep the line's height, without a bare branch icon.
                 Text(" ")
             case nil:
-                HStack(spacing: HootSpace.s4) {
-                    Image(systemName: "arrow.branch")
-                        .font(.system(size: 10))
-                    Text(model.branch)
-                        .truncationMode(.tail)
-                }
-                .foregroundStyle(HootColor.textSecondary)
+                Text(model.branch)
+                    .font(.system(size: 11, design: .monospaced))
+                    .truncationMode(.tail)
+                    .foregroundStyle(HootColor.textSecondary)
             }
         }
         .font(HootType.meta.font)
@@ -220,7 +224,7 @@ public struct RepoRow: View {
     @ViewBuilder private var aside: some View {
         if let busyLabel {
             HStack(spacing: HootSpace.s6) {
-                HootSpinner()
+                HootSpinner(busyActivity)
                 Text(busyLabel)
             }
             .font(HootType.meta.font)
@@ -229,57 +233,24 @@ public struct RepoRow: View {
             HootButton("Retry", size: .small, action: onRetry)
         } else if model.problem == .unavailable {
             HootButton("Locate…", size: .small, action: onLocate)
-        } else {
-            VStack(alignment: .trailing, spacing: 3) {
-                syncLine
-                    .frame(height: 16)
+        } else if !model.branch.isEmpty {
+            HStack(spacing: HootSpace.s4) {
+                if model.ahead > 0 {
+                    StatusPill(String(model.ahead), systemImage: "arrow.up", tone: .info)
+                }
+                if model.behind > 0 {
+                    StatusPill(String(model.behind), systemImage: "arrow.down", tone: .info)
+                }
                 if model.changes > 0 {
-                    Text(plural(model.changes, "change"))
-                        .font(HootType.label.font)
-                        .foregroundStyle(HootColor.warning)
-                } else if !model.isSynced {
-                    Text("No changes")
-                        .font(HootType.label.font)
-                        .foregroundStyle(HootColor.textSecondary)
+                    StatusPill(plural(model.changes, "file"), tone: .warning)
+                } else if model.isSynced, !model.hasUpstream {
+                    StatusPill("No upstream", tone: .neutral)
+                        .help("This branch doesn’t track a remote branch.")
+                } else if model.isSynced {
+                    StatusPill("Synced", systemImage: "checkmark", tone: .success)
                 }
             }
         }
-    }
-
-    @ViewBuilder private var syncLine: some View {
-        if model.isSynced, !model.hasUpstream {
-            Text("No upstream")
-                .font(HootType.meta.font)
-                .foregroundStyle(HootColor.textSecondary)
-                .help("This branch doesn’t track a remote branch.")
-        } else if model.isSynced {
-            HStack(spacing: HootSpace.s4) {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 9, weight: .medium))
-                Text("Synced")
-            }
-            .font(HootType.meta.font)
-            .foregroundStyle(HootColor.textSecondary)
-        } else {
-            // A zero keeps its slot but is hidden, so the arrows line up down the list (R2).
-            HStack(spacing: HootSpace.s6) {
-                syncCount("arrow.up", model.ahead)
-                syncCount("arrow.down", model.behind)
-            }
-        }
-    }
-
-    private func syncCount(_ symbol: String, _ count: Int) -> some View {
-        HStack(spacing: 1) {
-            Image(systemName: symbol)
-                .font(.system(size: 9, weight: .medium))
-            Text(String(count))
-        }
-        .font(HootType.mono.font)
-        .monospacedDigit()
-        .foregroundStyle(HootColor.textPrimary)
-        .frame(minWidth: 24, alignment: .trailing)
-        .opacity(count == 0 ? 0 : 1)
     }
 
     /// The Retry / Locate… button is inside a single accessibility element, so expose it as an action.

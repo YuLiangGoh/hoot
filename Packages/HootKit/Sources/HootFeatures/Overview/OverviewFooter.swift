@@ -11,15 +11,16 @@ struct OverviewFooter: View {
         HStack(spacing: HootSpace.s6) {
             leading
             Spacer(minLength: HootSpace.s8)
-            if model.hasRepositories {
-                Text(OverviewPresentation.countLabel(model.items.count, "repository", plural: "repositories"))
+            // The count is in the header; the footer's right side says when Hoot fetches next.
+            if showsStatus, let store = model.store {
+                Text(OverviewPresentation.autoFetchText(store.autoFetchInterval))
                     .fixedSize()
             }
         }
-        .font(HootType.meta.font)
+        .font(.system(size: 11.5))
         .foregroundStyle(HootColor.textSecondary)
         .lineLimit(1)
-        .padding(.horizontal, HootSpace.s14)
+        .padding(.horizontal, HootSpace.s16)
         .frame(height: 30)
         // One element that reads both sides, e.g. "Updated just now · Auto-fetch every 15 min, 9 repositories".
         .accessibilityElement(children: .ignore)
@@ -47,7 +48,7 @@ struct OverviewFooter: View {
             HootSpinner()
             Text("Checking \(OverviewPresentation.countLabel(model.items.count, "repository", plural: "repositories"))…")
         } else if model.store?.isRefreshingAll == true {
-            HootSpinner()
+            HootSpinner(.fetch) // Refresh all re-reads statuses, then fetches
             Text("Refreshing…")
         } else if let message = model.footerMessage {
             if message.isSuccess {
@@ -60,11 +61,25 @@ struct OverviewFooter: View {
                 .truncationMode(.tail)
                 .help(message.text)
         } else if let store = model.store {
+            Circle()
+                .fill(model.items.contains { model.problem(for: $0) != nil } ? HootColor.warning : HootColor.success)
+                .frame(width: 7, height: 7)
+                .accessibilityHidden(true)
             // Re-evaluated every 30 s so "2 min ago" stays true while the popover is open.
             TimelineView(.periodic(from: .now, by: 30)) { context in
-                Text(statusLine(store, now: context.date))
+                Text(updatedLine(store, now: context.date))
             }
         }
+    }
+
+    /// The plain status (not loading, refreshing or a message), which has the auto-fetch interval on the right.
+    private var showsStatus: Bool {
+        !model.isLoading && model.store?.isRefreshingAll != true && model.footerMessage == nil
+    }
+
+    private func updatedLine(_ store: RepositoryStore, now: Date) -> String {
+        let lastUpdate = store.items.compactMap(\.snapshot.lastRefreshed).max()
+        return OverviewPresentation.updatedText(lastUpdate, now: now).map { "Updated \($0)" } ?? ""
     }
 
     private func statusLine(_ store: RepositoryStore, now: Date) -> String {
