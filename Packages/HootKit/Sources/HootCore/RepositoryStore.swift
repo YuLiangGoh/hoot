@@ -11,11 +11,25 @@ import Observation
 @Observable
 public final class RepositoryStore {
     /// Repositories in the order they were added. The UI uses `visibleItems`.
-    public private(set) var items: [RepoItem] = []
+    public internal(set) var items: [RepoItem] = []
     public var filter: RepoFilter = .all
     public var searchText = ""
     public var autoFetchInterval: AutoFetchInterval = .off {
         didSet { restartAutoFetch() }
+    }
+
+    /// Settings → Git & Refresh: refresh a repository when its files change. Off, statuses refresh
+    /// on Refresh, after actions and on auto-fetch.
+    public var refreshesOnFileChange = true {
+        didSet {
+            guard refreshesOnFileChange != oldValue else { return }
+            if refreshesOnFileChange {
+                Task { await refreshAllStatuses() } // starts the watchers
+            } else {
+                watchers.values.forEach { $0.stop() }
+                watchers.removeAll()
+            }
+        }
     }
 
     public private(set) var isRefreshingAll = false
@@ -37,14 +51,14 @@ public final class RepositoryStore {
         RepoList.summary(items)
     }
 
-    @ObservationIgnored private let runner: GitRunner
+    @ObservationIgnored private(set) var runner: GitRunner
     @ObservationIgnored private let persistence: RepositoryPersistence
     @ObservationIgnored private let conditions: FetchConditions
-    @ObservationIgnored private let watchesFiles: Bool
+    @ObservationIgnored private let canWatchFiles: Bool
     @ObservationIgnored private let autoFetchTick: Duration
     @ObservationIgnored private let now: @Sendable () -> Date
-    @ObservationIgnored private var monitors: [UUID: RepositoryMonitor] = [:]
-    @ObservationIgnored private var watchers: [UUID: FileWatcher] = [:]
+    @ObservationIgnored var monitors: [UUID: RepositoryMonitor] = [:]
+    @ObservationIgnored var watchers: [UUID: FileWatcher] = [:]
     @ObservationIgnored private var autoFetchTask: Task<Void, Never>?
     @ObservationIgnored private var isStarted = false
 
@@ -59,7 +73,7 @@ public final class RepositoryStore {
         self.runner = runner
         self.persistence = persistence
         self.conditions = conditions
-        self.watchesFiles = watchesFiles
+        canWatchFiles = watchesFiles
         self.autoFetchTick = autoFetchTick
         self.now = now
     }
@@ -105,7 +119,23 @@ public final class RepositoryStore {
         await refreshAllStatuses()
     }
 
-    private func refreshAllStatuses() async {
+    /// The `git` every repository runs with.
+    public var gitExecutable: URL {
+        runner.executableURL
+    }
+
+    /// Switches to another `git` (Settings → Git & Refresh) and re-reads every repository with it.
+    public func useGit(_ runner: GitRunner) async {
+        self.runner = runner
+        watchers.values.forEach { $0.stop() }
+        watchers.removeAll()
+        for item in items {
+            monitors[item.id] = RepositoryMonitor(path: item.repository.path, runner: runner)
+        }
+        await refreshAll()
+    }
+
+    func refreshAllStatuses() async {
         await withTaskGroup(of: Void.self) { group in
             for id in items.map(\.id) {
                 group.addTask { await self.refresh(id) }
@@ -216,7 +246,7 @@ public final class RepositoryStore {
     // MARK: - File watching
 
     private func startWatching(_ id: UUID, monitor: RepositoryMonitor) async {
-        guard watchesFiles, isStarted, watchers[id] == nil else { return }
+        guard canWatchFiles, refreshesOnFileChange, isStarted, watchers[id] == nil else { return }
         let gitDirectory = await monitor.gitDirectory
         // The monitor may have been removed while we waited.
         guard monitors[id] != nil, watchers[id] == nil else { return }
@@ -275,117 +305,17 @@ public final class RepositoryStore {
 
     // MARK: - Helpers
 
-    private func update(_ id: UUID, _ change: (inout RepoSnapshot) -> Void) {
+    func update(_ id: UUID, _ change: (inout RepoSnapshot) -> Void) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         change(&items[index].snapshot)
     }
 
-    private func save() {
+    func save() {
         do {
             try persistence.save(items.map(\.repository))
             saveError = nil
         } catch {
             saveError = error.localizedDescription
         }
-    }
-}
-
-public extension RepositoryStore {
-    // MARK: - Adding and removing
-
-    /// Adds the repository containing `url` (any folder inside it). Adding one that's already
-    /// in the list returns the existing entry.
-    @discardableResult
-    func add(_ url: URL) async throws(GitError) -> Repository {
-        let root: URL
-        do {
-            root = try await GitRepository.open(at: url, runner: runner).root
-        } catch let error as GitError {
-            throw error
-        } catch {
-            throw GitError(kind: .unknown, output: String(describing: error))
-        }
-        let key = realPath(root.path)
-        if let existing = items.first(where: { realPath($0.repository.path.path) == key }) {
-            return existing.repository
-        }
-        let repository = Repository(path: root)
-        items.append(RepoItem(repository: repository))
-        monitors[repository.id] = RepositoryMonitor(path: root, runner: runner)
-        save()
-        await refresh(repository.id)
-        return repository
-    }
-
-    struct ScanOutcome: Sendable, Equatable {
-        /// Newly added repositories.
-        public var added: [Repository]
-        /// Repositories found that were already in the list.
-        public var alreadyAdded: Int
-        /// Folders with a `.git` entry that Git couldn't open.
-        public var failed: [URL]
-
-        public init(added: [Repository], alreadyAdded: Int, failed: [URL]) {
-            self.added = added
-            self.alreadyAdded = alreadyAdded
-            self.failed = failed
-        }
-    }
-
-    /// Adds every repository found under `folder` (Settings → Scan folder…).
-    func addRepositories(in folder: URL) async -> ScanOutcome {
-        let found = await Task.detached { RepositoryScanner.scan(folder) }.value
-        var outcome = ScanOutcome(added: [], alreadyAdded: 0, failed: [])
-        for url in found {
-            let countBefore = items.count
-            do {
-                let repository = try await add(url)
-                if items.count > countBefore {
-                    outcome.added.append(repository)
-                } else {
-                    outcome.alreadyAdded += 1
-                }
-            } catch {
-                outcome.failed.append(url)
-            }
-        }
-        return outcome
-    }
-
-    /// Points an existing entry at the folder it moved to (the row's Locate…). Keeps its place and id.
-    /// Throws if `url` isn't inside a Git repository, or if that repository is already in the list.
-    func relocate(_ id: UUID, to url: URL) async throws(GitError) {
-        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
-        let root: URL
-        do {
-            root = try await GitRepository.open(at: url, runner: runner).root
-        } catch let error as GitError {
-            throw error
-        } catch {
-            throw GitError(kind: .unknown, output: String(describing: error))
-        }
-        let key = realPath(root.path)
-        if items.contains(where: { $0.id != id && realPath($0.repository.path.path) == key }) {
-            throw GitError(kind: .unknown, output: "\(root.path) is already in Hoot.")
-        }
-        watchers.removeValue(forKey: id)?.stop()
-        let old = items[index].repository
-        let renamed = old.displayName == old.path.lastPathComponent
-        items[index].repository.path = root
-        if renamed {
-            items[index].repository.displayName = root.lastPathComponent
-        }
-        items[index].snapshot = RepoSnapshot()
-        monitors[id] = RepositoryMonitor(path: root, runner: runner)
-        save()
-        await refresh(id)
-    }
-
-    /// Removes the repository from Hoot. Nothing on disk changes.
-    func remove(_ id: UUID) {
-        watchers.removeValue(forKey: id)?.stop()
-        monitors.removeValue(forKey: id)
-        items.removeAll { $0.id == id }
-        save()
     }
 }
