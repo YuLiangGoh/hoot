@@ -114,6 +114,15 @@ final class GitErrorClassifierTests: XCTestCase {
             .networkUnavailable
         )
         XCTAssertEqual(kind("ssh: connect to host github.com port 22: Operation timed out"), .networkUnavailable)
+        // The connection dropping part-way through a push.
+        XCTAssertEqual(
+            kind("send-pack: unexpected disconnect while reading sideband packet\nfatal: the remote end hung up unexpectedly"),
+            .networkUnavailable
+        )
+        XCTAssertEqual(
+            kind("error: RPC failed; curl 56 Recv failure: Connection reset by peer\nfatal: early EOF"),
+            .networkUnavailable
+        )
         XCTAssertEqual(
             kind("remote: Repository not found.\nfatal: repository 'https://github.com/a/b.git/' not found"),
             .remoteRepositoryNotFound

@@ -24,6 +24,8 @@ public struct FileChange: Sendable, Equatable, Identifiable {
     public var additions: Int?
     public var deletions: Int?
     public var isBinary: Bool
+    /// Set when the path is a submodule. Hoot shows submodules but doesn't manage them.
+    public var submodule: SubmoduleChange?
 
     public var id: String {
         path
@@ -41,7 +43,8 @@ public struct FileChange: Sendable, Equatable, Identifiable {
         statusCode: String,
         additions: Int? = nil,
         deletions: Int? = nil,
-        isBinary: Bool = false
+        isBinary: Bool = false,
+        submodule: SubmoduleChange? = nil
     ) {
         self.path = path
         self.originalPath = originalPath
@@ -50,6 +53,28 @@ public struct FileChange: Sendable, Equatable, Identifiable {
         self.additions = additions
         self.deletions = deletions
         self.isBinary = isBinary
+        self.submodule = submodule
+    }
+}
+
+/// What changed in a submodule, from porcelain v2's `S<c><m><u>` field.
+public struct SubmoduleChange: Sendable, Equatable {
+    /// It points at a different commit: committing records the new commit.
+    public var commitChanged: Bool
+    /// Modified or untracked files inside it, which are committed in the submodule itself.
+    public var hasLocalChanges: Bool
+
+    public init(commitChanged: Bool, hasLocalChanges: Bool) {
+        self.commitChanged = commitChanged
+        self.hasLocalChanges = hasLocalChanges
+    }
+
+    /// `nil` for "N..." (not a submodule).
+    init?(field: Substring) {
+        let flags = Array(field)
+        guard flags.count == 4, flags[0] == "S" else { return nil }
+        commitChanged = flags[1] == "C"
+        hasLocalChanges = flags[2] == "M" || flags[3] == "U"
     }
 }
 

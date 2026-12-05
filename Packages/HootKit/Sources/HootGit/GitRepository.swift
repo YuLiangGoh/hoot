@@ -92,11 +92,21 @@ public struct GitRepository: Sendable {
     /// Commits exactly `paths`, leaving every other change (even already-staged ones) uncommitted.
     ///
     /// Hoot has no staging step: the checkboxes choose what goes into the next commit.
+    /// While a merge, cherry-pick or revert is unfinished, Git only allows committing everything, which
+    /// finishes it; `paths` must then cover every change. A rebase is finished in the editor or Terminal.
     /// - Returns: The new commit's hash.
     @discardableResult
     public func commit(message: String, paths: [String]) async throws -> String {
         guard !message.trimmed.isEmpty else { throw GitError(kind: .emptyMessage, command: ["commit"]) }
         guard !paths.isEmpty else { throw GitError(kind: .nothingToCommit, command: ["commit"]) }
+        switch operationInProgress() {
+        case .rebase:
+            throw GitError(kind: .operationInProgress(.rebase), command: ["commit"])
+        case let operation? where operation != .bisect:
+            return try await commitAll(message: message, paths: paths, finishing: operation)
+        default:
+            break
+        }
 
         // `commit --only` takes each path's working-tree state, including deletions, but only for
         // paths git already knows. So first add the paths that exist on disk (new files). Paths that
@@ -109,7 +119,22 @@ public struct GitRepository: Sendable {
         if !onDisk.isEmpty {
             try await git(["--literal-pathspecs", "add", "--all", "--"] + onDisk, readOnly: false)
         }
-        let args = ["--literal-pathspecs", "commit", "--only", "--message", message, "--"] + paths
+        return try await runCommit(["--literal-pathspecs", "commit", "--only", "--message", message, "--"] + paths)
+    }
+
+    /// Commits every change, finishing a merge, cherry-pick or revert. Refuses if `paths` leaves any out,
+    /// so nothing is committed that wasn't chosen.
+    private func commitAll(message: String, paths: [String], finishing operation: RepoOperation) async throws -> String {
+        let result = try await git(["status", "--porcelain=v2", "-z", "--untracked-files=all"])
+        let changed = Set(StatusParser.parse(result.stdout).changes.flatMap(\.allPaths))
+        guard changed.isSubset(of: Set(paths)) else {
+            throw GitError(kind: .operationInProgress(operation), command: ["commit"])
+        }
+        try await git(["add", "--all"], readOnly: false)
+        return try await runCommit(["commit", "--message", message])
+    }
+
+    private func runCommit(_ args: [String]) async throws -> String {
         let result = try await git(args, readOnly: false, timeout: Self.networkTimeout, allowFailure: true)
         guard result.succeeded else {
             var failure = error(for: args, result)

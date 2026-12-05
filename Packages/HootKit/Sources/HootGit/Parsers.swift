@@ -28,7 +28,12 @@ public enum StatusParser {
             let parts = entry.split(separator: " ", maxSplits: 8, omittingEmptySubsequences: false)
             guard parts.count == 9 else { return nil }
             let code = String(parts[1])
-            return FileChange(path: String(parts[8]), kind: kind(forOrdinary: code), statusCode: code)
+            return FileChange(
+                path: String(parts[8]),
+                kind: kind(forOrdinary: code),
+                statusCode: code,
+                submodule: SubmoduleChange(field: parts[2])
+            )
         case "2":
             // 2 XY sub mH mI mW hH hI Xscore path, then a separate NUL-terminated field with the original path
             let parts = entry.split(separator: " ", maxSplits: 9, omittingEmptySubsequences: false)
@@ -39,7 +44,8 @@ public enum StatusParser {
                 path: String(parts[9]),
                 originalPath: isCopy ? nil : original,
                 kind: isCopy ? .added : .renamed,
-                statusCode: String(parts[1])
+                statusCode: String(parts[1]),
+                submodule: SubmoduleChange(field: parts[2])
             )
         case "u":
             // u XY sub m1 m2 m3 mW h1 h2 h3 path

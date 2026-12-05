@@ -34,6 +34,8 @@ public struct GitError: Error, Sendable, Equatable {
         case operationInProgress(RepoOperation?)
         /// The branch has no upstream to push to or pull from.
         case noUpstream
+        /// The branch was renamed and still tracks a branch with its old name, so `git push` refuses.
+        case upstreamMismatch
         /// The repository has no remote configured.
         case noRemote
         /// There was nothing selected or nothing changed to commit.
@@ -99,6 +101,9 @@ public enum GitErrorClassifier {
             "Could not resolve host", "Could not resolve hostname", "Network is unreachable", "Connection timed out",
             "Operation timed out", "Failed to connect to", "Connection refused", "Connection reset",
             "Could not read from remote repository", "unable to access",
+            // The connection dropped part-way through (Wi-Fi lost, VPN down, laptop slept).
+            "the remote end hung up unexpectedly", "unexpected disconnect", "RPC failed", "early EOF",
+            "Broken pipe",
         ]),
         (.divergentBranches, ["Need to specify how to reconcile divergent branches", "Not possible to fast-forward"]),
         (.pushRejected, ["[rejected]", "Updates were rejected", "non-fast-forward", "fetch first"]),
@@ -109,6 +114,7 @@ public enum GitErrorClassifier {
         (.operationInProgress(.merge), ["You have not concluded your merge", "cannot do a partial commit during a merge"]),
         (.operationInProgress(.rebase), ["rebase in progress", "It seems that there is already a rebase"]),
         (.operationInProgress(.cherryPick), ["cherry-pick is already in progress"]),
+        (.upstreamMismatch, ["upstream branch of your current branch does not match"]),
         (.noUpstream, ["has no upstream branch", "There is no tracking information", "no upstream configured"]),
         (.noRemote, ["No configured push destination", "No remote repository specified"]),
         (.nothingToCommit, ["nothing to commit", "no changes added to commit", "nothing added to commit"]),
