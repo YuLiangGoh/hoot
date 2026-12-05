@@ -87,8 +87,9 @@ private struct OverviewRow: View {
             .contextMenu { RepoContextMenu(model: model, item: item) }
             .modifier(RowActions(model: model, item: item))
             .accessibilityIdentifier("repo-row-\(item.repository.displayName)")
-            if isExpanded, busy == nil {
-                ExpandedWell(model: model, item: item)
+            // Stays open while an action runs from inside it; only a still-checking row has nothing to show.
+            if isExpanded, !item.snapshot.isChecking {
+                ExpandedWell(model: model, item: item, focus: focus)
                     .transition(.opacity)
             }
         }
@@ -174,11 +175,12 @@ private struct RepoContextMenu: View {
     }
 }
 
-/// The expanded repository. Errors and missing folders explain themselves here, with their recovery;
-/// otherwise it lists what changed. The full Changes and History tabs arrive in Phases 5–6.
+/// The expanded repository. A missing folder or an unreadable repository explains itself, with its
+/// recovery; otherwise the workspace shows Changes and History, with any failed action inside.
 private struct ExpandedWell: View {
     let model: PopoverModel
     let item: RepoItem
+    let focus: FocusState<PopoverFocus?>.Binding
 
     var body: some View {
         Group {
@@ -193,114 +195,22 @@ private struct ExpandedWell: View {
                     HootButton("Locate…", size: .small) { model.locate(item.id) }
                     HootButton("Remove from Hoot…", kind: .danger, size: .small) { model.remove(item.id) }
                 }
-            case let .some(problem):
-                let copy = OverviewPresentation.errorCopy(problem, item: item)
-                InlineFeedback(
-                    .error,
-                    title: copy?.title,
-                    message: copy?.message,
-                    details: failedError(problem)?.technicalDetails
-                ) {
+            case let .failed(nil, error):
+                // The status can't be read, so there are no files to show.
+                let copy = OverviewPresentation.errorCopy(.failed(action: nil, error: error), item: item)
+                InlineFeedback(.error, title: copy?.title, message: copy?.message, details: error.technicalDetails) {
                     HootButton("Retry", size: .small) { model.retry(item.id) }
-                    if let terminal = model.launcher.openInApps.last {
-                        HootButton("Open in \(terminal.name)", systemImage: terminal.systemImage, kind: .plain, size: .small) {
-                            model.open(item.id, in: terminal)
-                        }
+                    HootButton("Open in Terminal", systemImage: "terminal", kind: .plain, size: .small) {
+                        model.open(item.id, in: .terminal)
                     }
                 }
-            case nil:
-                ChangesSummary(status: item.snapshot.status)
-                    .padding(.top, HootSpace.s10)
-                    .padding(.horizontal, HootSpace.s12)
-                    .padding(.bottom, HootSpace.s12)
-                    .background(HootColor.surface, in: RoundedRectangle(cornerRadius: HootRadius.md))
-                    .overlay(RoundedRectangle(cornerRadius: HootRadius.md).strokeBorder(HootColor.separator, lineWidth: 0.5))
+            case let problem:
+                RepoWorkspace(model: model, item: item, failure: problem, focus: focus)
             }
         }
         .padding(.leading, 22)
         .padding(.top, HootSpace.s2)
         .padding(.bottom, HootSpace.s6)
-    }
-
-    private func failedError(_ problem: RepoProblem) -> GitError? {
-        if case let .failed(_, error) = problem {
-            return error
-        }
-        return nil
-    }
-}
-
-/// A read-only list of what changed and what the branch tracks.
-private struct ChangesSummary: View {
-    let status: RepoStatus?
-    private let limit = 8
-
-    var body: some View {
-        let changes = status?.changes ?? []
-        VStack(alignment: .leading, spacing: HootSpace.s4) {
-            if changes.isEmpty {
-                Text("No local changes.")
-                    .font(HootType.path.font)
-                    .foregroundStyle(HootColor.textSecondary)
-            }
-            ForEach(changes.prefix(limit)) { change in
-                ChangeLine(change: change)
-            }
-            if changes.count > limit {
-                Text("and \(OverviewPresentation.countLabel(changes.count - limit, "more file"))")
-                    .font(HootType.meta.font)
-                    .foregroundStyle(HootColor.textSecondary)
-            }
-            Text(trackingText)
-                .font(HootType.meta.font)
-                .foregroundStyle(HootColor.textSecondary)
-                .padding(.top, HootSpace.s4)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var trackingText: String {
-        guard let branch = status?.branch else { return "" }
-        guard let upstream = branch.upstream else { return "No upstream branch" }
-        return "Tracking \(upstream)"
-    }
-}
-
-private struct ChangeLine: View {
-    let change: FileChange
-
-    var body: some View {
-        let slash = change.path.lastIndex(of: "/")
-        let directory = slash.map { String(change.path[...$0]) } ?? ""
-        let file = slash.map { String(change.path[change.path.index(after: $0)...]) } ?? change.path
-        HStack(spacing: HootSpace.s8) {
-            StatusMarker(FileStatus(rawValue: change.kind.rawValue) ?? .modified)
-            HStack(spacing: 0) {
-                Text(directory)
-                    .foregroundStyle(HootColor.textSecondary)
-                    .truncationMode(.head)
-                Text(file)
-                    .foregroundStyle(HootColor.textPrimary)
-                    .layoutPriority(1)
-            }
-            .font(HootType.path.font)
-            .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: HootSpace.s6) {
-                if let additions = change.additions, additions > 0 {
-                    Text("+\(additions)").foregroundStyle(HootColor.success)
-                }
-                if let deletions = change.deletions, deletions > 0 {
-                    Text("−\(deletions)").foregroundStyle(HootColor.danger)
-                }
-            }
-            .font(HootType.mono.font)
-            .monospacedDigit()
-        }
-        .frame(height: 20)
-        .help(change.path)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(FileStatus(rawValue: change.kind.rawValue)?.name ?? "Changed"), \(change.path)")
     }
 }
 

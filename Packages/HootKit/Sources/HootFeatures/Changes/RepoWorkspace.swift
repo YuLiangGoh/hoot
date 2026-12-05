@@ -1,0 +1,206 @@
+import HootCore
+import HootDesign
+import HootGit
+import SwiftUI
+
+/// The expanded repository (spec 6): Changes | History tabs, then Open in….
+/// A failed action shows its error inside, next to the actions, so the files stay in reach.
+struct RepoWorkspace: View {
+    let model: PopoverModel
+    let item: RepoItem
+    let failure: RepoProblem?
+    let focus: FocusState<PopoverFocus?>.Binding
+
+    var body: some View {
+        let id = item.id
+        VStack(alignment: .leading, spacing: HootSpace.s10) {
+            HootSegmentedControl(
+                "\(item.repository.displayName) views",
+                selection: Binding(get: { model.draft(id).tab }, set: { model.setTab($0, for: id) }),
+                segments: [
+                    HootSegment(
+                        .changes,
+                        title: "Changes",
+                        systemImage: "pencil",
+                        badge: item.snapshot.changedFileCount > 0 ? String(item.snapshot.changedFileCount) : nil
+                    ),
+                    HootSegment(.history, title: "History", systemImage: "clock"),
+                ]
+            )
+            .accessibilityIdentifier("repo-tabs")
+            switch model.draft(id).tab {
+            case .changes:
+                ChangesTab(model: model, item: item, failure: failure, focus: focus)
+            case .history:
+                Text("Recent commits arrive in the next update: the last 20, with unpushed ones highlighted.")
+                    .font(HootType.path.font)
+                    .foregroundStyle(HootColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Rectangle()
+                .fill(HootColor.separator)
+                .frame(height: 0.5)
+            OpenInBar(model: model, item: item)
+        }
+        .padding(.top, HootSpace.s10)
+        .padding(.horizontal, HootSpace.s12)
+        .padding(.bottom, HootSpace.s10)
+        .background(HootColor.surface, in: RoundedRectangle(cornerRadius: HootRadius.md))
+        .overlay(RoundedRectangle(cornerRadius: HootRadius.md).strokeBorder(HootColor.separator, lineWidth: 0.5))
+    }
+}
+
+/// The Changes tab: the files, the message, and Commit / Commit & Push (spec 6.3–6.5).
+private struct ChangesTab: View {
+    let model: PopoverModel
+    let item: RepoItem
+    let failure: RepoProblem?
+    let focus: FocusState<PopoverFocus?>.Binding
+
+    var body: some View {
+        let changes = item.snapshot.status?.changes ?? []
+        VStack(alignment: .leading, spacing: HootSpace.s10) {
+            if changes.isEmpty {
+                NoChanges(model: model, item: item)
+            } else {
+                FileList(model: model, item: item, changes: changes)
+                CommitMessageField(model: model, item: item, focus: focus)
+            }
+            if let failure {
+                FailureFeedback(model: model, item: item, problem: failure)
+            }
+            if !changes.isEmpty {
+                CommitActions(model: model, item: item)
+            }
+        }
+    }
+}
+
+/// Select-all, then one row per file. Very long lists stop at `limit` (Phase 8 tunes this).
+private struct FileList: View {
+    let model: PopoverModel
+    let item: RepoItem
+    let changes: [FileChange]
+    private let limit = 200
+
+    var body: some View {
+        let id = item.id
+        let selected = model.selectedChanges(item).count
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: HootSpace.s8) {
+                Toggle(isOn: Binding(get: { selected == changes.count }, set: { model.setAllIncluded($0, in: id) })) {
+                    Text("Include all files in commit")
+                }
+                .toggleStyle(HootCheckboxStyle(isMixed: selected > 0 && selected < changes.count))
+                .frame(width: 16)
+                Text(selectionText(selected: selected))
+                    .font(HootType.label.font)
+                    .foregroundStyle(HootColor.textSecondary)
+                    .accessibilityIdentifier("selection-summary")
+            }
+            .padding(.horizontal, HootSpace.s6)
+            .frame(height: 22)
+            ForEach(changes.prefix(limit)) { change in
+                FileLine(model: model, id: id, change: change)
+            }
+            if changes.count > limit {
+                Text("and \(OverviewPresentation.countLabel(changes.count - limit, "more file"))")
+                    .font(HootType.meta.font)
+                    .foregroundStyle(HootColor.textSecondary)
+                    .padding(.horizontal, HootSpace.s6)
+                    .padding(.top, HootSpace.s4)
+            }
+        }
+        .padding(.horizontal, -HootSpace.s6)
+    }
+
+    private func selectionText(selected: Int) -> String {
+        let files = OverviewPresentation.countLabel(changes.count, "file")
+        return selected == changes.count ? files : "\(selected) of \(files) selected"
+    }
+}
+
+private struct FileLine: View {
+    let model: PopoverModel
+    let id: UUID
+    let change: FileChange
+
+    var body: some View {
+        let editor = model.launcher.editor
+        FileRow(
+            FileRowModel(
+                path: change.path,
+                status: FileStatus(rawValue: change.kind.rawValue) ?? .modified,
+                additions: change.additions,
+                deletions: change.deletions
+            ),
+            isIncluded: Binding(
+                get: { model.isIncluded(change, in: id) },
+                set: { model.setIncluded($0, change, in: id) }
+            ),
+            openLabel: editor == nil ? "Show in Finder" : "Open",
+            onOpen: { model.openFile(id, change) },
+            onDiscard: { model.discard(id, change) }
+        )
+        .contextMenu {
+            Button(editor.map { "Open in \($0.name)" } ?? "Open", systemImage: "arrow.up.right.square") {
+                model.openFile(id, change)
+            }
+            Button("Reveal in Finder", systemImage: "folder") { model.revealFile(id, change) }
+            Button("Copy Path", systemImage: "doc.on.doc") { model.copyFilePath(id, change) }
+            Divider()
+            Button("Discard Changes…", systemImage: "arrow.uturn.backward", role: .destructive) {
+                model.discard(id, change)
+            }
+        }
+        .accessibilityIdentifier("file-row-\(change.path)")
+    }
+}
+
+/// The commit message. Kept per repository; ⌘↩ commits and ⇧⌘↩ commits and pushes (spec 8.4).
+private struct CommitMessageField: View {
+    let model: PopoverModel
+    let item: RepoItem
+    let focus: FocusState<PopoverFocus?>.Binding
+
+    var body: some View {
+        let id = item.id
+        let isFocused = focus.wrappedValue == .commitMessage(id)
+        let message = model.draft(id).message
+        HStack(alignment: .firstTextBaseline, spacing: HootSpace.s6) {
+            TextField(
+                "Commit message",
+                text: Binding(get: { model.draft(id).message }, set: { model.setMessage($0, for: id) }),
+                prompt: Text("Commit message…").foregroundStyle(HootColor.textTertiary),
+                axis: .vertical
+            )
+            .lineLimit(1 ... 4)
+            .textFieldStyle(.plain)
+            .font(HootType.input.font)
+            .foregroundStyle(HootColor.textPrimary)
+            .focused(focus, equals: .commitMessage(id))
+            .disabled(!model.canStart(item))
+            .accessibilityIdentifier("commit-message")
+            .onKeyPress(.return, phases: .down) { press in
+                guard press.modifiers.contains(.command) else { return .ignored }
+                model.commit(id, andPush: press.modifiers.contains(.shift) && CommitActions.canPush(item))
+                return .handled
+            }
+            if !message.isEmpty, isFocused {
+                Text("⌘↩")
+                    .font(HootType.meta.font)
+                    .foregroundStyle(HootColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, HootSpace.s8)
+        .padding(.vertical, 5)
+        .frame(minHeight: HootSize.controlHeight)
+        .background(HootColor.background, in: RoundedRectangle(cornerRadius: HootRadius.sm))
+        .overlay {
+            RoundedRectangle(cornerRadius: HootRadius.sm)
+                .strokeBorder(isFocused ? Color.clear : HootColor.controlBorder, lineWidth: 0.5)
+        }
+        .hootFocusRing(isFocused, cornerRadius: HootRadius.sm, inset: 0)
+    }
+}

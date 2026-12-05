@@ -54,6 +54,9 @@ final class OverviewUITests: XCTestCase {
     private func checkMixedStates(appearance: String) {
         launch("mixed", appearance: appearance)
         XCTAssertTrue(row("track-api").waitForExistence(timeout: 20))
+        // Rows show "Checking…" until their first status arrives.
+        waitForLabel(row("track-api"), containing: "4 changed files")
+        waitForLabel(row("infra"), containing: "in sync")
 
         // Rows read their whole state (design README).
         XCTAssertEqual(row("track-api").label, "track-api, branch main, 4 changed files, 2 commits to push")
@@ -98,9 +101,9 @@ final class OverviewUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Technical details"].firstMatch.exists, "one repository expanded at a time (R7)")
         attach("missing-expanded-\(appearance)")
 
-        // A repository with changes lists them.
+        // A repository with changes opens its Changes tab.
         row("track-api").click()
-        XCTAssertTrue(text("Tracking origin/main").waitForExistence(timeout: 3))
+        XCTAssertTrue(app.descendants(matching: .any)["commit-message"].firstMatch.waitForExistence(timeout: 3))
         attach("changes-expanded-\(appearance)")
     }
 

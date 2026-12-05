@@ -12,12 +12,16 @@ public protocol PopoverHost: AnyObject {
     func chooseFolder(title: String, prompt: String, message: String) async -> URL?
     /// Asks before removing a repository from Hoot. `true` to remove.
     func confirmRemove(name: String) async -> Bool
+    /// Asks before discarding a file's changes (spec 10.4). `movesToTrash` for files Git doesn't
+    /// have a committed copy of: they go to the Trash instead of being restored.
+    func confirmDiscard(path: String, movesToTrash: Bool) async -> Bool
 }
 
 /// Where keyboard focus is in the popover. Mirrored from the view so Esc can follow its order.
 public enum PopoverFocus: Hashable, Sendable {
     case search
     case row(UUID)
+    case commitMessage(UUID)
 }
 
 /// A brief message in the footer (R6), replacing the status line for a few seconds.
@@ -35,7 +39,13 @@ public final class PopoverModel {
     public var expandedID: UUID?
     public var focus: PopoverFocus?
     public private(set) var footerMessage: FooterMessage?
-    public private(set) var failures: [UUID: ActionFailure] = [:]
+    public internal(set) var failures: [UUID: ActionFailure] = [:]
+    /// Per repository: the commit message, the files left out, and the open tab. Kept while the
+    /// repository is collapsed, so nothing typed is lost.
+    public internal(set) var drafts: [UUID: CommitDraft] = [:]
+    /// Repositories with a user action in flight, including the gap between Commit and Push,
+    /// so a second click can't start another.
+    public internal(set) var pending: [UUID: PendingAction] = [:]
     /// Incremented each time the popover opens, so the view can reset focus.
     public private(set) var openCount = 0
     /// Incremented by ⌘F.
@@ -222,6 +232,7 @@ public final class PopoverModel {
             case .pull: pull(id)
             case .push: push(id)
             case .fetch: fetch(id)
+            case .commit: commit(id, andPush: failures[id]?.thenPush ?? false)
             default: Task { await store?.refresh(id) }
             }
         case .unavailable, nil:
@@ -234,11 +245,10 @@ public final class PopoverModel {
         on id: UUID,
         _ body: @escaping @MainActor (RepositoryStore) async throws(GitError) -> Void
     ) {
-        guard let store, let before = item(id), before.snapshot.busyAction == nil else { return }
-        if expandedID == id {
-            expandedID = nil
-        }
+        guard let store, let before = item(id), canStart(before) else { return }
+        pending[id] = PendingAction(action)
         Task {
+            defer { pending[id] = nil }
             do throws(GitError) {
                 try await body(store)
                 failures[id] = nil
@@ -312,6 +322,11 @@ public extension PopoverModel {
             focus = .row(first.id)
             return true
         }
+        // Leaving the commit message keeps what's typed.
+        if case let .commitMessage(id) = focus {
+            focus = .row(id)
+            return true
+        }
         if let expandedID {
             self.expandedID = nil
             focus = .row(expandedID)
@@ -324,6 +339,8 @@ public extension PopoverModel {
     func moveFocus(by offset: Int) {
         let ids = visibleItems.map(\.id)
         switch focus {
+        case .commitMessage:
+            return
         case .search, nil:
             if offset > 0, let first = ids.first {
                 focus = .row(first)
@@ -342,9 +359,14 @@ public extension PopoverModel {
         }
     }
 
-    /// One repository expanded at a time (R7). Busy and still-checking rows don't expand.
+    /// One repository expanded at a time (R7). Busy and still-checking rows don't expand, but an
+    /// expanded one can always collapse.
     func toggleExpanded(_ id: UUID) {
+        if expandedID == id {
+            expandedID = nil
+            return
+        }
         guard let item = item(id), OverviewPresentation.busyLabel(item.snapshot) == nil else { return }
-        expandedID = expandedID == id ? nil : id
+        expandedID = id
     }
 }

@@ -110,7 +110,11 @@ public struct PopoverRootView: View {
     }
 
     private func moveFocus(by offset: Int) -> KeyPress.Result {
-        guard focus != nil else { return .ignored }
+        // Arrows move the cursor inside the commit message.
+        guard let focus else { return .ignored }
+        if case .commitMessage = focus {
+            return .ignored
+        }
         model.moveFocus(by: offset)
         return .handled
     }

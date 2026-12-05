@@ -35,7 +35,7 @@ public struct ExternalApp: Equatable, Sendable, Identifiable {
         ),
     ]
 
-    static let terminal = ExternalApp(bundleIdentifier: "com.apple.Terminal", name: "Terminal", systemImage: "terminal")
+    public static let terminal = ExternalApp(bundleIdentifier: "com.apple.Terminal", name: "Terminal", systemImage: "terminal")
 }
 
 /// Opens folders in other apps and copies paths. The only place the Overview touches NSWorkspace.
@@ -73,9 +73,13 @@ public struct AppLauncher {
         }
     )
 
+    /// The first installed code editor, until Settings lets you choose one (Phase 7).
+    public var editor: ExternalApp? {
+        ExternalApp.editors.first { isInstalled($0.bundleIdentifier) }
+    }
+
     /// The first installed editor, then Terminal: the "Open in" items of the row menu (spec 6.6).
     public var openInApps: [ExternalApp] {
-        let editor = ExternalApp.editors.first { isInstalled($0.bundleIdentifier) }
-        return [editor, ExternalApp.terminal].compactMap(\.self)
+        [editor, ExternalApp.terminal].compactMap(\.self)
     }
 }

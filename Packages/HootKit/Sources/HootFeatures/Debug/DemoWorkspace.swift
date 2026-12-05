@@ -95,6 +95,9 @@
                 try await commitAll("Initial commit", in: seed)
                 try await git(["clone", "-q", "--bare", seed.path, remote.path], in: base)
                 try await git(["clone", "-q", remote.path, clone.path], in: base)
+                // So commits made from Hoot work on machines (and CI) without a global Git identity.
+                try await git(["config", "user.name", "Hoot Demo"], in: clone)
+                try await git(["config", "user.email", "demo@hoot.invalid"], in: clone)
                 if behind > 0 {
                     try await git(["remote", "add", "origin", remote.path], in: seed)
                     for index in 1 ... behind {

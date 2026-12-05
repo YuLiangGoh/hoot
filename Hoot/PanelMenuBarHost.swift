@@ -201,6 +201,22 @@ extension PanelMenuBarHost: PopoverHost {
             return alert.runModal() == .alertFirstButtonReturn
         }
     }
+
+    func confirmDiscard(path: String, movesToTrash: Bool) async -> Bool {
+        presentModal {
+            let name = (path as NSString).lastPathComponent
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Discard changes to “\(name)”?"
+            alert.informativeText = movesToTrash
+                ? "\(path) isn’t committed yet, so it moves to the Trash. You can put it back from there."
+                : "\(path) goes back to its last committed version. Your changes to it can’t be recovered."
+            alert.addButton(withTitle: movesToTrash ? "Move to Trash" : "Discard Changes")
+            alert.addButton(withTitle: "Cancel")
+            alert.buttons.first?.hasDestructiveAction = true
+            return alert.runModal() == .alertFirstButtonReturn
+        }
+    }
 }
 
 /// A borderless panel that can take keyboard focus (for the search field)

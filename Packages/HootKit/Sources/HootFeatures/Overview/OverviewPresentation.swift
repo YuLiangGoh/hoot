@@ -8,10 +8,13 @@ import HootGit
 public struct ActionFailure: Equatable, Sendable {
     public var action: RepoAction
     public var error: GitError
+    /// A failed commit that was meant to be pushed too: Retry does both.
+    public var thenPush: Bool
 
-    public init(action: RepoAction, error: GitError) {
+    public init(action: RepoAction, error: GitError, thenPush: Bool = false) {
         self.action = action
         self.error = error
+        self.thenPush = thenPush
     }
 }
 
@@ -50,7 +53,8 @@ public enum OverviewPresentation {
         switch failure.action {
         case .push: snapshot.ahead > 0
         case .pull: snapshot.behind > 0
-        default: true
+        case .commit, .discard: snapshot.changedFileCount > 0
+        case .fetch: true
         }
     }
 
@@ -176,6 +180,12 @@ public enum OverviewPresentation {
         case .discard:
             return "Discarded changes."
         }
+    }
+
+    /// After Commit & Push: "Committed and pushed to origin/main."
+    public static func commitAndPushMessage(after: RepoSnapshot?, branch: String?) -> String {
+        let upstream = after?.status?.branch.upstream ?? branch.map { "origin/\($0)" } ?? "origin"
+        return "Committed and pushed to \(upstream)."
     }
 
     public static func countLabel(_ count: Int, _ singular: String, plural: String? = nil) -> String {
