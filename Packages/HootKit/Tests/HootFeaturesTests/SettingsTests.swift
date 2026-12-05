@@ -68,6 +68,14 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(settings.autoFetchInterval, .thirtyMinutes)
     }
 
+    /// "-autoFetchMinutes 0" on the command line arrives as a string; an unknown value keeps the default.
+    func testAutoFetchReadsTextAndIgnoresUnknownIntervals() {
+        defaults.set("0", forKey: "autoFetchMinutes")
+        XCTAssertEqual(AppSettings(defaults: defaults).autoFetchInterval, .off)
+        defaults.set(7, forKey: "autoFetchMinutes")
+        XCTAssertEqual(AppSettings(defaults: defaults).autoFetchInterval, .fifteenMinutes)
+    }
+
     func testShortcutsReadInMenuOrder() {
         let all = UInt32(cmdKey | optionKey | controlKey | shiftKey)
         XCTAssertEqual(HotKey(keyCode: 0, carbonModifiers: all, key: "A").displayString, "⌃⌥⇧⌘A")

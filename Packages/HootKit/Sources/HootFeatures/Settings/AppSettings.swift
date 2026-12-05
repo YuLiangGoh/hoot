@@ -135,8 +135,9 @@ public final class AppSettings {
         self.defaults = defaults
         appearance = defaults.string(forKey: Keys.appearance).flatMap(AppearanceMode.init(rawValue:)) ?? .system
         showsChangeCount = defaults.object(forKey: Keys.showsCount) as? Bool ?? true
-        autoFetchInterval = (defaults.object(forKey: Keys.autoFetch) as? Int).flatMap(AutoFetchInterval.init(rawValue:))
-            ?? .fifteenMinutes
+        // `integer(forKey:)` also reads "-autoFetchMinutes 0" given as a launch argument, which arrives as a string.
+        autoFetchInterval = defaults.object(forKey: Keys.autoFetch) == nil ? .fifteenMinutes
+            : AutoFetchInterval(rawValue: defaults.integer(forKey: Keys.autoFetch)) ?? .fifteenMinutes
         refreshesOnFileChange = defaults.object(forKey: Keys.fileWatching) as? Bool ?? true
         gitPath = defaults.string(forKey: Keys.gitPath).flatMap { $0.isEmpty ? nil : $0 }
         editorID = defaults.string(forKey: Keys.editor)
