@@ -2,7 +2,7 @@
 
 A lightweight native macOS menu bar app that watches your local Git repositories: see what changed at a glance, then commit, pull or push in one or two clicks.
 
-> Status: Phases 0–5 done (Git engine, monitoring, design system, Overview popover, Changes tab with commit, push, pull and discard). Phase 6 (History) next. Work happens on `develop`.
+> Status: Phases 0–6 done (Git engine, monitoring, design system, Overview popover, Changes tab with commit, push, pull and discard, History tab). Phase 7 (Settings) next. Work happens on `develop`.
 
 ## Docs
 
