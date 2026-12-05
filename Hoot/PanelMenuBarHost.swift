@@ -17,6 +17,9 @@ final class PanelMenuBarHost: NSObject {
     private var resignObserver: NSObjectProtocol?
     /// While a picker or confirmation is up, the panel loses key status but must stay open.
     private var isPresentingModal = false
+    /// Clicking the owl while the popover is open first takes key status from the panel, which closes
+    /// it, and then delivers the click. Without this, that click would open it again at once.
+    private var closedOnResignAt: Date?
 
     init(model: PopoverModel, onOpenSettings: @escaping () -> Void) {
         self.model = model
@@ -40,6 +43,7 @@ final class PanelMenuBarHost: NSObject {
             MainActor.assumeIsolated {
                 guard let self, !self.isPresentingModal else { return }
                 self.close()
+                self.closedOnResignAt = .now
             }
         }
     }
@@ -142,6 +146,10 @@ final class PanelMenuBarHost: NSObject {
     }
 
     @objc private func statusItemClicked() {
+        if !isOpen, let closedOnResignAt, Date.now.timeIntervalSince(closedOnResignAt) < 0.3 {
+            self.closedOnResignAt = nil
+            return
+        }
         toggle()
     }
 
