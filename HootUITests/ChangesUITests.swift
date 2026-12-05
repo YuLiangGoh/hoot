@@ -135,6 +135,60 @@ final class ChangesUITests: XCTestCase {
         XCTAssertEqual(element("commit-message").value as? String, "Half-written")
     }
 
+    func testHistoryHighlightsUnpushedCommitsLight() {
+        history(appearance: "light")
+    }
+
+    func testHistoryHighlightsUnpushedCommitsDark() {
+        history(appearance: "dark")
+    }
+
+    /// track-api is 2 commits ahead: both are highlighted above the origin/main marker, and
+    /// pushing from the tab moves the marker to the top.
+    private func history(appearance: String) {
+        launch(appearance: appearance)
+        expand("track-api")
+        XCTAssertTrue(app.buttons["History"].waitForExistence(timeout: 3))
+        app.buttons["History"].click()
+        let list = element("commit-list")
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        waitForLabel(element("history-summary"), containing: "2 commits not pushed to origin/main")
+        let rows = list.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'commit-row-'"))
+        XCTAssertEqual(rows.count, 3)
+        XCTAssertTrue(rows.element(boundBy: 0).label.hasPrefix("Local change 2, by Hoot Demo"))
+        XCTAssertTrue(rows.element(boundBy: 0).label.hasSuffix("not pushed"))
+        XCTAssertTrue(rows.element(boundBy: 2).label.hasPrefix("Initial commit"))
+        XCTAssertFalse(rows.element(boundBy: 2).label.hasSuffix("not pushed"))
+        let marker = element("upstream-marker")
+        XCTAssertTrue(marker.exists)
+        XCTAssertLessThan(rows.element(boundBy: 1).frame.minY, marker.frame.minY)
+        XCTAssertLessThan(marker.frame.minY, rows.element(boundBy: 2).frame.minY)
+        attach("history-\(appearance)")
+
+        element("push-button").click()
+        waitForLabel(element("footer"), containing: "Pushed 2 commits to origin/main.")
+        waitForLabel(element("history-summary"), containing: "In sync with origin/main")
+        XCTAssertFalse(rows.element(boundBy: 0).label.hasSuffix("not pushed"))
+        XCTAssertLessThan(element("upstream-marker").frame.minY, rows.element(boundBy: 0).frame.minY)
+        attach("history-pushed-\(appearance)")
+    }
+
+    /// web-frontend is 3 behind: the summary says so and Pull brings the commits into the list.
+    func testHistoryShowsIncomingCommitsAndPullsThem() {
+        launch()
+        expand("web-frontend")
+        app.buttons["History"].click()
+        waitForLabel(element("history-summary"), containing: "3 incoming commits on origin/feat/login-redesign")
+        XCTAssertTrue(element("pull-button").exists)
+        waitForLabel(element("upstream-marker"), containing: "has 3 commits you don’t have yet")
+        attach("history-behind")
+        element("pull-button").click()
+        waitForLabel(element("history-summary"), containing: "In sync with origin/feat/login-redesign")
+        let top = element("commit-list").descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'commit-row-'")).element(boundBy: 0)
+        waitForLabel(top, containing: "Teammate change 3")
+    }
+
     private func attach(_ name: String) {
         let attachment = XCTAttachment(screenshot: popover.screenshot())
         attachment.name = name

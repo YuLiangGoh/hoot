@@ -46,6 +46,8 @@ public final class PopoverModel {
     /// Repositories with a user action in flight, including the gap between Commit and Push,
     /// so a second click can't start another.
     public internal(set) var pending: [UUID: PendingAction] = [:]
+    /// Per repository: the History tab's commits, loaded when the tab shows.
+    public internal(set) var histories: [UUID: HistoryState] = [:]
     /// Incremented each time the popover opens, so the view can reset focus.
     public private(set) var openCount = 0
     /// Incremented by ⌘F.
@@ -206,6 +208,8 @@ public final class PopoverModel {
                 expandedID = nil
             }
             failures[id] = nil
+            drafts[id] = nil
+            histories[id] = nil
             store.remove(id)
             showFooter("Removed \(item.repository.displayName) from Hoot.", isSuccess: true)
         }

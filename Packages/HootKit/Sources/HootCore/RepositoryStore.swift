@@ -187,6 +187,13 @@ public final class RepositoryStore {
         try await perform(.discard, on: id) { try await $0.discard(changes) }
     }
 
+    /// The last `limit` commits, for the History tab. Read through the monitor, so it waits for
+    /// a running action instead of reading a half-finished one.
+    public func history(_ id: UUID, limit: Int = 20) async throws(GitError) -> RepoHistory {
+        guard let monitor = monitors[id] else { throw GitError(kind: .pathMissing) }
+        return try await monitor.perform { try await $0.history(limit: limit) }
+    }
+
     /// Runs an action through the repository's monitor, showing it as busy, then refreshes.
     private func perform<T: Sendable>(
         _ action: RepoAction,

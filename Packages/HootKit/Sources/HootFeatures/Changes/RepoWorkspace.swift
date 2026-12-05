@@ -32,10 +32,7 @@ struct RepoWorkspace: View {
             case .changes:
                 ChangesTab(model: model, item: item, failure: failure, focus: focus)
             case .history:
-                Text("Recent commits arrive in the next update: the last 20, with unpushed ones highlighted.")
-                    .font(HootType.path.font)
-                    .foregroundStyle(HootColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                HistoryTab(model: model, item: item)
             }
             Rectangle()
                 .fill(HootColor.separator)
