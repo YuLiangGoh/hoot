@@ -100,27 +100,41 @@ public struct HootSpinner: View {
 /// Include-in-commit checkbox: 14 px, `radius-xs`, `accent` when checked.
 /// Use as `Toggle(isOn:) { Text("Include …") }.toggleStyle(.hootCheckbox)`; the label is spoken, not shown.
 public struct HootCheckboxStyle: ToggleStyle {
+    /// Some but not all of a group is on (a select-all box): drawn with a dash, like `:indeterminate`.
+    /// Clicking turns the whole group on.
+    var isMixed = false
+
+    public init(isMixed: Bool = false) {
+        self.isMixed = isMixed
+    }
+
     public func makeBody(configuration: Configuration) -> some View {
-        Button { configuration.isOn.toggle() } label: {
+        let isFilled = configuration.isOn || isMixed
+        Button { configuration.isOn = isMixed ? true : !configuration.isOn } label: {
             ZStack {
                 RoundedRectangle(cornerRadius: HootRadius.xs)
-                    .fill(configuration.isOn ? HootColor.accent : HootColor.surface)
+                    .fill(isFilled ? HootColor.accent : HootColor.surface)
                 RoundedRectangle(cornerRadius: HootRadius.xs)
-                    .strokeBorder(configuration.isOn ? HootColor.accent : HootColor.textTertiary, lineWidth: 1)
-                if configuration.isOn {
+                    .strokeBorder(isFilled ? HootColor.accent : HootColor.textTertiary, lineWidth: 1)
+                if isMixed {
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(HootColor.onAccent)
+                        .frame(width: 7, height: 1.75)
+                } else if configuration.isOn {
                     Image(systemName: "checkmark")
                         .font(.system(size: 8, weight: .heavy))
                         .foregroundStyle(HootColor.onAccent)
                 }
             }
             .frame(width: 14, height: 14)
-            .modifier(ConditionalShadow(isOn: configuration.isOn))
+            .modifier(ConditionalShadow(isOn: isFilled))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .labelsHidden()
         // VoiceOver sees a standard checkbox with the Toggle's label.
         .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+        .accessibilityValue(isMixed ? "mixed" : "")
     }
 
     private struct ConditionalShadow: ViewModifier {
