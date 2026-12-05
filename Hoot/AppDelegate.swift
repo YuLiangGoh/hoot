@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         #if DEBUG
+            _ = PerformanceProbe.shared
             // UI tests keep their settings apart from yours, start from defaults, and never touch
             // your login items.
             if let suite = UserDefaults.standard.string(forKey: "HootDefaultsSuite"),

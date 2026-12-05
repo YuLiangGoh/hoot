@@ -24,16 +24,36 @@
             case stress
         }
 
+        /// An empty `HootDemo-<pid>` folder, after removing those of earlier runs.
+        private static func freshFolder() throws -> URL {
+            removeLeftovers()
+            let base = FileManager.default.temporaryDirectory
+                .appendingPathComponent("HootDemo-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
+            try? FileManager.default.removeItem(at: base)
+            try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+            return base
+        }
+
+        /// Removes the folders of earlier demo runs whose app is no longer running. The stress
+        /// scenario alone writes about 30,000 files, so they add up quickly in UI test runs.
+        private static func removeLeftovers() {
+            let temporary = FileManager.default.temporaryDirectory
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: temporary.path)) ?? []
+            for name in names where name.hasPrefix("HootDemo-") {
+                guard let pid = Int32(name.dropFirst("HootDemo-".count)),
+                      pid != ProcessInfo.processInfo.processIdentifier,
+                      kill(pid, 0) != 0 else { continue }
+                try? FileManager.default.removeItem(at: temporary.appendingPathComponent(name))
+            }
+        }
+
         /// Builds the scenario's repositories and returns the persistence file that lists them.
         /// `failingFetches` names the repositories whose fetch fails; the caller fetches them after starting.
         public static func make(
             _ scenario: Scenario,
             runner: GitRunner
         ) async throws -> (persistence: RepositoryPersistence, failingFetches: [String]) {
-            let base = FileManager.default.temporaryDirectory
-                .appendingPathComponent("HootDemo-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
-            try? FileManager.default.removeItem(at: base)
-            try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+            let base = try freshFolder()
             let builder = Builder(base: base, runner: runner)
             let persistence = RepositoryPersistence(fileURL: base.appendingPathComponent("repositories.json"))
 

@@ -119,6 +119,10 @@ final class PanelMenuBarHost: NSObject {
     }
 
     func open() {
+        #if DEBUG
+            let opened = PerformanceProbe.shared?.popoverWillOpen(panel)
+            defer { opened?() }
+        #endif
         panel.layoutToFit()
         let anchor = statusItemFrame()
         let screen = anchor.flatMap { frame in NSScreen.screens.first { $0.frame.intersects(frame) } }
