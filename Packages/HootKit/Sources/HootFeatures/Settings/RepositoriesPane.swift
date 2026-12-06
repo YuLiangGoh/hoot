@@ -81,7 +81,16 @@ struct RepositoriesPane: View {
         }
     }
 
-    @ViewBuilder private var inspector: some View {
+    /// Room for the tallest options (a group's), whatever is selected, so the pane and the window
+    /// keep their size and the rows don't move under the pointer.
+    static let inspectorHeight: CGFloat = 196
+
+    private var inspector: some View {
+        inspectorContent
+            .frame(maxWidth: .infinity, minHeight: Self.inspectorHeight, maxHeight: Self.inspectorHeight, alignment: .top)
+    }
+
+    @ViewBuilder private var inspectorContent: some View {
         switch selection {
         case let .repository(id):
             if let item = model.items.first(where: { $0.id == id }) {
@@ -93,7 +102,11 @@ struct RepositoriesPane: View {
                     .id(group.id)
             }
         case nil:
-            EmptyView()
+            Text(model.groups.isEmpty
+                ? "Select a repository to pin or remove it. New Group sorts repositories into sections of the popover."
+                : "Select a repository to move, pin or remove it, or a group to change its settings.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -126,8 +139,9 @@ private struct SuggestionList: Identifiable {
     }
 }
 
-/// Repositories under their groups, ungrouped ones last. Drag a repository onto a group, or onto
-/// one of its repositories, to move it there.
+/// Repositories under their groups, ungrouped ones last. A repository's group is chosen below the
+/// list (or with Move to Group in the popover). Rows aren't draggable: a drag gesture on a `List`
+/// row takes the click that should select it.
 private struct RepositoryList: View {
     let model: PopoverModel
     @Binding var selection: RepositoryListSelection?
@@ -141,40 +155,32 @@ private struct RepositoryList: View {
                 let members = model.items.filter { $0.repository.groupID == group.id }
                 GroupLine(group: group, count: members.count)
                     .tag(RepositoryListSelection.group(group.id))
-                    .dropDestination(for: String.self) { ids, _ in drop(ids, into: group.id) }
                 ForEach(members) { item in
-                    repositoryLine(item, indented: true, groupID: group.id)
+                    repositoryLine(item, indented: true)
                 }
             }
             if !groups.isEmpty, !ungrouped.isEmpty {
                 Text("Not in a group")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
-                    .dropDestination(for: String.self) { ids, _ in drop(ids, into: nil) }
                     .accessibilityAddTraits(.isHeader)
             }
             ForEach(ungrouped) { item in
-                repositoryLine(item, indented: false, groupID: nil)
+                repositoryLine(item, indented: false)
             }
         }
         .listStyle(.bordered(alternatesRowBackgrounds: true))
         // The pane sits on glass, but the list keeps its solid well, as dense content should.
         .scrollContentBackground(.visible)
+        // The Settings window turns scrolling off for its panes; the list needs it with many rows.
+        .scrollDisabled(false)
         .accessibilityIdentifier("settings-repositories")
     }
 
-    private func repositoryLine(_ item: RepoItem, indented: Bool, groupID: UUID?) -> some View {
+    private func repositoryLine(_ item: RepoItem, indented: Bool) -> some View {
         RepositoryLine(item: item)
             .padding(.leading, indented ? HootSpace.s16 : 0)
             .tag(RepositoryListSelection.repository(item.id))
-            .draggable(item.id.uuidString)
-            .dropDestination(for: String.self) { ids, _ in drop(ids, into: groupID) }
-    }
-
-    private func drop(_ ids: [String], into groupID: UUID?) -> Bool {
-        let moved = ids.compactMap(UUID.init(uuidString:)).filter { id in model.items.contains { $0.id == id } }
-        moved.forEach { model.move($0, toGroup: groupID) }
-        return !moved.isEmpty
     }
 }
 

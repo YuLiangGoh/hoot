@@ -1,8 +1,10 @@
+import AppKit
 import Foundation
 import HootCore
 import HootDesign
 @testable import HootFeatures
 import HootGit
+import SwiftUI
 import XCTest
 
 /// Groups in the popover (Phase 10): keyboard order, collapsing, search, and per-group editors.
@@ -130,5 +132,43 @@ final class PopoverGroupTests: XCTestCase {
         XCTAssertEqual(header.accessibilityLabel(isCollapsed: true), "Work, 3 repositories, 1 error, 2 with changes")
         XCTAssertEqual(header.accessibilityLabel(isCollapsed: false), "Work, 3 repositories")
         XCTAssertEqual(OverviewPresentation.groupSummary([]), "All up to date")
+    }
+}
+
+/// Settings → Repositories with groups: the pane keeps one height whatever is selected, so the
+/// window doesn't resize (and move rows under the pointer) on every click.
+@MainActor
+final class RepositoriesPaneLayoutTests: XCTestCase {
+    func testPaneHeightDoesNotDependOnSelection() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let work = RepoGroup(name: "Work", settings: GroupSettings(autoFetchInterval: .fiveMinutes))
+        let persistence = RepositoryPersistence(fileURL: directory.appendingPathComponent("repositories.json"))
+        try persistence.save(
+            ["a", "b", "c"].map { Repository(path: directory.appendingPathComponent($0), groupID: $0 == "c" ? nil : work.id) },
+            groups: [work]
+        )
+        let runner = try XCTUnwrap(GitRunner(preferredPath: nil))
+        let store = RepositoryStore(runner: runner, persistence: persistence, watchesFiles: false)
+        store.loadSaved()
+        let launcher = AppLauncher(isInstalled: { _ in true }, open: { _, _ in }, reveal: { _ in }, copy: { _ in })
+        let model = PopoverModel(store: store, launcher: launcher)
+        let suite = "io.github.yulianggoh.hoot.tests.pane-layout"
+        UserDefaults().removePersistentDomain(forName: suite)
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let settings = try AppSettings(defaults: XCTUnwrap(UserDefaults(suiteName: suite)))
+        let repository = try XCTUnwrap(store.items.first).id
+
+        func height(_ selection: RepositoryListSelection?) -> CGFloat {
+            // As the Settings window hosts its panes.
+            let view = RepositoriesPane(model: model, settings: settings, selection: selection)
+                .scrollDisabled(true)
+                .frame(width: SettingsWindow.width)
+                .fixedSize(horizontal: false, vertical: true)
+            return NSHostingView(rootView: view).fittingSize.height
+        }
+        let none = height(nil)
+        XCTAssertEqual(height(.repository(repository)), none, accuracy: 0.5)
+        XCTAssertEqual(height(.group(work.id)), none, accuracy: 0.5, "the group's options fit the space kept for them")
     }
 }
