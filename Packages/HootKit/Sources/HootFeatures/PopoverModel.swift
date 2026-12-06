@@ -100,10 +100,21 @@ public final class PopoverModel {
         get { store?.filter ?? .all }
         set {
             guard let store else { return }
+            let order = RepoFilter.allCases
+            if newValue != store.filter, let old = order.firstIndex(of: store.filter), let new = order.firstIndex(of: newValue) {
+                filterMovedForward = new > old
+                hasSwitchedFilter = true
+            }
             store.filter = newValue
             expandedID = nil
         }
     }
+
+    /// Whether the last filter chosen is to the right of the one before, so the list slides in from
+    /// that side.
+    private(set) var filterMovedForward = true
+    /// Set once a filter is chosen, so the list doesn't slide in when the popover first fills.
+    private(set) var hasSwitchedFilter = false
 
     public var owlState: OwlState {
         guard let store else { return .error }

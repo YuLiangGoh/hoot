@@ -249,6 +249,19 @@ final class PopoverModelKeyboardTests: XCTestCase {
         XCTAssertNil(model.expandedID)
     }
 
+    /// The list slides in from the side of the filter chosen, and not before a filter is chosen.
+    func testFilterChangeRecordsDirection() throws {
+        let model = try makeModel(["a"])
+        XCTAssertFalse(model.hasSwitchedFilter)
+        model.filter = .all
+        XCTAssertFalse(model.hasSwitchedFilter, "the same filter again isn't a switch")
+        model.filter = .needsPull
+        XCTAssertTrue(model.hasSwitchedFilter)
+        XCTAssertTrue(model.filterMovedForward)
+        model.filter = .changed
+        XCTAssertFalse(model.filterMovedForward)
+    }
+
     func testCheckingRowsDoNotExpand() throws {
         let model = try makeModel(["a"])
         let id = try XCTUnwrap(model.visibleItems.first).id

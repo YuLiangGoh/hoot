@@ -58,35 +58,6 @@ struct RepoWorkspace: View {
     }
 }
 
-/// Brings a tab's content in like a page: it slides a little from the side its tab is on (Changes
-/// from the left, History from the right) as it fades in. Only the content moves: the popover takes
-/// the new height at once, and nothing around it shifts. With Reduce Motion it just appears.
-private struct PageIn: ViewModifier {
-    let edge: HorizontalEdge
-    let animated: Bool
-    @State private var isShown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    init(from edge: HorizontalEdge, animated: Bool) {
-        self.edge = edge
-        self.animated = animated
-    }
-
-    func body(content: Content) -> some View {
-        let settled = isShown || reduceMotion || !animated
-        content
-            .opacity(settled ? 1 : 0)
-            .offset(x: settled ? 0 : (edge == .leading ? -Self.distance : Self.distance))
-            .onAppear {
-                withAnimation(HootMotion.animation(HootMotion.expand, reduceMotion: reduceMotion)) {
-                    isShown = true
-                }
-            }
-    }
-
-    private static let distance: CGFloat = 16
-}
-
 /// The Changes tab: the files, the message, and Commit / Commit & Push (spec 6.3–6.5).
 private struct ChangesTab: View {
     let model: PopoverModel

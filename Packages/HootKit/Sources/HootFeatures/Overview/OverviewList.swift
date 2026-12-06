@@ -9,6 +9,15 @@ struct OverviewList: View {
     let focus: FocusState<PopoverFocus?>.Binding
 
     var body: some View {
+        // A new filter brings in a new page: from the right when it's further along the bar, from
+        // the left when it's back towards All.
+        content
+            .modifier(PageIn(from: model.filterMovedForward ? .trailing : .leading, animated: model.hasSwitchedFilter))
+            // Inside the identity, so each filter's page starts hidden and comes in.
+            .id(model.filter)
+    }
+
+    @ViewBuilder private var content: some View {
         if model.store == nil {
             GitMissingState()
         } else if !model.hasRepositories {
