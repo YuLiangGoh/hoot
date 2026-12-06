@@ -10,13 +10,21 @@ struct RepoWorkspace: View {
     let item: RepoItem
     let failure: RepoProblem?
     let focus: FocusState<PopoverFocus?>.Binding
+    /// Set once a tab is chosen, so the first tab doesn't slide in as the repository expands.
+    @State private var hasSwitched = false
 
     var body: some View {
         let id = item.id
         VStack(alignment: .leading, spacing: HootSpace.s10) {
             HootSegmentedControl(
                 "\(item.repository.displayName) views",
-                selection: Binding(get: { model.draft(id).tab }, set: { model.setTab($0, for: id) }),
+                selection: Binding(
+                    get: { model.draft(id).tab },
+                    set: { tab in
+                        hasSwitched = true
+                        model.setTab(tab, for: id)
+                    }
+                ),
                 segments: [
                     HootSegment(
                         .changes,
@@ -31,10 +39,10 @@ struct RepoWorkspace: View {
             switch model.draft(id).tab {
             case .changes:
                 ChangesTab(model: model, item: item, failure: failure, focus: focus)
-                    .modifier(FadeIn())
+                    .modifier(PageIn(from: .leading, animated: hasSwitched))
             case .history:
                 HistoryTab(model: model, item: item)
-                    .modifier(FadeIn())
+                    .modifier(PageIn(from: .trailing, animated: hasSwitched))
             }
             Rectangle()
                 .fill(HootColor.separator)
@@ -50,21 +58,33 @@ struct RepoWorkspace: View {
     }
 }
 
-/// Fades a tab's content in when it's switched to. Only its opacity animates: the popover takes the
-/// new height at once, and nothing around the content moves.
-private struct FadeIn: ViewModifier {
+/// Brings a tab's content in like a page: it slides a little from the side its tab is on (Changes
+/// from the left, History from the right) as it fades in. Only the content moves: the popover takes
+/// the new height at once, and nothing around it shifts. With Reduce Motion it just appears.
+private struct PageIn: ViewModifier {
+    let edge: HorizontalEdge
+    let animated: Bool
     @State private var isShown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    init(from edge: HorizontalEdge, animated: Bool) {
+        self.edge = edge
+        self.animated = animated
+    }
+
     func body(content: Content) -> some View {
+        let settled = isShown || reduceMotion || !animated
         content
-            .opacity(isShown || reduceMotion ? 1 : 0)
+            .opacity(settled ? 1 : 0)
+            .offset(x: settled ? 0 : (edge == .leading ? -Self.distance : Self.distance))
             .onAppear {
                 withAnimation(HootMotion.animation(HootMotion.expand, reduceMotion: reduceMotion)) {
                     isShown = true
                 }
             }
     }
+
+    private static let distance: CGFloat = 16
 }
 
 /// The Changes tab: the files, the message, and Commit / Commit & Push (spec 6.3–6.5).
