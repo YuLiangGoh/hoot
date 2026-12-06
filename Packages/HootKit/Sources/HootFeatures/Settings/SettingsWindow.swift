@@ -15,7 +15,7 @@ public enum SettingsWindow {
         let tabs = SettingsTabsController(panes: [
             pane("General", "gearshape", GeneralPane(model: model, settings: settings, loginItem: loginItem)),
             pane("Appearance", "circle.lefthalf.filled", AppearancePane(settings: settings)),
-            pane("Repositories", "folder", RepositoriesPane(model: model, settings: settings)),
+            pane("Repositories", "folder", RepositoriesPane(model: model, settings: settings), scrolls: true),
             pane("Git & Refresh", "arrow.triangle.2.circlepath", GitRefreshPane(model: model, settings: settings)),
         ])
 
@@ -48,11 +48,18 @@ public enum SettingsWindow {
         return window
     }
 
-    private static func pane(_ title: String, _ symbol: String, _ pane: some View) -> SettingsTabsController.Pane {
+    /// `scrolls`: whether scrolling stays on inside the pane. The forms fit their pane, so it's off
+    /// for them; a child can't turn it back on, so the Repositories list needs the pane to leave it on.
+    private static func pane(
+        _ title: String,
+        _ symbol: String,
+        _ pane: some View,
+        scrolls: Bool = false
+    ) -> SettingsTabsController.Pane {
         let host = NSHostingController(rootView: pane
             // The window's tint shows through: see `WindowTint`.
             .scrollContentBackground(.hidden)
-            .scrollDisabled(true)
+            .scrollDisabled(!scrolls)
             .frame(width: width)
             .fixedSize(horizontal: false, vertical: true))
         host.sizingOptions = .preferredContentSize

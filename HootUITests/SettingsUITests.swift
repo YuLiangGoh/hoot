@@ -113,7 +113,7 @@ final class SettingsUITests: XCTestCase {
         openSettings("Repositories")
         let list = element("settings-repositories")
         XCTAssertTrue(list.waitForExistence(timeout: 3))
-        XCTAssertFalse(element("settings-remove").isEnabled, "nothing selected")
+        XCTAssertFalse(element("settings-remove").exists, "nothing selected")
 
         // Remove: confirm, and the folder is left alone.
         element("settings-repo-data-pipeline").click()
@@ -138,6 +138,26 @@ final class SettingsUITests: XCTestCase {
         togglePopover()
         XCTAssertTrue(element("repo-row-\(root.lastPathComponent)").waitForExistence(timeout: 10))
         XCTAssertFalse(element("repo-row-data-pipeline").exists)
+    }
+
+    /// The list is shorter than the 9 repositories: the last ones are reached by scrolling.
+    func testRepositoriesListScrolls() {
+        launch()
+        openSettings("Repositories")
+        let list = element("settings-repositories")
+        XCTAssertTrue(list.waitForExistence(timeout: 3))
+        let rows = list.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'settings-repo-'"))
+        let last = rows.allElementsBoundByIndex.max { $0.frame.maxY < $1.frame.maxY }
+        guard let last else { return XCTFail("no rows") }
+        let before = last.frame.maxY
+        XCTAssertGreaterThan(before, list.frame.maxY, "the last row starts out of sight")
+
+        list.hover()
+        list.scroll(byDeltaX: 0, deltaY: -400)
+        let scrolled = expectation(for: NSPredicate { _, _ in last.frame.maxY <= list.frame.maxY + 1 }, evaluatedWith: nil)
+        wait(for: [scrolled], timeout: 3)
+        XCTAssertLessThan(last.frame.maxY, before)
+        attach(window, "repositories-scrolled")
     }
 
     /// Types a path into the folder picker (⇧⌘G) and adds it.

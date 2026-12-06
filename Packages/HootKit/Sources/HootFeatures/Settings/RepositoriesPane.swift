@@ -172,8 +172,6 @@ private struct RepositoryList: View {
         .listStyle(.bordered(alternatesRowBackgrounds: true))
         // The pane sits on glass, but the list keeps its solid well, as dense content should.
         .scrollContentBackground(.visible)
-        // The Settings window turns scrolling off for its panes; the list needs it with many rows.
-        .scrollDisabled(false)
         .accessibilityIdentifier("settings-repositories")
     }
 

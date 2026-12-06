@@ -141,8 +141,12 @@ final class EdgeStateUITests: XCTestCase {
         tap(row("billing-service"))
 
         expand("mobile-app")
-        XCTAssertTrue(element("pull-button").waitForExistence(timeout: 3))
-        tap(element("pull-button"))
+        let pull = element("pull-button")
+        XCTAssertTrue(pull.waitForExistence(timeout: 3))
+        // It appears as the row's actions load; a click while it's still settling is lost.
+        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: pull)], timeout: 10)
+        waitUntilStill(pull)
+        tap(pull)
         waitForText("The pull stopped with conflicts in")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Open in'")).firstMatch.exists)
         XCTAssertTrue(element("operation-notice").waitForExistence(timeout: 5), "the merge it left is explained")
@@ -203,9 +207,27 @@ final class EdgeStateUITests: XCTestCase {
     /// then waits for the list to scroll it to the top.
     private func expand(_ name: String) {
         XCTAssertTrue(row(name).waitForExistence(timeout: 20), name)
-        waitUntilStill(row(name))
-        tap(row(name))
-        waitUntilStill(row(name))
+        for _ in 0 ..< 3 {
+            waitUntilStill(row(name))
+            tap(row(name))
+            waitUntilStill(row(name))
+            if !expandedAnotherRow(than: name) {
+                return
+            }
+        }
+        XCTFail("\(name) didn't expand: the click kept landing on another row")
+    }
+
+    /// Whether the click landed on a neighbour that was still sliding into place: the open row's
+    /// tabs sit under some other row. Rows that open without tabs (errors, checking) count as fine.
+    private func expandedAnotherRow(than name: String) -> Bool {
+        let tab = app.buttons["History"]
+        guard tab.exists else { return false }
+        let top = row(name).frame.maxY
+        let bottom = tab.frame.minY
+        guard bottom > top else { return true }
+        let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'repo-row-'"))
+        return rows.allElementsBoundByIndex.contains { $0.frame.midY > top && $0.frame.midY < bottom }
     }
 
     private func waitUntilStill(_ element: XCUIElement) {
