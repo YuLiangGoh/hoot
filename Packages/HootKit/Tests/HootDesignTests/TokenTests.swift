@@ -143,4 +143,14 @@ final class ComponentModelTests: XCTestCase {
             XCTAssertFalse(OwlDrawing.parts(for: state).contains { $0.path.isEmpty }, "\(state)")
         }
     }
+
+    /// 0.5 is the tint as designed; clearer fades it out, more solid lays the opaque ground under it.
+    func testPanelGroundFollowsTransparency() {
+        XCTAssertEqual(HootGlass.panelGround(transparency: 0.5), PanelGround(tintOpacity: 1, solidOpacity: 0))
+        XCTAssertEqual(HootGlass.panelGround(transparency: 1), PanelGround(tintOpacity: 0, solidOpacity: 0))
+        XCTAssertEqual(HootGlass.panelGround(transparency: 0), PanelGround(tintOpacity: 1, solidOpacity: 1))
+        XCTAssertEqual(HootGlass.panelGround(transparency: 0.75), PanelGround(tintOpacity: 0.5, solidOpacity: 0))
+        XCTAssertEqual(HootGlass.panelGround(transparency: 0.25), PanelGround(tintOpacity: 1, solidOpacity: 0.5))
+        XCTAssertEqual(HootGlass.panelGround(transparency: 7), HootGlass.panelGround(transparency: 1))
+    }
 }

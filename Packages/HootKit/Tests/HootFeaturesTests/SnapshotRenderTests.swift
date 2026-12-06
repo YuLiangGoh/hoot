@@ -82,7 +82,26 @@ final class SnapshotRenderTests: XCTestCase {
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .padding(30)
             .background(wallpaper)
-            .environment(\.colorScheme, scheme)
+        try writePNG(of: view, scheme: scheme, to: url)
+    }
+
+    /// Settings → Appearance with transparency moved off the default, so Use Default shows.
+    func testRenderAppearancePane() throws {
+        let dir = try XCTUnwrap(ProcessInfo.processInfo.environment["HOOT_SNAPSHOT_DIR"].map { URL(fileURLWithPath: $0) })
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let suite = "io.github.yulianggoh.hoot.tests.snapshot-appearance"
+        UserDefaults().removePersistentDomain(forName: suite)
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let settings = try AppSettings(defaults: XCTUnwrap(UserDefaults(suiteName: suite)))
+        settings.transparency = 0.8
+        for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            let view = AppearancePane(settings: settings).frame(width: 520)
+            try writePNG(of: view, scheme: scheme, to: dir.appendingPathComponent("settings-appearance-\(name).png"))
+        }
+    }
+
+    private func writePNG(of rootView: some View, scheme: ColorScheme, to url: URL) throws {
+        let view = rootView.environment(\.colorScheme, scheme)
         // A window that's never ordered in: `ImageRenderer` leaves scroll views and text fields blank.
         let hosting = NSHostingView(rootView: view)
         let size = hosting.fittingSize

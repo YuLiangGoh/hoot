@@ -23,6 +23,7 @@ final class SettingsTests: XCTestCase {
     func testDefaults() {
         let settings = AppSettings(defaults: defaults)
         XCTAssertEqual(settings.appearance, .system)
+        XCTAssertEqual(settings.transparency, AppSettings.defaultTransparency)
         XCTAssertTrue(settings.showsChangeCount)
         XCTAssertEqual(settings.autoFetchInterval, .fifteenMinutes)
         XCTAssertTrue(settings.refreshesOnFileChange)
@@ -56,6 +57,26 @@ final class SettingsTests: XCTestCase {
 
         reloaded.gitPath = nil
         XCTAssertNil(AppSettings(defaults: defaults).gitPath)
+    }
+
+    func testTransparencyIsSavedReportedAndKeptInRange() {
+        let settings = AppSettings(defaults: defaults)
+        var changes: [AppSettings.Change] = []
+        settings.onChange = { changes.append($0) }
+        settings.transparency = 0.8
+        XCTAssertEqual(changes, [.transparency])
+        XCTAssertEqual(AppSettings(defaults: defaults).transparency, 0.8)
+
+        settings.transparency = 3
+        XCTAssertEqual(settings.transparency, 1)
+        settings.transparency = .nan
+        XCTAssertEqual(settings.transparency, AppSettings.defaultTransparency)
+
+        // "-transparency 0.2" on the command line arrives as text; out of range is clamped.
+        defaults.set("0.2", forKey: "transparency")
+        XCTAssertEqual(AppSettings(defaults: defaults).transparency, 0.2)
+        defaults.set(-1, forKey: "transparency")
+        XCTAssertEqual(AppSettings(defaults: defaults).transparency, 0)
     }
 
     func testPreferencesFromBeforeSettingsCarryOver() {

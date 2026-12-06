@@ -1,41 +1,229 @@
 import AppKit
+import HootDesign
 import SwiftUI
 
 /// The Settings window (spec 9): General, Appearance, Repositories, Git & Refresh, as toolbar tabs
 /// like other Mac apps' settings. A plain window the app owns (Phase 0 decision).
+///
+/// Like the popover, it's glass with a tint, and follows Settings → Appearance → Transparency as
+/// the slider moves.
 @MainActor
 public enum SettingsWindow {
     public static let width: CGFloat = 520
 
     public static func make(model: PopoverModel, settings: AppSettings, loginItem: LoginItem) -> NSWindow {
-        let tabs = NSTabViewController()
-        tabs.tabStyle = .toolbar
-        tabs.canPropagateSelectedChildViewControllerTitle = true
-        add("General", "gearshape", GeneralPane(model: model, settings: settings, loginItem: loginItem), to: tabs)
-        add("Appearance", "circle.lefthalf.filled", AppearancePane(settings: settings), to: tabs)
-        add("Repositories", "folder", RepositoriesPane(model: model), to: tabs)
-        add("Git & Refresh", "arrow.triangle.2.circlepath", GitRefreshPane(model: model, settings: settings), to: tabs)
+        let tabs = SettingsTabsController(panes: [
+            pane("General", "gearshape", GeneralPane(model: model, settings: settings, loginItem: loginItem)),
+            pane("Appearance", "circle.lefthalf.filled", AppearancePane(settings: settings)),
+            pane("Repositories", "folder", RepositoriesPane(model: model)),
+            pane("Git & Refresh", "arrow.triangle.2.circlepath", GitRefreshPane(model: model, settings: settings)),
+        ])
 
         let window = NSWindow(contentViewController: tabs)
+        // The desktop blurred behind the whole window, title bar and toolbar included, with the tint
+        // over it; the panes draw no background of their own. Both go in the window's frame view, under
+        // everything.
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        // Otherwise the title bar draws its own material over the tint.
+        window.titlebarAppearsTransparent = true
+        if let frame = window.contentView?.superview {
+            let backdrop = NSVisualEffectView(frame: frame.bounds)
+            backdrop.material = .popover
+            backdrop.blendingMode = .behindWindow
+            backdrop.state = .active
+            backdrop.autoresizingMask = [.width, .height]
+            let tint = NSHostingView(rootView: WindowTint(settings: settings))
+            tint.frame = backdrop.bounds
+            tint.autoresizingMask = [.width, .height]
+            backdrop.addSubview(tint)
+            frame.addSubview(backdrop, positioned: .below, relativeTo: nil)
+        }
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.identifier = NSUserInterfaceItemIdentifier("settings-window")
         window.isReleasedWhenClosed = false
         window.toolbarStyle = .preference
+        tabs.install(in: window)
         window.center()
         return window
     }
 
-    private static func add(_ title: String, _ symbol: String, _ pane: some View, to tabs: NSTabViewController) {
+    private static func pane(_ title: String, _ symbol: String, _ pane: some View) -> SettingsTabsController.Pane {
         let host = NSHostingController(rootView: pane
+            // The window's tint shows through: see `WindowTint`.
+            .scrollContentBackground(.hidden)
             .scrollDisabled(true)
             .frame(width: width)
             .fixedSize(horizontal: false, vertical: true))
         host.sizingOptions = .preferredContentSize
         host.title = title
-        let item = NSTabViewItem(viewController: host)
-        item.label = title
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
-        item.identifier = title
-        tabs.addTabViewItem(item)
+        return SettingsTabsController.Pane(title: title, symbol: symbol, controller: host)
+    }
+}
+
+/// The tint over the whole Settings window, following the transparency setting live.
+private struct WindowTint: View {
+    let settings: AppSettings
+
+    var body: some View {
+        Color.clear.hootPanelGround(transparency: settings.transparency)
+            // Under the title bar and toolbar too, which are SwiftUI's safe area here.
+            .ignoresSafeArea()
+    }
+}
+
+/// Toolbar tabs that switch panes the way other Mac apps' settings do: the old pane fades out where it
+/// is, the new one fades in, and the window grows or shrinks to fit in the same animation, its top
+/// edge fixed. Every pane is pinned to the top of the window, so nothing slides or jumps. A pane that
+/// changes height while it's showing (a repository added, say) animates the window too.
+///
+/// `NSTabViewController` can't do this: it sizes the new pane at once, pinned to the bottom of the
+/// window, and snaps the window to fit a moment later.
+private final class SettingsTabsController: NSViewController, NSToolbarDelegate {
+    struct Pane {
+        let title: String
+        let symbol: String
+        let controller: NSViewController
+        var id: NSToolbarItem.Identifier {
+            NSToolbarItem.Identifier(title)
+        }
+    }
+
+    private let panes: [Pane]
+    private var selected: Int?
+
+    init(panes: [Pane]) {
+        self.panes = panes
+        super.init(nibName: nil, bundle: nil)
+        for pane in panes {
+            addChild(pane.controller)
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override func loadView() {
+        view = NSView(frame: NSRect(x: 0, y: 0, width: SettingsWindow.width, height: 1))
+    }
+
+    /// Adds the tabs to `window`'s toolbar and shows the first pane.
+    func install(in window: NSWindow) {
+        let toolbar = NSToolbar(identifier: "settings-tabs")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconAndLabel
+        toolbar.allowsUserCustomization = false
+        window.toolbar = toolbar
+        select(0, animated: false)
+    }
+
+    // MARK: Switching
+
+    private func select(_ index: Int, animated: Bool) {
+        guard index != selected, let window = view.window else { return }
+        let old = selected.map { panes[$0].controller.view }
+        let pane = panes[index]
+        selected = index
+        window.toolbar?.selectedItemIdentifier = pane.id
+        window.title = pane.title
+
+        // Anything still fading out from a quick earlier switch goes now.
+        for subview in view.subviews where subview !== old {
+            subview.removeFromSuperview()
+        }
+        let new = pane.controller.view
+        new.alphaValue = 1
+        new.autoresizingMask = [.minYMargin] // keeps its distance from the top as the window resizes
+        let height = new.fittingSize.height
+        new.frame = NSRect(x: 0, y: view.bounds.height - height, width: SettingsWindow.width, height: height)
+        view.addSubview(new)
+
+        guard animated, let old, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            old?.removeFromSuperview()
+            resizeWindow(toFit: height, animated: false)
+            return
+        }
+        new.alphaValue = 0
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = HootMotion.expand
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            new.animator().alphaValue = 1
+            old.animator().alphaValue = 0
+            resizeWindow(toFit: height, animated: true)
+        } completionHandler: {
+            MainActor.assumeIsolated {
+                guard old.superview != nil, old !== self.selectedView else { return }
+                old.removeFromSuperview()
+                old.alphaValue = 1
+            }
+        }
+    }
+
+    private var selectedView: NSView? {
+        selected.map { panes[$0].controller.view }
+    }
+
+    /// The showing pane grew or shrank, so the window follows it.
+    override func preferredContentSizeDidChange(for viewController: NSViewController) {
+        guard let selected, viewController === panes[selected].controller else { return }
+        let pane = viewController.view
+        let height = pane.fittingSize.height
+        guard abs(height - pane.frame.height) > 0.5 else { return }
+        pane.frame = NSRect(x: 0, y: pane.frame.maxY - height, width: SettingsWindow.width, height: height)
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = reduceMotion ? 0 : HootMotion.expand
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            resizeWindow(toFit: height, animated: !reduceMotion)
+        }
+    }
+
+    /// Resizes the window so its content is `height` tall, keeping its top edge where it is.
+    private func resizeWindow(toFit height: CGFloat, animated: Bool) {
+        guard let window = view.window, height > 0 else { return }
+        var frame = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: SettingsWindow.width, height: height))
+        frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+        guard frame != window.frame else { return }
+        if animated {
+            window.animator().setFrame(frame, display: true)
+        } else {
+            window.setFrame(frame, display: true)
+        }
+    }
+
+    // MARK: NSToolbarDelegate
+
+    func toolbarAllowedItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
+        panes.map(\.id)
+    }
+
+    func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
+        panes.map(\.id)
+    }
+
+    func toolbarSelectableItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
+        panes.map(\.id)
+    }
+
+    func toolbar(
+        _: NSToolbar,
+        itemForItemIdentifier identifier: NSToolbarItem.Identifier,
+        willBeInsertedIntoToolbar _: Bool
+    ) -> NSToolbarItem? {
+        guard let index = panes.firstIndex(where: { $0.id == identifier }) else { return nil }
+        let pane = panes[index]
+        let item = NSToolbarItem(itemIdentifier: identifier)
+        item.label = pane.title
+        item.image = NSImage(systemSymbolName: pane.symbol, accessibilityDescription: pane.title)
+        item.tag = index
+        item.target = self
+        item.action = #selector(selectTab(_:))
+        return item
+    }
+
+    @objc private func selectTab(_ sender: NSToolbarItem) {
+        select(sender.tag, animated: true)
     }
 }

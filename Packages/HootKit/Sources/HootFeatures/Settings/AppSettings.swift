@@ -66,11 +66,30 @@ public struct HotKey: Equatable, Sendable, Codable {
 @Observable
 public final class AppSettings {
     public enum Change: Sendable {
-        case appearance, menuBar, autoFetch, fileWatching, gitPath, editor, hotKey
+        case appearance, transparency, menuBar, autoFetch, fileWatching, gitPath, editor, hotKey
     }
 
     public var appearance: AppearanceMode {
         didSet { save(appearance.rawValue, Keys.appearance, .appearance) }
+    }
+
+    /// How much of the desktop shows through the popover: 0 is solid, 1 is clearest, and the
+    /// default is the design's tint. Reduce Transparency in macOS still makes it solid.
+    public var transparency: Double {
+        didSet {
+            let clamped = Self.clampTransparency(transparency)
+            if clamped != transparency {
+                transparency = clamped // runs didSet again, which saves
+                return
+            }
+            save(transparency, Keys.transparency, .transparency)
+        }
+    }
+
+    public static let defaultTransparency = 0.5
+
+    static func clampTransparency(_ value: Double) -> Double {
+        value.isFinite ? min(max(value, 0), 1) : defaultTransparency
     }
 
     /// "Owl and count" (default) or owl only (spec 9.1).
@@ -123,6 +142,7 @@ public final class AppSettings {
     enum Keys {
         // The first four predate Settings, so existing preferences carry over.
         static let appearance = "appearance"
+        static let transparency = "transparency"
         static let showsCount = "menuBarShowsCount"
         static let autoFetch = "autoFetchMinutes"
         static let gitPath = "gitPath"
@@ -134,6 +154,9 @@ public final class AppSettings {
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         appearance = defaults.string(forKey: Keys.appearance).flatMap(AppearanceMode.init(rawValue:)) ?? .system
+        // `double(forKey:)` also reads a value given as text on the command line.
+        transparency = defaults.object(forKey: Keys.transparency) == nil ? Self.defaultTransparency
+            : Self.clampTransparency(defaults.double(forKey: Keys.transparency))
         showsChangeCount = defaults.object(forKey: Keys.showsCount) as? Bool ?? true
         // `integer(forKey:)` also reads "-autoFetchMinutes 0" given as a launch argument, which arrives as a string.
         autoFetchInterval = defaults.object(forKey: Keys.autoFetch) == nil ? .fifteenMinutes

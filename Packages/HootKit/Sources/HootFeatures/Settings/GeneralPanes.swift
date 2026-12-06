@@ -106,6 +106,7 @@ private struct EditorPicker: View {
 /// Settings → Appearance (spec 4.1, 9.2). Applies at once, everywhere but the menu bar owl.
 struct AppearancePane: View {
     @Bindable var settings: AppSettings
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         Form {
@@ -122,8 +123,50 @@ struct AppearancePane: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            Section {
+                LabeledContent("Transparency") {
+                    Slider(value: $settings.transparency, in: 0 ... 1) {
+                        Text("Transparency")
+                    } minimumValueLabel: {
+                        Text("Solid")
+                    } maximumValueLabel: {
+                        Text("Clear")
+                    }
+                    .labelsHidden()
+                    .accessibilityValue(transparencyDescription)
+                    .accessibilityIdentifier("transparency-slider")
+                }
+                if settings.transparency != AppSettings.defaultTransparency {
+                    HStack {
+                        Spacer()
+                        Button("Use Default") { settings.transparency = AppSettings.defaultTransparency }
+                            .accessibilityIdentifier("transparency-default")
+                    }
+                }
+            } footer: {
+                Text(transparencyFooter)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .formStyle(.grouped)
+    }
+
+    private var transparencyDescription: String {
+        switch settings.transparency {
+        case 0: "Solid"
+        case AppSettings.defaultTransparency: "Default"
+        case 1: "Clearest"
+        default: "\(Int((settings.transparency * 100).rounded())) percent"
+        }
+    }
+
+    private var transparencyFooter: String {
+        if reduceTransparency {
+            return "Reduce Transparency is on in macOS, so the popover stays solid."
+        }
+        return "How much of the desktop shows through the popover. "
+            + "Clearer settings can make text harder to read over a busy wallpaper."
     }
 
     private var footer: String {

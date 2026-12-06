@@ -11,6 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panelHost: PanelMenuBarHost?
     private var hotKey: GlobalHotKey?
     private var settingsWindow: NSWindow?
+    /// Set while Hoot itself closes Settings to rebuild it, so the popover doesn't come back then.
+    private var isReplacingSettings = false
     private var galleryWindow: NSWindow?
     private var settings = AppSettings()
     private var loginItem: LoginItem = AppLoginItem()
@@ -48,6 +50,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if ProcessInfo.processInfo.arguments.contains("-HootDesignGallery") {
                 showDesignGallery()
             }
+            // For checking Settings by eye or in a screenshot, without clicking through the popover.
+            if ProcessInfo.processInfo.arguments.contains("-HootOpenSettingsOnLaunch") {
+                showSettings()
+            }
         #endif
     }
 
@@ -72,8 +78,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .appearance:
             // Views keep their state: filters, the expanded repository and typed messages survive.
             NSApp.appearance = settings.appearance.appearance
-        case .menuBar, .editor:
-            break // read live by the menu bar item and Open in…
+        case .transparency, .menuBar, .editor:
+            break // read live by the popover, the menu bar item and Open in…
         case .autoFetch:
             store?.autoFetchInterval = settings.autoFetchInterval
         case .fileWatching:
@@ -113,7 +119,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panelHost?.replaceModel(model)
         model.host = panelHost
         let wasShowingSettings = settingsWindow?.isVisible == true
+        isReplacingSettings = true
         settingsWindow?.close()
+        isReplacingSettings = false
         settingsWindow = nil
         if wasShowingSettings {
             showSettings()
@@ -183,14 +191,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     #endif
 
-    /// Opens Settings as a plain window we own.
+    /// Opens Settings as a plain window we own. Closing it shows the popover again.
     ///
     /// Opening the SwiftUI `Settings` scene from AppKit code in a menu-bar-only app is unreliable
     /// (`openSettings` needs a SwiftUI view context), so Hoot owns the window instead.
     func showSettings() {
         panelHost?.close()
         if settingsWindow == nil, let popoverModel {
-            settingsWindow = SettingsWindow.make(model: popoverModel, settings: settings, loginItem: loginItem)
+            let window = SettingsWindow.make(model: popoverModel, settings: settings, loginItem: loginItem)
+            // Settings opens from the popover, so closing it goes back there.
+            NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: window, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, !self.isReplacingSettings else { return }
+                    self.panelHost?.open()
+                }
+            }
+            settingsWindow = window
         }
         NSApp.activate()
         settingsWindow?.makeKeyAndOrderFront(nil)

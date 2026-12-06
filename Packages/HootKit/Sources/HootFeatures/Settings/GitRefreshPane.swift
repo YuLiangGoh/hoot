@@ -62,13 +62,22 @@ struct GitRefreshPane: View {
                         Button("Choose…", action: choosePath)
                     }
                 }
-                if let gitStatus {
-                    Label(gitStatus.text, systemImage: gitStatus.isProblem ? "exclamationmark.triangle.fill" : "checkmark.circle")
+                // Holds its line while Git is checked, so the window doesn't jump when the result arrives.
+                Group {
+                    if let gitStatus {
+                        Label(
+                            gitStatus.text,
+                            systemImage: gitStatus.isProblem ? "exclamationmark.triangle.fill" : "checkmark.circle"
+                        )
                         .foregroundStyle(gitStatus.isProblem ? HootColor.warning : .secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("git-status")
+                    } else {
+                        Label("Looking for Git…", systemImage: "ellipsis.circle")
+                            .foregroundStyle(.secondary)
+                    }
                 }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("git-status")
                 if settings.gitPath != nil {
                     Button("Find Git Automatically") {
                         pathText = ""

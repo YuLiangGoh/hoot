@@ -26,6 +26,16 @@ public enum HootGlass {
         }
     }
 
+    /// What goes over the panel's glass for a chosen transparency, from 0 (solid) to 1 (clearest).
+    /// 0.5 is `panelTint` as designed. Clearer fades the tint out, down to the bare glass; more solid
+    /// lays the opaque `background` under the tint until nothing shows through.
+    public static func panelGround(transparency: Double) -> PanelGround {
+        let value = transparency.isFinite ? min(max(transparency, 0), 1) : 0.5
+        return value >= 0.5
+            ? PanelGround(tintOpacity: (1 - value) / 0.5, solidOpacity: 0)
+            : PanelGround(tintOpacity: 1, solidOpacity: (0.5 - value) / 0.5)
+    }
+
     /// A frosted control: search, the filter track, header buttons.
     static let paneFill = glassColor("glass-pane", light: RGBA(255, 255, 255, 0.5), dark: RGBA(255, 255, 255, 0.09))
     /// A raised pane: the expanded repository, the selected filter.
@@ -34,6 +44,37 @@ public enum HootGlass {
     static let highlight = glassColor("glass-highlight", light: RGBA(255, 255, 255, 0.95), dark: RGBA(255, 255, 255, 0.16))
     /// The hairline that separates a pane from a pale backdrop.
     static let rim = glassColor("glass-rim", light: RGBA(0, 0, 0, 0.06), dark: RGBA(255, 255, 255, 0.08))
+}
+
+/// The layers over the panel's glass: the opaque background, then the tint.
+public struct PanelGround: Equatable, Sendable {
+    public var tintOpacity: Double
+    public var solidOpacity: Double
+}
+
+private struct PanelGroundView: View {
+    let transparency: Double
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        if reduceTransparency {
+            HootColor.background
+        } else {
+            let ground = HootGlass.panelGround(transparency: transparency)
+            ZStack {
+                HootColor.background.opacity(ground.solidOpacity)
+                HootGlass.panelTint.opacity(ground.tintOpacity)
+            }
+        }
+    }
+}
+
+public extension View {
+    /// The panel's ground: the tint over the glass at the chosen transparency, or the opaque
+    /// background under Reduce Transparency.
+    func hootPanelGround(transparency: Double = 0.5) -> some View {
+        background(PanelGroundView(transparency: transparency))
+    }
 }
 
 /// Increase Contrast keeps the pane but draws its rim at full strength.
