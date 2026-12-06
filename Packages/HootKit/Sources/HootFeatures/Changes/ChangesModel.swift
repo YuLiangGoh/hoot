@@ -202,6 +202,11 @@ public extension PopoverModel {
 // MARK: - Files
 
 public extension PopoverModel {
+    /// The editor for Open in… in this repository: its group's choice, else the app-wide one.
+    func editor(for id: UUID) -> ExternalApp? {
+        launcher.editor(preferring: store?.editorID(for: id))
+    }
+
     func fileURL(_ id: UUID, _ change: FileChange) -> URL? {
         item(id)?.repository.path.appendingPathComponent(change.path)
     }
@@ -213,7 +218,7 @@ public extension PopoverModel {
             showFooter("\(url.lastPathComponent) was deleted, so there’s nothing to open.", isSuccess: false)
             return
         }
-        if let editor = launcher.editor {
+        if let editor = editor(for: id) {
             launcher.open(url, editor.bundleIdentifier)
         } else {
             launcher.reveal(url)

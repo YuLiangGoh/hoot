@@ -77,8 +77,16 @@ public struct AppLauncher {
 
     /// The editor chosen in Settings if it's still installed, otherwise the first installed one.
     public var editor: ExternalApp? {
+        editor(preferring: nil)
+    }
+
+    /// `groupEditorID` (a group's override) if installed, then the one chosen in Settings, then the
+    /// first installed editor.
+    public func editor(preferring groupEditorID: String?) -> ExternalApp? {
         let installed = installedEditors
-        return installed.first { $0.bundleIdentifier == preferredEditorID() } ?? installed.first
+        return installed.first { $0.bundleIdentifier == groupEditorID }
+            ?? installed.first { $0.bundleIdentifier == preferredEditorID() }
+            ?? installed.first
     }
 
     public var installedEditors: [ExternalApp] {
@@ -87,6 +95,10 @@ public struct AppLauncher {
 
     /// The first installed editor, then Terminal: the "Open in" items of the row menu (spec 6.6).
     public var openInApps: [ExternalApp] {
-        [editor, ExternalApp.terminal].compactMap(\.self)
+        openInApps(preferring: nil)
+    }
+
+    public func openInApps(preferring groupEditorID: String?) -> [ExternalApp] {
+        [editor(preferring: groupEditorID), ExternalApp.terminal].compactMap(\.self)
     }
 }

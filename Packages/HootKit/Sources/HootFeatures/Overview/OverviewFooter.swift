@@ -13,7 +13,7 @@ struct OverviewFooter: View {
             Spacer(minLength: HootSpace.s8)
             // The count is in the header; the footer's right side says when Hoot fetches next.
             if showsStatus, let store = model.store {
-                Text(OverviewPresentation.autoFetchText(store.autoFetchInterval))
+                Text(OverviewPresentation.autoFetchText(store))
                     .fixedSize()
             }
         }
@@ -83,7 +83,7 @@ struct OverviewFooter: View {
     }
 
     private func statusLine(_ store: RepositoryStore, now: Date) -> String {
-        let autoFetch = OverviewPresentation.autoFetchText(store.autoFetchInterval)
+        let autoFetch = OverviewPresentation.autoFetchText(store)
         let lastUpdate = store.items.compactMap(\.snapshot.lastRefreshed).max()
         guard let updated = OverviewPresentation.updatedText(lastUpdate, now: now) else { return autoFetch }
         return "Updated \(updated) · \(autoFetch)"

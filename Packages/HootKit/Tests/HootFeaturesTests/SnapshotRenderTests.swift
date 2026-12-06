@@ -53,6 +53,32 @@ final class SnapshotRenderTests: XCTestCase {
         }
     }
 
+    /// The groups demo: Work open, Personal collapsed with its summary, the rest under no header;
+    /// then Settings → Repositories with Work selected.
+    func testRenderGroups() async throws {
+        let dir = try XCTUnwrap(ProcessInfo.processInfo.environment["HOOT_SNAPSHOT_DIR"].map { URL(fileURLWithPath: $0) })
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let runner = try XCTUnwrap(GitRunner(preferredPath: nil))
+        let (persistence, failing) = try await DemoWorkspace.make(.groups, runner: runner)
+        let store = RepositoryStore(runner: runner, persistence: persistence, watchesFiles: false)
+        await store.start()
+        for item in store.items where failing.contains(item.repository.displayName) {
+            try? await store.fetch(item.id)
+        }
+        let model = PopoverModel(store: store, launcher: .inert)
+        let suite = "io.github.yulianggoh.hoot.tests.snapshot-groups"
+        UserDefaults().removePersistentDomain(forName: suite)
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let settings = try AppSettings(defaults: XCTUnwrap(UserDefaults(suiteName: suite)))
+        let work = try XCTUnwrap(store.groups.first)
+        store.setSettings(GroupSettings(autoFetchInterval: .fiveMinutes), forGroup: work.id)
+        for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            try render(model, scheme: scheme, to: dir.appendingPathComponent("groups-\(name).png"))
+            let pane = RepositoriesPane(model: model, settings: settings, selection: .group(work.id))
+            try writePNG(of: pane, scheme: scheme, to: dir.appendingPathComponent("settings-groups-\(name).png"))
+        }
+    }
+
     private func render(_ model: PopoverModel, scheme: ColorScheme, to url: URL) throws {
         let wallpaper = ZStack {
             Color(red: 0.87, green: 0.89, blue: 0.93)

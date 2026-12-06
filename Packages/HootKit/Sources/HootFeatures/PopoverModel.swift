@@ -20,6 +20,8 @@ public protocol PopoverHost: AnyObject {
 /// Where keyboard focus is in the popover. Mirrored from the view so Esc can follow its order.
 public enum PopoverFocus: Hashable, Sendable {
     case search
+    /// A group's header (Phase 10).
+    case group(UUID)
     case row(UUID)
     case commitMessage(UUID)
 }
@@ -280,8 +282,8 @@ public extension PopoverModel {
             searchText = ""
             return true
         }
-        if focus == .search, let first = visibleItems.first {
-            focus = .row(first.id)
+        if focus == .search, let first = focusOrder.first {
+            focus = first
             return true
         }
         // Leaving the commit message keeps what's typed.
@@ -297,26 +299,26 @@ public extension PopoverModel {
         return false
     }
 
-    /// ↑/↓ between rows; ↑ from the first row goes back to the search field.
+    /// ↑/↓ between group headers and rows; ↑ from the top goes back to the search field.
     func moveFocus(by offset: Int) {
-        let ids = visibleItems.map(\.id)
+        let order = focusOrder
         switch focus {
         case .commitMessage:
             return
         case .search, nil:
-            if offset > 0, let first = ids.first {
-                focus = .row(first)
+            if offset > 0, let first = order.first {
+                focus = first
             }
-        case let .row(id):
-            guard let index = ids.firstIndex(of: id) else {
-                focus = ids.first.map(PopoverFocus.row)
+        case let .row(id), let .group(id):
+            guard let index = order.firstIndex(where: { $0 == .row(id) || $0 == .group(id) }) else {
+                focus = order.first
                 return
             }
             let next = index + offset
             if next < 0 {
                 focus = .search
-            } else if next < ids.count {
-                focus = .row(ids[next])
+            } else if next < order.count {
+                focus = order[next]
             }
         }
     }

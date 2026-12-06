@@ -38,8 +38,8 @@ struct OverviewList: View {
                         .padding(.top, HootSpace.s2)
                         .padding(.bottom, HootSpace.s6)
                 }
-                ForEach(model.visibleItems) { item in
-                    OverviewRow(model: model, item: item, focus: focus)
+                ForEach(model.visibleSections) { section in
+                    OverviewSection(model: model, section: section, focus: focus)
                 }
             }
             .padding(.top, HootSpace.s4)
@@ -70,6 +70,53 @@ struct OverviewList: View {
             }
             EmptyState(symbol: "checkmark.circle", symbolColor: HootColor.success, title: title, message: message) {
                 HootButton("Show All") { model.filter = .all }
+            }
+        }
+    }
+}
+
+/// Scroll target for a group's header.
+struct GroupAnchor: Hashable {
+    let id: UUID
+}
+
+/// A group's header and, unless it's collapsed, its rows. Without groups, just the rows.
+private struct OverviewSection: View {
+    let model: PopoverModel
+    let section: RepoSection
+    let focus: FocusState<PopoverFocus?>.Binding
+
+    var body: some View {
+        let isCollapsed = model.isCollapsed(section)
+        if let group = section.group, let header = model.headerModel(for: section) {
+            GroupHeader(header, isCollapsed: isCollapsed) { model.toggleGroup(group.id) }
+                .focused(focus, equals: .group(group.id))
+                .accessibilityIdentifier("group-header-\(group.name)")
+                .id(GroupAnchor(id: group.id))
+                // Space above every header but the first, so groups read as blocks.
+                .padding(.top, model.visibleSections.first?.id == section.id ? 0 : HootSpace.s6)
+        } else if !model.groups.isEmpty {
+            // Ungrouped rows get a plain heading, or they'd read as part of the group above.
+            HStack(spacing: HootSpace.s4) {
+                Text("Other")
+                    .hootText(HootType.section)
+                    .foregroundStyle(HootColor.textSecondary)
+                Text("\(section.items.count)")
+                    .hootText(HootType.meta)
+                    .foregroundStyle(HootColor.textTertiary)
+                Spacer(minLength: 0)
+            }
+            // Lines up with the group names, after their chevrons.
+            .padding(.leading, HootSpace.s6 + 10 + HootSpace.s4)
+            .frame(height: 24)
+            .padding(.top, model.visibleSections.first?.id == section.id ? 0 : HootSpace.s6)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("group-header-other")
+        }
+        if !isCollapsed {
+            ForEach(section.items) { item in
+                OverviewRow(model: model, item: item, focus: focus)
             }
         }
     }
@@ -185,7 +232,7 @@ private struct RepoContextMenu: View {
         Button(item.snapshot.ahead > 0 ? "Push \(item.snapshot.ahead)" : "Push", systemImage: "arrow.up") { model.push(id) }
             .disabled(!menu.canPush)
         Divider()
-        ForEach(model.launcher.openInApps) { app in
+        ForEach(model.launcher.openInApps(preferring: model.store?.editorID(for: item.id))) { app in
             Button("Open in \(app.name)", systemImage: app.systemImage) { model.open(id, in: app) }
                 .disabled(menu.isUnavailable)
         }
@@ -194,6 +241,7 @@ private struct RepoContextMenu: View {
         Button("Copy Path", systemImage: "doc.on.doc") { model.copyPath(id) }
         Divider()
         PinButton(model: model, item: item)
+        MoveToGroupMenu(model: model, item: item)
         Button("Remove from Hoot…", systemImage: "trash", role: .destructive) { model.remove(id) }
     }
 }
@@ -207,6 +255,33 @@ struct PinButton: View {
         let isPinned = item.repository.isPinned
         Button(isPinned ? "Unpin" : "Pin to Top", systemImage: isPinned ? "pin.slash" : "pin") {
             model.setPinned(item.id, !isPinned)
+        }
+    }
+}
+
+/// Move to Group ▸ in the row's menu, once there are groups.
+struct MoveToGroupMenu: View {
+    let model: PopoverModel
+    let item: RepoItem
+
+    var body: some View {
+        if !model.groups.isEmpty {
+            let current = item.repository.groupID
+            Menu("Move to Group", systemImage: "folder") {
+                ForEach(model.groups) { group in
+                    Toggle(group.name, isOn: Binding(
+                        get: { current == group.id },
+                        set: {
+                            if $0 {
+                                model.move(item.id, toGroup: group.id)
+                            }
+                        }
+                    ))
+                }
+                Divider()
+                Button("Remove from Group") { model.move(item.id, toGroup: nil) }
+                    .disabled(current == nil)
+            }
         }
     }
 }

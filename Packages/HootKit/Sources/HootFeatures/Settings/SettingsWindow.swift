@@ -15,7 +15,7 @@ public enum SettingsWindow {
         let tabs = SettingsTabsController(panes: [
             pane("General", "gearshape", GeneralPane(model: model, settings: settings, loginItem: loginItem)),
             pane("Appearance", "circle.lefthalf.filled", AppearancePane(settings: settings)),
-            pane("Repositories", "folder", RepositoriesPane(model: model)),
+            pane("Repositories", "folder", RepositoriesPane(model: model, settings: settings)),
             pane("Git & Refresh", "arrow.triangle.2.circlepath", GitRefreshPane(model: model, settings: settings)),
         ])
 

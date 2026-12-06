@@ -9,12 +9,32 @@ public struct Repository: Codable, Sendable, Equatable, Identifiable {
     public var displayName: String
     /// Pinned repositories lead their sort tier (R1).
     public var isPinned: Bool
+    /// The group it's in, or `nil` when ungrouped. Saved only when set.
+    public var groupID: UUID?
 
-    public init(id: UUID = UUID(), path: URL, displayName: String? = nil, isPinned: Bool = false) {
+    public init(
+        id: UUID = UUID(),
+        path: URL,
+        displayName: String? = nil,
+        isPinned: Bool = false,
+        groupID: UUID? = nil
+    ) {
         self.id = id
         self.path = path
         self.displayName = displayName ?? path.lastPathComponent
         self.isPinned = isPinned
+        self.groupID = groupID
+    }
+}
+
+/// Everything `repositories.json` holds.
+public struct SavedRepositories: Sendable, Equatable {
+    public var repositories: [Repository]
+    public var groups: [RepoGroup]
+
+    public init(repositories: [Repository] = [], groups: [RepoGroup] = []) {
+        self.repositories = repositories
+        self.groups = groups
     }
 }
 
@@ -23,12 +43,14 @@ public struct Repository: Codable, Sendable, Equatable, Identifiable {
 public struct RepositoryPersistence: Sendable {
     public let fileURL: URL
 
-    /// Bumped when the format changes incompatibly.
+    /// Bumped when the format changes incompatibly. Groups (Phase 10) are optional fields, so the
+    /// version stays 1: an older build ignores them instead of moving the whole file aside.
     static let formatVersion = 1
 
     private struct File: Codable {
         var version: Int
         var repositories: [Repository]
+        var groups: [RepoGroup]?
     }
 
     public init(fileURL: URL) {
@@ -45,24 +67,34 @@ public struct RepositoryPersistence: Sendable {
     /// A file that can't be read is moved aside (`repositories.json.unreadable-<timestamp>`) rather than
     /// overwritten by the next save, so the user's list can still be recovered by hand.
     public func load() -> [Repository] {
-        guard let data = try? Data(contentsOf: fileURL) else { return [] }
+        loadAll().repositories
+    }
+
+    /// The saved repositories and groups. See `load()` for missing and unreadable files.
+    public func loadAll() -> SavedRepositories {
+        guard let data = try? Data(contentsOf: fileURL) else { return SavedRepositories() }
         if let file = try? JSONDecoder().decode(File.self, from: data), file.version <= Self.formatVersion {
-            return file.repositories
+            return SavedRepositories(repositories: file.repositories, groups: file.groups ?? [])
         }
         let stamp = Int(Date().timeIntervalSince1970)
         let aside = fileURL.appendingPathExtension("unreadable-\(stamp)")
         try? FileManager.default.moveItem(at: fileURL, to: aside)
-        return []
+        return SavedRepositories()
     }
 
-    public func save(_ repositories: [Repository]) throws {
+    /// Writes the list. `groups` is left out of the file when empty.
+    public func save(_ repositories: [Repository], groups: [RepoGroup] = []) throws {
         try FileManager.default.createDirectory(
             at: fileURL.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(File(version: Self.formatVersion, repositories: repositories))
+        let data = try encoder.encode(File(
+            version: Self.formatVersion,
+            repositories: repositories,
+            groups: groups.isEmpty ? nil : groups
+        ))
         try data.write(to: fileURL, options: .atomic)
     }
 }

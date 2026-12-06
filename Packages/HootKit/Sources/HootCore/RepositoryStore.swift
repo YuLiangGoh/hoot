@@ -12,6 +12,8 @@ import Observation
 public final class RepositoryStore {
     /// Repositories in the order they were added. The UI uses `visibleItems`.
     public internal(set) var items: [RepoItem] = []
+    /// The user's groups, in their order (Phase 10). Empty means the popover shows no headers.
+    public internal(set) var groups: [RepoGroup] = []
     public var filter: RepoFilter = .all
     public var searchText = ""
     public var autoFetchInterval: AutoFetchInterval = .off {
@@ -23,12 +25,7 @@ public final class RepositoryStore {
     public var refreshesOnFileChange = true {
         didSet {
             guard refreshesOnFileChange != oldValue else { return }
-            if refreshesOnFileChange {
-                Task { await refreshAllStatuses() } // starts the watchers
-            } else {
-                watchers.values.forEach { $0.stop() }
-                watchers.removeAll()
-            }
+            applyWatchingSettings()
         }
     }
 
@@ -39,6 +36,11 @@ public final class RepositoryStore {
     /// Rows to show: search and filter applied, sorted (R1, R3, R5).
     public var visibleItems: [RepoItem] {
         RepoList.visible(items, filter: filter, search: searchText, heldActivity: heldActivity ?? [:])
+    }
+
+    /// `visibleItems` split into the groups' sections, ungrouped last.
+    public var visibleSections: [RepoSection] {
+        RepoList.sections(visibleItems, groups: groups)
     }
 
     /// Activity times frozen by `holdSortOrder()`, or `nil` to sort by live activity.
@@ -57,13 +59,13 @@ public final class RepositoryStore {
     @ObservationIgnored private(set) var runner: GitRunner
     @ObservationIgnored private let persistence: RepositoryPersistence
     @ObservationIgnored private let conditions: FetchConditions
-    @ObservationIgnored private let canWatchFiles: Bool
+    @ObservationIgnored let canWatchFiles: Bool
     @ObservationIgnored private let autoFetchTick: Duration
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored var monitors: [UUID: RepositoryMonitor] = [:]
     @ObservationIgnored var watchers: [UUID: FileWatcher] = [:]
     @ObservationIgnored private var autoFetchTask: Task<Void, Never>?
-    @ObservationIgnored private var isStarted = false
+    @ObservationIgnored private(set) var isStarted = false
 
     public init(
         runner: GitRunner,
@@ -95,7 +97,11 @@ public final class RepositoryStore {
     /// Lists the saved repositories without refreshing them, so the popover can show them as
     /// "Checking…" straight away (R10). `start()` calls this; calling it again does nothing.
     public func loadSaved() {
-        for repository in persistence.load() where monitors[repository.id] == nil {
+        let saved = persistence.loadAll()
+        if groups.isEmpty {
+            groups = saved.groups
+        }
+        for repository in saved.repositories where monitors[repository.id] == nil {
             items.append(RepoItem(repository: repository))
             monitors[repository.id] = RepositoryMonitor(path: repository.path, runner: runner)
         }
@@ -249,7 +255,7 @@ public final class RepositoryStore {
     // MARK: - File watching
 
     private func startWatching(_ id: UUID, monitor: RepositoryMonitor) async {
-        guard canWatchFiles, refreshesOnFileChange, isStarted, watchers[id] == nil else { return }
+        guard canWatchFiles, refreshesOnFileChange(for: id), isStarted, watchers[id] == nil else { return }
         let gitDirectory = await monitor.gitDirectory
         // The monitor may have been removed while we waited.
         guard monitors[id] != nil, watchers[id] == nil else { return }
@@ -267,30 +273,34 @@ public final class RepositoryStore {
 
     // MARK: - Auto-fetch
 
-    private func restartAutoFetch() {
+    /// Restarts the background fetch loop. Runs while any repository has auto-fetch on, its own
+    /// group's interval or the app-wide one.
+    func restartAutoFetch() {
         autoFetchTask?.cancel()
         autoFetchTask = nil
-        guard isStarted, let interval = autoFetchInterval.seconds else { return }
+        guard isStarted, items.contains(where: { autoFetchInterval(for: $0.id).seconds != nil }) else { return }
         let startedAt = now()
         let tick = autoFetchTick
         autoFetchTask = Task { [weak self] in
             while !Task.isCancelled {
-                await self?.runDueFetches(startedAt: startedAt, interval: interval)
+                await self?.runDueFetches(startedAt: startedAt)
                 try? await Task.sleep(for: tick)
             }
         }
     }
 
-    /// Fetches the repositories that are due, at most 4 at a time.
-    private func runDueFetches(startedAt: Date, interval: TimeInterval) async {
+    /// Fetches the repositories that are due, each by its own interval, at most 4 at a time.
+    private func runDueFetches(startedAt: Date) async {
         guard conditions.allowsBackgroundFetch else { return }
         let eligible = items.filter { $0.snapshot.refreshError == nil && $0.snapshot.busyAction == nil }
         let lastFetched = Dictionary(
             uniqueKeysWithValues: eligible.compactMap { item in item.snapshot.lastFetched.map { (item.id, $0) } }
         )
-        let due = AutoFetchPlanner.due(
-            eligible.map(\.id), lastFetched: lastFetched, startedAt: startedAt, now: now(), interval: interval
-        )
+        let byInterval = Dictionary(grouping: eligible.map(\.id)) { autoFetchInterval(for: $0).seconds }
+        var due: [UUID] = []
+        for case let (interval?, ids) in byInterval {
+            due += AutoFetchPlanner.due(ids, lastFetched: lastFetched, startedAt: startedAt, now: now(), interval: interval)
+        }
         await fetchLimited(due)
     }
 
@@ -315,7 +325,7 @@ public final class RepositoryStore {
 
     func save() {
         do {
-            try persistence.save(items.map(\.repository))
+            try persistence.save(items.map(\.repository), groups: groups)
             saveError = nil
         } catch {
             saveError = error.localizedDescription

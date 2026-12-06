@@ -28,6 +28,7 @@ public enum GallerySection: String, CaseIterable, Sendable {
     case button = "Button"
     case filterChip = "FilterChip"
     case repoRow = "RepoRow"
+    case groupHeader = "GroupHeader"
     case fileRow = "FileRow"
     case inlineFeedback = "InlineFeedback"
     case menuBarIcon = "MenuBarIcon"
@@ -52,7 +53,7 @@ public struct GallerySectionView: View {
     }
 
     private func panel(_ scheme: ColorScheme) -> some View {
-        let listStyle = section == .repoRow || section == .fileRow
+        let listStyle = section == .repoRow || section == .fileRow || section == .groupHeader
         let title = section == .menuBarIcon ? "macOS \(scheme == .light ? "Light" : "Dark") menu bar"
             : (scheme == .light ? "Light" : "Dark")
         return VStack(alignment: .leading, spacing: 0) {
@@ -77,6 +78,7 @@ public struct GallerySectionView: View {
         case .button: ButtonGallery()
         case .filterChip: FilterChipGallery()
         case .repoRow: RepoRowGallery()
+        case .groupHeader: GroupHeaderGallery()
         case .fileRow: FileRowGallery()
         case .inlineFeedback: FeedbackGallery()
         case .menuBarIcon: MenuBarGallery()

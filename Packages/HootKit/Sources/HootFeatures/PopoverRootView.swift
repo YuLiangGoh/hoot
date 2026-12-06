@@ -58,8 +58,10 @@ public struct PopoverRootView: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .frame(height: min(listHeight, maxListHeight))
                 .onChange(of: focus) { _, newValue in
-                    if case let .row(id)? = newValue {
-                        proxy.scrollTo(id)
+                    switch newValue {
+                    case let .row(id)?: proxy.scrollTo(id)
+                    case let .group(id)?: proxy.scrollTo(GroupAnchor(id: id))
+                    default: break
                     }
                 }
                 .onChange(of: scrollRequest) { _, request in
@@ -100,6 +102,9 @@ public struct PopoverRootView: View {
         .animation(HootMotion.animation(HootMotion.expand, reduceMotion: reduceMotion), value: model.expandedID)
         .onKeyPress(.downArrow) { moveFocus(by: 1) }
         .onKeyPress(.upArrow) { moveFocus(by: -1) }
+        // ←/→ collapse and expand the focused group (from its header or one of its rows).
+        .onKeyPress(.leftArrow) { collapseGroup(true) }
+        .onKeyPress(.rightArrow) { collapseGroup(false) }
         .background {
             // ⌘F focuses search (R3). A hidden button carries the shortcut.
             Button("Find") { focusSearch() }
@@ -147,6 +152,13 @@ public struct PopoverRootView: View {
         guard showsTools else { return }
         // Focus can't move to a field added in this same update; wait for the next one.
         Task { @MainActor in focus = .search }
+    }
+
+    private func collapseGroup(_ collapse: Bool) -> KeyPress.Result {
+        switch focus {
+        case .row, .group: model.collapseFocusedGroup(collapse) ? .handled : .ignored
+        default: .ignored
+        }
     }
 
     private func moveFocus(by offset: Int) -> KeyPress.Result {

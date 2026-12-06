@@ -2,33 +2,39 @@ import HootCore
 import HootDesign
 import SwiftUI
 
-/// Settings → Repositories (spec 9.3): the list, Add…, Scan Folder… and Remove from Hoot….
+/// What's selected in Settings → Repositories: a repository or a group.
+enum RepositoryListSelection: Hashable {
+    case repository(UUID)
+    case group(UUID)
+}
+
+/// Settings → Repositories (spec 9.3): the list with its groups, Add…, Scan Folder…, New Group,
+/// Group by Folder…, and the selected repository's or group's options below.
 struct RepositoriesPane: View {
     let model: PopoverModel
-    @State private var selection: UUID?
+    let settings: AppSettings
+    @State private var selection: RepositoryListSelection?
     @State private var message: FooterMessage?
     @State private var isWorking = false
+    @State private var suggestions: [FolderSuggestion]?
+
+    init(model: PopoverModel, settings: AppSettings, selection: RepositoryListSelection? = nil) {
+        self.model = model
+        self.settings = settings
+        _selection = State(initialValue: selection)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: HootSpace.s10) {
             Group {
-                if model.items.isEmpty {
+                if model.items.isEmpty, model.groups.isEmpty {
                     Text("No repositories yet. Add one, or scan a folder such as ~/code.")
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(.background, in: RoundedRectangle(cornerRadius: HootRadius.sm))
                         .overlay(RoundedRectangle(cornerRadius: HootRadius.sm).strokeBorder(.separator))
                 } else {
-                    List(selection: $selection) {
-                        ForEach(model.items) { item in
-                            RepositoryLine(item: item)
-                                .tag(item.id)
-                        }
-                    }
-                    .listStyle(.bordered(alternatesRowBackgrounds: true))
-                    // The pane sits on glass, but the list keeps its solid well, as dense content should.
-                    .scrollContentBackground(.visible)
-                    .accessibilityIdentifier("settings-repositories")
+                    RepositoryList(model: model, selection: $selection)
                 }
             }
             .frame(height: 260)
@@ -39,25 +45,19 @@ struct RepositoriesPane: View {
                 Button("Scan Folder…") { run { await model.scanFolderFromPicker() } }
                     .accessibilityIdentifier("settings-scan")
                 Spacer()
-                if let item = selection.flatMap({ id in model.items.first { $0.id == id } }) {
-                    PinButton(model: model, item: item)
-                        .labelStyle(.titleOnly)
-                        .accessibilityIdentifier("settings-pin")
-                }
-                Button("Remove from Hoot…") {
-                    guard let id = selection else { return }
-                    run {
-                        let result = await model.confirmAndRemove(id)
-                        if result != nil {
-                            selection = nil
-                        }
-                        return result
+                Button("New Group") {
+                    if let group = model.store?.addGroup(named: "New Group") {
+                        selection = .group(group.id)
                     }
                 }
-                .disabled(selection == nil)
-                .accessibilityIdentifier("settings-remove")
+                .accessibilityIdentifier("settings-new-group")
+                Button("Group by Folder…") { suggestions = model.store?.folderSuggestions ?? [] }
+                    .disabled(model.items.count < 2)
+                    .accessibilityIdentifier("settings-group-by-folder")
             }
             .disabled(isWorking)
+
+            inspector
 
             if let message {
                 Label(message.text, systemImage: message.isSuccess ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
@@ -73,6 +73,38 @@ struct RepositoriesPane: View {
         }
         .padding(20)
         .frame(width: 520)
+        .sheet(item: Binding(
+            get: { suggestions.map(SuggestionList.init) },
+            set: { suggestions = $0?.suggestions }
+        )) { list in
+            FolderSuggestionsSheet(suggestions: list.suggestions, model: model) { message = $0 }
+        }
+    }
+
+    @ViewBuilder private var inspector: some View {
+        switch selection {
+        case let .repository(id):
+            if let item = model.items.first(where: { $0.id == id }) {
+                RepositoryOptions(model: model, item: item) { remove(id) }
+            }
+        case let .group(id):
+            if let group = model.groups.first(where: { $0.id == id }) {
+                GroupEditor(model: model, settings: settings, group: group) { selection = nil }
+                    .id(group.id)
+            }
+        case nil:
+            EmptyView()
+        }
+    }
+
+    private func remove(_ id: UUID) {
+        run {
+            let result = await model.confirmAndRemove(id)
+            if result != nil {
+                selection = nil
+            }
+            return result
+        }
     }
 
     private func run(_ body: @escaping @MainActor () async -> FooterMessage?) {
@@ -86,7 +118,94 @@ struct RepositoriesPane: View {
     }
 }
 
-private struct RepositoryLine: View {
+/// Makes the suggestions identifiable for `.sheet(item:)`.
+private struct SuggestionList: Identifiable {
+    let suggestions: [FolderSuggestion]
+    var id: String {
+        suggestions.map(\.id).joined(separator: "|")
+    }
+}
+
+/// Repositories under their groups, ungrouped ones last. Drag a repository onto a group, or onto
+/// one of its repositories, to move it there.
+private struct RepositoryList: View {
+    let model: PopoverModel
+    @Binding var selection: RepositoryListSelection?
+
+    var body: some View {
+        let groups = model.groups
+        let known = Set(groups.map(\.id))
+        let ungrouped = model.items.filter { $0.repository.groupID.map { !known.contains($0) } ?? true }
+        List(selection: $selection) {
+            ForEach(groups) { group in
+                let members = model.items.filter { $0.repository.groupID == group.id }
+                GroupLine(group: group, count: members.count)
+                    .tag(RepositoryListSelection.group(group.id))
+                    .dropDestination(for: String.self) { ids, _ in drop(ids, into: group.id) }
+                ForEach(members) { item in
+                    repositoryLine(item, indented: true, groupID: group.id)
+                }
+            }
+            if !groups.isEmpty, !ungrouped.isEmpty {
+                Text("Not in a group")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .dropDestination(for: String.self) { ids, _ in drop(ids, into: nil) }
+                    .accessibilityAddTraits(.isHeader)
+            }
+            ForEach(ungrouped) { item in
+                repositoryLine(item, indented: false, groupID: nil)
+            }
+        }
+        .listStyle(.bordered(alternatesRowBackgrounds: true))
+        // The pane sits on glass, but the list keeps its solid well, as dense content should.
+        .scrollContentBackground(.visible)
+        .accessibilityIdentifier("settings-repositories")
+    }
+
+    private func repositoryLine(_ item: RepoItem, indented: Bool, groupID: UUID?) -> some View {
+        RepositoryLine(item: item)
+            .padding(.leading, indented ? HootSpace.s16 : 0)
+            .tag(RepositoryListSelection.repository(item.id))
+            .draggable(item.id.uuidString)
+            .dropDestination(for: String.self) { ids, _ in drop(ids, into: groupID) }
+    }
+
+    private func drop(_ ids: [String], into groupID: UUID?) -> Bool {
+        let moved = ids.compactMap(UUID.init(uuidString:)).filter { id in model.items.contains { $0.id == id } }
+        moved.forEach { model.move($0, toGroup: groupID) }
+        return !moved.isEmpty
+    }
+}
+
+private struct GroupLine: View {
+    let group: RepoGroup
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: HootSpace.s8) {
+            Image(systemName: "folder.fill")
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+            Text(group.name)
+                .fontWeight(.semibold)
+            Text(count == 1 ? "1 repository" : "\(count) repositories")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Spacer()
+            if !group.settings.isDefault {
+                Text("Own settings")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("settings-group-\(group.name)")
+    }
+}
+
+struct RepositoryLine: View {
     let item: RepoItem
 
     var body: some View {
@@ -120,5 +239,37 @@ private struct RepositoryLine: View {
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("settings-repo-\(item.repository.displayName)")
+    }
+}
+
+/// The selected repository: its group, Pin to Top and Remove from Hoot….
+private struct RepositoryOptions: View {
+    let model: PopoverModel
+    let item: RepoItem
+    let onRemove: () -> Void
+
+    var body: some View {
+        HStack(spacing: HootSpace.s8) {
+            if !model.groups.isEmpty {
+                Picker("Group", selection: Binding(
+                    get: { item.repository.groupID },
+                    set: { model.move(item.id, toGroup: $0) }
+                )) {
+                    Text("None").tag(UUID?.none)
+                    Divider()
+                    ForEach(model.groups) { group in
+                        Text(group.name).tag(UUID?.some(group.id))
+                    }
+                }
+                .fixedSize()
+                .accessibilityIdentifier("settings-repo-group")
+            }
+            Spacer()
+            PinButton(model: model, item: item)
+                .labelStyle(.titleOnly)
+                .accessibilityIdentifier("settings-pin")
+            Button("Remove from Hoot…", action: onRemove)
+                .accessibilityIdentifier("settings-remove")
+        }
     }
 }

@@ -188,7 +188,7 @@ struct FailureFeedback: View {
             HootButton("Retry", size: .small) { model.retry(item.id) }
                 .disabled(!model.canStart(item))
             // Hoot doesn't resolve conflicts (spec 6.5): it hands them to the editor.
-            let app = Self.recoveryApp(problem, editor: model.launcher.editor)
+            let app = Self.recoveryApp(problem, editor: model.editor(for: item.id))
             HootButton("Open in \(app.name)", systemImage: app.systemImage, kind: .plain, size: .small) {
                 model.open(item.id, in: app)
             }
@@ -216,7 +216,7 @@ struct OpenInBar: View {
             Text("Open in")
                 .font(HootType.meta.font)
                 .foregroundStyle(HootColor.textSecondary)
-            if let editor = model.launcher.editor {
+            if let editor = model.editor(for: id) {
                 HootButton(editor.name, kind: .plain, size: .small) { model.open(id, in: editor) }
             } else {
                 HootButton("Editor", kind: .plain, size: .small) {}

@@ -137,7 +137,7 @@ private struct FileLine: View {
     let change: FileChange
 
     var body: some View {
-        let editor = model.launcher.editor
+        let editor = model.editor(for: id)
         // Submodules are shown, not managed (spec 1.2): their changes are undone inside the submodule.
         let canDiscard = change.submodule == nil
         FileRow(

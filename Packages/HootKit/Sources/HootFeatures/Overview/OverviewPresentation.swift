@@ -170,6 +170,13 @@ public enum OverviewPresentation {
         interval == .off ? "Auto-fetch off" : "Auto-fetch every \(interval.rawValue) min"
     }
 
+    /// The footer's auto-fetch text when groups may set their own intervals.
+    @MainActor public static func autoFetchText(_ store: RepositoryStore) -> String {
+        let intervals = Set(store.items.map { store.autoFetchInterval(for: $0.id) })
+        guard intervals.count > 1 else { return autoFetchText(intervals.first ?? store.autoFetchInterval) }
+        return "Auto-fetch varies by group"
+    }
+
     /// Success messages for the footer (R6): one sentence stating the result.
     public static func successMessage(
         _ action: RepoAction,

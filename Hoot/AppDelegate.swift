@@ -148,7 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     #if DEBUG
-        /// `-HootDemo mixed|clean|empty|loading|edge|stress`: fixture repositories in a temporary folder, so every
+        /// `-HootDemo mixed|clean|empty|loading|edge|stress|groups`: fixture repositories in a temporary folder, so every
         /// Overview state can be shown (and screenshotted by the UI tests) without touching your own list.
         private func startDemo(_ scenario: DemoWorkspace.Scenario, store: RepositoryStore) async {
             guard let runner = GitRunner(preferredPath: nil),

@@ -22,6 +22,8 @@
             case edge
             /// 50 repositories, one with 5,000 changed files and one with 20,000 tracked files (Phase 8).
             case stress
+            /// `mixed` in groups (Phase 10): Work, Personal (collapsed), and the rest ungrouped.
+            case groups
         }
 
         /// An empty `HootDemo-<pid>` folder, after removing those of earlier runs.
@@ -75,7 +77,7 @@
                 ] {
                     try await repositories.append(builder.clone(name))
                 }
-            case .mixed, .loading:
+            case .mixed, .loading, .groups:
                 try await repositories.append(builder.clone("track-api", changes: 4, ahead: 2))
                 try await repositories.append(builder.clone("web-frontend", branch: "feat/login-redesign", behind: 3))
                 try await repositories.append(builder.clone("mobile-app", branch: "release/2.4", ahead: 1, behind: 2))
@@ -101,10 +103,34 @@
             case .stress:
                 repositories = try await builder.stressRepositories()
             }
-            // billing-service is pinned: it leads the push/pull tier although it's the least recent there.
-            let pinned: Set<String> = scenario == .mixed || scenario == .loading ? ["billing-service"] : []
-            try persistence.save(repositories.map { Repository(path: $0, isPinned: pinned.contains($0.lastPathComponent)) })
+            try save(repositories, scenario: scenario, to: persistence)
             return (persistence, failingFetches)
+        }
+
+        /// Saves the list: billing-service is pinned (it leads the push/pull tier although it's the
+        /// least recent there), and the `groups` scenario puts repositories in groups.
+        private static func save(_ repositories: [URL], scenario: Scenario, to persistence: RepositoryPersistence) throws {
+            let pinned: Set<String> = [.mixed, .loading, .groups].contains(scenario) ? ["billing-service"] : []
+            let groups = scenario == .groups ? demoGroups : []
+            try persistence.save(
+                repositories.map { url in
+                    let name = url.lastPathComponent
+                    return Repository(
+                        path: url,
+                        isPinned: pinned.contains(name),
+                        groupID: groups.first { $0.members.contains(name) }?.group.id
+                    )
+                },
+                groups: groups.map(\.group)
+            )
+        }
+
+        /// The `groups` scenario's groups and the repositories in each.
+        private static var demoGroups: [(group: RepoGroup, members: Set<String>)] {
+            [
+                (RepoGroup(name: "Work"), ["track-api", "web-frontend", "billing-service", "data-pipeline"]),
+                (RepoGroup(name: "Personal", isCollapsed: true), ["design-tokens", "docs-site"]),
+            ]
         }
 
         struct Builder {
