@@ -129,15 +129,33 @@ public struct RepoItem: Sendable, Equatable, Identifiable {
 
 /// Sorting, filtering, search and the aggregate state. Pure functions, so the rules are testable without Git.
 public enum RepoList {
-    /// R1: by tier, pinned first within a tier, then by name (Finder order), then path for identical names.
-    public static func sorted(_ items: [RepoItem]) -> [RepoItem] {
-        items.sorted { lhs, rhs in
+    /// R1: by tier, pinned first within a tier, then most recent activity first, then by name
+    /// (Finder order), then path for identical names. Repositories with no known activity sort last
+    /// in their tier.
+    ///
+    /// `heldActivity` replaces the live activity time of the repositories it lists, so rows don't
+    /// swap places while the popover is open (see `RepositoryStore.holdSortOrder()`).
+    public static func sorted(_ items: [RepoItem], heldActivity: [UUID: Date] = [:]) -> [RepoItem] {
+        func activity(_ item: RepoItem) -> Date? {
+            heldActivity[item.id] ?? item.snapshot.status?.lastActivity
+        }
+        return items.sorted { lhs, rhs in
             let (left, right) = (lhs.snapshot.tier, rhs.snapshot.tier)
             if left != right {
                 return left < right
             }
             if lhs.repository.isPinned != rhs.repository.isPinned {
                 return lhs.repository.isPinned
+            }
+            switch (activity(lhs), activity(rhs)) {
+            case let (left?, right?) where left != right:
+                return left > right
+            case (.some, nil):
+                return true
+            case (nil, .some):
+                return false
+            default:
+                break
             }
             let byName = lhs.repository.displayName.localizedStandardCompare(rhs.repository.displayName)
             if byName != .orderedSame {
@@ -156,8 +174,13 @@ public enum RepoList {
     }
 
     /// The rows to show: matching the search and the filter, sorted.
-    public static func visible(_ items: [RepoItem], filter: RepoFilter, search: String) -> [RepoItem] {
-        sorted(items.filter { matches($0, search: search) && filter.matches($0.snapshot) })
+    public static func visible(
+        _ items: [RepoItem],
+        filter: RepoFilter,
+        search: String,
+        heldActivity: [UUID: Date] = [:]
+    ) -> [RepoItem] {
+        sorted(items.filter { matches($0, search: search) && filter.matches($0.snapshot) }, heldActivity: heldActivity)
     }
 
     /// Chip counts (R4), over the repositories matching the search, so a count is what the chip would show.

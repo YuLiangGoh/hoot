@@ -124,6 +124,9 @@ public struct RepoStatus: Sendable, Equatable {
     public var branch: BranchStatus
     public var changes: [FileChange]
     public var operationInProgress: RepoOperation?
+    /// When the repository last had activity: the newer of its last Git action (commit, checkout,
+    /// pull, reset…) and its most recently edited changed file. Sorts the list (R1). `nil` if unknown.
+    public var lastActivity: Date?
 
     public var hasChanges: Bool {
         !changes.isEmpty
@@ -133,10 +136,16 @@ public struct RepoStatus: Sendable, Equatable {
         changes.contains { $0.kind == .conflicted }
     }
 
-    public init(branch: BranchStatus, changes: [FileChange], operationInProgress: RepoOperation? = nil) {
+    public init(
+        branch: BranchStatus,
+        changes: [FileChange],
+        operationInProgress: RepoOperation? = nil,
+        lastActivity: Date? = nil
+    ) {
         self.branch = branch
         self.changes = changes
         self.operationInProgress = operationInProgress
+        self.lastActivity = lastActivity
     }
 }
 

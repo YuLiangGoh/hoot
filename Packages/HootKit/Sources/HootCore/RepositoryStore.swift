@@ -38,8 +38,11 @@ public final class RepositoryStore {
 
     /// Rows to show: search and filter applied, sorted (R1, R3, R5).
     public var visibleItems: [RepoItem] {
-        RepoList.visible(items, filter: filter, search: searchText)
+        RepoList.visible(items, filter: filter, search: searchText, heldActivity: heldActivity ?? [:])
     }
+
+    /// Activity times frozen by `holdSortOrder()`, or `nil` to sort by live activity.
+    private var heldActivity: [UUID: Date]?
 
     /// Chip counts (R4).
     public var counts: [RepoFilter: Int] {
@@ -317,5 +320,23 @@ public final class RepositoryStore {
         } catch {
             saveError = error.localizedDescription
         }
+    }
+}
+
+// MARK: - Sort order while the popover is open
+
+public extension RepositoryStore {
+    /// Keeps the recent-activity order still while the popover is open, so working in one
+    /// repository doesn't move rows under the pointer. Moves between tiers (a commit leaving the
+    /// changes tier, say) still happen. Repositories without a known time yet use their live one.
+    func holdSortOrder() {
+        heldActivity = items.reduce(into: [:]) { held, item in
+            held[item.id] = item.snapshot.status?.lastActivity
+        }
+    }
+
+    /// Sorts by live activity again; called when the popover closes.
+    func releaseSortOrder() {
+        heldActivity = nil
     }
 }

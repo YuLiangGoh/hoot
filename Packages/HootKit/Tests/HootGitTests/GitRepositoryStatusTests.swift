@@ -39,6 +39,79 @@ final class GitRepositoryStatusTests: XCTestCase {
         XCTAssertNil(status.operationInProgress)
     }
 
+    // MARK: - Last activity (R1)
+
+    private func setModified(_ date: Date, _ path: String, in dir: URL) throws {
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: dir.appendingPathComponent(path).path)
+    }
+
+    func testLastActivityFollowsGitActionsAndEdits() async throws {
+        let dir = try await fixture.makeRepo()
+        let repo = try await fixture.open(dir)
+        let longAgo = Date(timeIntervalSinceNow: -86400)
+        try setModified(longAgo, ".git/logs/HEAD", in: dir)
+        let initial = try await repo.status().lastActivity
+        XCTAssertEqual(try XCTUnwrap(initial).timeIntervalSince1970, longAgo.timeIntervalSince1970, accuracy: 1)
+
+        // Editing a file makes it recent.
+        try fixture.write("edited\n", to: "README.md", in: dir)
+        let editedStatus = try await repo.status()
+        let edited = try XCTUnwrap(editedStatus.lastActivity)
+        XCTAssertGreaterThan(edited, longAgo.addingTimeInterval(3600))
+
+        // A commit (from the command line) does too, through the HEAD reflog.
+        try setModified(longAgo, "README.md", in: dir)
+        try setModified(longAgo, ".git/logs/HEAD", in: dir)
+        try await fixture.commitAll("Edit", in: dir)
+        let committedStatus = try await repo.status()
+        let committed = try XCTUnwrap(committedStatus.lastActivity)
+        XCTAssertGreaterThan(committed, longAgo.addingTimeInterval(3600))
+    }
+
+    func testLastActivityIgnoresFetch() async throws {
+        let (remote, clone) = try await fixture.makeRemoteAndClone()
+        let teammate = try await fixture.makeTeammate(of: remote)
+        try fixture.write("theirs\n", to: "theirs.txt", in: teammate)
+        try await fixture.commitAll("Theirs", in: teammate)
+        _ = try await fixture.git(["push", "-q"], in: teammate)
+
+        let repo = try await fixture.open(clone)
+        let longAgo = Date(timeIntervalSinceNow: -86400)
+        try setModified(longAgo, ".git/logs/HEAD", in: clone)
+        try await repo.fetch()
+        let status = try await repo.status()
+        XCTAssertEqual(status.branch.behind, 1)
+        XCTAssertEqual(try XCTUnwrap(status.lastActivity).timeIntervalSince1970, longAgo.timeIntervalSince1970, accuracy: 1)
+    }
+
+    func testLastActivityWithoutReflogUsesLastCommit() async throws {
+        let dir = try await fixture.makeRepo()
+        try FileManager.default.removeItem(at: dir.appendingPathComponent(".git/logs/HEAD"))
+        let status = try await fixture.open(dir).status()
+        let activity = try XCTUnwrap(status.lastActivity)
+        XCTAssertLessThan(abs(activity.timeIntervalSinceNow), 120)
+    }
+
+    func testLastActivityInEmptyRepository() async throws {
+        let dir = try await fixture.makeRepo(initialCommit: false)
+        let empty = try await fixture.open(dir).status()
+        XCTAssertNil(empty.lastActivity, "no commits and no files: nothing to go by")
+
+        try fixture.write("draft\n", to: "notes.md", in: dir)
+        let drafted = try await fixture.open(dir).status()
+        XCTAssertNotNil(drafted.lastActivity)
+    }
+
+    func testLastActivitySkipsDeletedFiles() async throws {
+        let dir = try await fixture.makeRepo()
+        let longAgo = Date(timeIntervalSinceNow: -86400)
+        try setModified(longAgo, ".git/logs/HEAD", in: dir)
+        try FileManager.default.removeItem(at: dir.appendingPathComponent("README.md"))
+        let status = try await fixture.open(dir).status()
+        XCTAssertEqual(status.changes.map(\.kind), [.deleted])
+        XCTAssertEqual(try XCTUnwrap(status.lastActivity).timeIntervalSince1970, longAgo.timeIntervalSince1970, accuracy: 1)
+    }
+
     func testEveryChangeKindWithLineCounts() async throws {
         let dir = try await fixture.makeRepo()
         try fixture.write("one\ntwo\nthree\n", to: "keep.txt", in: dir)

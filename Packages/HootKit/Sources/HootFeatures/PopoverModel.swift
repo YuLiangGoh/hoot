@@ -257,6 +257,11 @@ public extension PopoverModel {
 
     func popoverDidOpen() {
         openCount += 1
+        store?.holdSortOrder()
+    }
+
+    func popoverDidClose() {
+        store?.releaseSortOrder()
     }
 
     func focusSearch() {

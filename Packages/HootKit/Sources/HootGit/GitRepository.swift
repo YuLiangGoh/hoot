@@ -51,7 +51,12 @@ public struct GitRepository: Sendable {
         if !changes.isEmpty {
             changes = try await addingLineCounts(to: changes, isInitial: branch.isInitial)
         }
-        return RepoStatus(branch: branch, changes: changes, operationInProgress: operationInProgress())
+        return await RepoStatus(
+            branch: branch,
+            changes: changes,
+            operationInProgress: operationInProgress(),
+            lastActivity: lastActivity(changes: changes, isInitial: branch.isInitial)
+        )
     }
 
     /// The last `limit` commits on the current branch, marking those no remote has yet.

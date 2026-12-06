@@ -78,6 +78,34 @@ extension GitRepository {
         return nil
     }
 
+    /// Most changed files whose modification time `lastActivity` reads. A repository with thousands
+    /// of changes is recent enough to sort by its first few hundred.
+    static let activityFileLimit = 200
+
+    /// The newer of the last Git action and the most recently edited changed file.
+    ///
+    /// Git appends to `logs/HEAD` (the HEAD reflog) on every commit, checkout, pull, merge and
+    /// reset, but not on fetch, so its modification time is the last thing done here without
+    /// running another `git`. With the reflog turned off, the last commit's time stands in.
+    func lastActivity(changes: [FileChange], isInitial: Bool) async -> Date? {
+        var latest = Self.modificationDate(gitDirectory.appendingPathComponent("logs/HEAD"))
+        if latest == nil, !isInitial,
+           let log = try? await git(["log", "-1", "--format=%ct"], allowFailure: true), log.succeeded,
+           let seconds = TimeInterval(log.output.trimmed)
+        {
+            latest = Date(timeIntervalSince1970: seconds)
+        }
+        for change in changes.prefix(Self.activityFileLimit) where change.kind != .deleted {
+            guard let edited = Self.modificationDate(root.appendingPathComponent(change.path)) else { continue }
+            latest = max(latest ?? edited, edited)
+        }
+        return latest
+    }
+
+    private static func modificationDate(_ url: URL) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+    }
+
     func hookExists(_ name: String) -> Bool {
         // Honours the default hooks folder; a custom core.hooksPath falls back to "unknown".
         FileManager.default.isExecutableFile(atPath: gitDirectory.appendingPathComponent("hooks/\(name)").path)

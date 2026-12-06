@@ -177,6 +177,7 @@ final class PanelMenuBarHost: NSObject {
         guard panel.isVisible else { return }
         panel.orderOut(nil)
         statusItem.button?.highlight(false)
+        model.popoverDidClose()
     }
 
     @objc private func statusItemClicked() {

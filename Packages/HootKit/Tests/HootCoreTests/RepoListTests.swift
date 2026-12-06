@@ -12,12 +12,14 @@ final class RepoListTests: XCTestCase {
         behind: Int = 0,
         error: GitError.Kind? = nil,
         checking: Bool = false,
-        pinned: Bool = false
+        pinned: Bool = false,
+        minutesAgo: Double? = nil
     ) -> RepoItem {
         let files = (0 ..< changes).map { FileChange(path: "f\($0).txt", kind: .modified, statusCode: ".M") }
         let status = RepoStatus(
             branch: BranchStatus(head: branch, commit: "abc", upstream: "origin/\(branch)", ahead: ahead, behind: behind),
-            changes: files
+            changes: files,
+            lastActivity: minutesAgo.map { Date(timeIntervalSinceReferenceDate: 1_000_000 - $0 * 60) }
         )
         var snapshot = RepoSnapshot(status: checking ? nil : status)
         snapshot.refreshError = error.map { GitError(kind: $0) }
@@ -47,6 +49,54 @@ final class RepoListTests: XCTestCase {
     func testPinnedLeadsItsTier() {
         let items = [item("a", changes: 1), item("b", changes: 1, pinned: true), item("c")]
         XCTAssertEqual(RepoList.sorted(items).map(\.repository.displayName), ["b", "a", "c"])
+    }
+
+    func testMostRecentActivityFirstWithinTier() {
+        let items = [
+            item("old-changes", changes: 1, minutesAgo: 600),
+            item("new-clean", minutesAgo: 1),
+            item("new-changes", changes: 1, minutesAgo: 5),
+            item("old-clean", minutesAgo: 9000),
+        ]
+        XCTAssertEqual(RepoList.sorted(items).map(\.repository.displayName), [
+            "new-changes", "old-changes", // the tier still comes first
+            "new-clean", "old-clean",
+        ])
+    }
+
+    func testUnknownActivitySortsLastThenByName() {
+        let items = [item("b"), item("z", minutesAgo: 900), item("a"), item("y", minutesAgo: 1)]
+        XCTAssertEqual(RepoList.sorted(items).map(\.repository.displayName), ["y", "z", "a", "b"])
+    }
+
+    func testSameActivitySortsByName() {
+        let items = [item("b", minutesAgo: 3), item("a", minutesAgo: 3)]
+        XCTAssertEqual(RepoList.sorted(items).map(\.repository.displayName), ["a", "b"])
+    }
+
+    func testPinnedLeadsTierBeforeRecentActivity() {
+        let items = [item("recent", minutesAgo: 1), item("pinned", pinned: true, minutesAgo: 9000)]
+        XCTAssertEqual(RepoList.sorted(items).map(\.repository.displayName), ["pinned", "recent"])
+    }
+
+    func testHeldActivityKeepsOrderUntilReleased() throws {
+        let first = item("first", minutesAgo: 1)
+        var second = item("second", minutesAgo: 10)
+        let held = try [
+            first.id: XCTUnwrap(first.snapshot.status?.lastActivity),
+            second.id: XCTUnwrap(second.snapshot.status?.lastActivity),
+        ]
+        // "second" becomes the most recent while the popover is open.
+        second.snapshot.status?.lastActivity = Date(timeIntervalSinceReferenceDate: 2_000_000)
+        let items = [first, second]
+        XCTAssertEqual(RepoList.sorted(items, heldActivity: held).map(\.repository.displayName), ["first", "second"])
+        XCTAssertEqual(RepoList.sorted(items).map(\.repository.displayName), ["second", "first"])
+        // A repository with no held time (still loading when the popover opened) uses its live one.
+        let newcomer = item("newcomer", minutesAgo: 0)
+        XCTAssertEqual(
+            RepoList.sorted(items + [newcomer], heldActivity: held).map(\.repository.displayName),
+            ["newcomer", "first", "second"]
+        )
     }
 
     func testFinderNameOrder() {

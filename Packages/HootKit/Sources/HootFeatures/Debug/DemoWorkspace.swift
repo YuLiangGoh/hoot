@@ -94,6 +94,7 @@
                 try await repositories.append(builder.clone("docs-site"))
                 try await repositories.append(builder.clone("infra"))
                 repositories.append(base.appendingPathComponent("old-prototype"))
+                try builder.staggerActivity(of: repositories)
             case .edge:
                 repositories = try await builder.edgeRepositories()
                 failingFetches = ["billing-service"]
@@ -167,6 +168,38 @@
                 "tokens/color.json",
                 "tokens/space.json",
             ]
+
+            /// Staggered last activity for the mixed scenario, so each tier shows the recent-first order
+            /// (R1) rather than the order the repositories were just created in.
+            func staggerActivity(of repositories: [URL]) throws {
+                let minutesAgo: [String: Double] = [
+                    "track-api": 2, "design-tokens": 45,
+                    "web-frontend": 60, "mobile-app": 180, "billing-service": 1440,
+                    "infra": 2880, "docs-site": 7200,
+                ]
+                for repo in repositories {
+                    guard let minutes = minutesAgo[repo.lastPathComponent] else { continue }
+                    try backdate(repo, by: minutes * 60)
+                }
+            }
+
+            /// Sets the repository's last Git action and every working tree file to `interval` ago.
+            func backdate(_ repo: URL, by interval: TimeInterval) throws {
+                let date = Date(timeIntervalSinceNow: -interval)
+                let fileManager = FileManager.default
+                var paths = [repo.appendingPathComponent(".git/logs/HEAD").path]
+                let files = fileManager.enumerator(at: repo, includingPropertiesForKeys: nil)
+                while let file = files?.nextObject() as? URL {
+                    if file.lastPathComponent == ".git" {
+                        files?.skipDescendants()
+                        continue
+                    }
+                    paths.append(file.path)
+                }
+                for path in paths {
+                    try fileManager.setAttributes([.modificationDate: date], ofItemAtPath: path)
+                }
+            }
 
             func write(_ content: String, to path: String, in repo: URL) throws {
                 let file = repo.appendingPathComponent(path)

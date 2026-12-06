@@ -53,6 +53,11 @@ final class RepositoryStoreTests: XCTestCase {
         let (_, api) = try await fixture.makeRemoteAndClone("api")
         let web = try await fixture.makeRepo("web")
         let docs = try await fixture.makeRepo("docs")
+        // The same last activity, so the clean tier falls back to name order.
+        let yesterday = Date(timeIntervalSinceNow: -86400)
+        for repo in [web, docs, api] {
+            try setLastGitAction(yesterday, in: repo)
+        }
         let store = makeStore()
         await store.start()
         defer { store.stop() }
@@ -275,5 +280,46 @@ final class RepositoryStoreTests: XCTestCase {
         store.autoFetchInterval = .fiveMinutes
         try await Task.sleep(for: .milliseconds(400))
         XCTAssertNil(store.items.first?.snapshot.lastFetched)
+    }
+}
+
+// MARK: - Recent-activity order (R1)
+
+extension RepositoryStoreTests {
+    /// Sets a repository's last Git action (its HEAD reflog) to `date`.
+    func setLastGitAction(_ date: Date, in repo: URL) throws {
+        try FileManager.default.setAttributes(
+            [.modificationDate: date],
+            ofItemAtPath: repo.appendingPathComponent(".git/logs/HEAD").path
+        )
+    }
+
+    /// R1: the most recently active repository leads its tier, but not while the popover holds the order.
+    func testRecentActivityOrderIsHeldWhilePopoverIsOpen() async throws {
+        let older = try await fixture.makeRepo("older")
+        let newer = try await fixture.makeRepo("newer")
+        try setLastGitAction(Date(timeIntervalSinceNow: -7200), in: older)
+        try setLastGitAction(Date(timeIntervalSinceNow: -3600), in: newer)
+        let store = makeStore()
+        await store.start()
+        defer { store.stop() }
+        try await store.add(older)
+        try await store.add(newer)
+        XCTAssertEqual(names(store.visibleItems), ["newer", "older"])
+
+        store.holdSortOrder()
+        // A commit from the command line: "older" is now the most recent, and stays clean (no upstream).
+        try fixture.write("more\n", to: "more.txt", in: older)
+        try await fixture.commitAll("More", in: older)
+        let refreshed = await waitUntil(.seconds(3)) {
+            store.items.first { $0.repository.displayName == "older" }?.snapshot.status?.branch.commit != nil
+                && (store.items.first { $0.repository.displayName == "older" }?.snapshot.status?.lastActivity ?? .distantPast)
+                > Date(timeIntervalSinceNow: -60)
+        }
+        XCTAssertNotNil(refreshed, "the commit didn't show")
+        XCTAssertEqual(names(store.visibleItems), ["newer", "older"], "held while the popover is open")
+
+        store.releaseSortOrder()
+        XCTAssertEqual(names(store.visibleItems), ["older", "newer"])
     }
 }
