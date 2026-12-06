@@ -7,7 +7,7 @@ public struct Repository: Codable, Sendable, Equatable, Identifiable {
     /// The working tree root, as `git rev-parse --show-toplevel` reports it.
     public var path: URL
     public var displayName: String
-    /// Reserved for v2 (pinned repositories lead their sort tier). Always `false` in the MVP UI.
+    /// Pinned repositories lead their sort tier (R1).
     public var isPinned: Bool
 
     public init(id: UUID = UUID(), path: URL, displayName: String? = nil, isPinned: Bool = false) {

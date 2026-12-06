@@ -191,6 +191,7 @@ private struct RepoRowGallery: View {
         Example(caption: "Behind", model: RepoRowModel(name: "web-frontend", branch: "feat/login-redesign", behind: 3)),
         Example(caption: "Ahead + behind", model: RepoRowModel(name: "mobile-app", branch: "release/2.4", ahead: 1, behind: 2)),
         Example(caption: "Clean + synced (quieter)", model: RepoRowModel(name: "infra", branch: "main")),
+        Example(caption: "Pinned", model: RepoRowModel(name: "billing-service", branch: "main", ahead: 3, isPinned: true)),
         Example(
             caption: "Operation in progress",
             model: RepoRowModel(name: "docs-site", branch: "main", behind: 1),

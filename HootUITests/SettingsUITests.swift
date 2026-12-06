@@ -28,6 +28,22 @@ final class SettingsUITests: XCTestCase {
         app.windows["settings-window"]
     }
 
+    /// Clicks once the element has stopped moving (rows re-sort and expand with an animation, so a
+    /// frame read mid-move sends the click elsewhere), hovering first as AppKit needs after a layout change.
+    private func tap(_ element: XCUIElement) {
+        var frame = element.frame
+        for _ in 0 ..< 20 {
+            Thread.sleep(forTimeInterval: 0.1)
+            let now = element.frame
+            if now == frame {
+                break
+            }
+            frame = now
+        }
+        element.hover()
+        element.click()
+    }
+
     private func element(_ identifier: String) -> XCUIElement {
         app.descendants(matching: .any)[identifier].firstMatch
     }
@@ -75,10 +91,10 @@ final class SettingsUITests: XCTestCase {
     func testAppearanceAppliesAtOnceAndKeepsPopoverState() {
         launch(["-appearance", "light"])
         XCTAssertTrue(element("repo-row-track-api").waitForExistence(timeout: 20))
-        element("repo-row-track-api").click()
+        tap(element("repo-row-track-api"))
         let message = element("commit-message")
         XCTAssertTrue(message.waitForExistence(timeout: 3))
-        message.click()
+        tap(message)
         message.typeText("Half-written")
         attach(app.dialogs["hoot-popover"], "popover-before-theme")
 

@@ -232,6 +232,11 @@ public final class PopoverModel {
         launcher.reveal(item.repository.path)
     }
 
+    /// Pin to Top / Unpin. The row moves straight away, even while the popover holds its order.
+    public func setPinned(_ id: UUID, _ isPinned: Bool) {
+        store?.setPinned(id, isPinned)
+    }
+
     public func copyPath(_ id: UUID) {
         guard let item = item(id) else { return }
         launcher.copy(item.repository.path.path)

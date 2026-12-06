@@ -101,7 +101,9 @@
             case .stress:
                 repositories = try await builder.stressRepositories()
             }
-            try persistence.save(repositories.map { Repository(path: $0) })
+            // billing-service is pinned: it leads the push/pull tier although it's the least recent there.
+            let pinned: Set<String> = scenario == .mixed || scenario == .loading ? ["billing-service"] : []
+            try persistence.save(repositories.map { Repository(path: $0, isPinned: pinned.contains($0.lastPathComponent)) })
             return (persistence, failingFetches)
         }
 

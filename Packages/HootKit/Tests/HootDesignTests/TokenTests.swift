@@ -118,6 +118,10 @@ final class ComponentModelTests: XCTestCase {
             RepoRowModel(name: "old", branch: "main", problem: .unavailable).accessibilityLabel,
             "old, branch main, folder not found"
         )
+        XCTAssertEqual(
+            RepoRowModel(name: "billing", branch: "main", ahead: 3, isPinned: true).accessibilityLabel,
+            "billing, branch main, no local changes, 3 commits to push, pinned"
+        )
     }
 
     func testFilePathSplitKeepsFilename() {

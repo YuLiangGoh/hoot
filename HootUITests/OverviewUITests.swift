@@ -71,17 +71,18 @@ final class OverviewUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Needs push, 3"].exists)
         XCTAssertTrue(app.buttons["Needs pull, 2"].exists)
 
-        // Sort (R1): problems first, then changes, then push/pull, then clean.
+        // Sort (R1): problems first, then changes, then push/pull, then clean. Within a tier, pinned
+        // first (billing-service), then the most recently active (the demo staggers activity times).
         let order = [
             "data-pipeline",
             "old-prototype",
-            "design-tokens",
             "track-api",
+            "design-tokens",
             "billing-service",
-            "mobile-app",
             "web-frontend",
-            "docs-site",
+            "mobile-app",
             "infra",
+            "docs-site",
         ]
         let tops = order.map { row($0).frame.minY }
         XCTAssertEqual(tops, tops.sorted(), "rows in R1 order")
@@ -196,6 +197,31 @@ final class OverviewUITests: XCTestCase {
             row("web-frontend").label,
             "web-frontend, branch feat/login-redesign, no local changes, in sync with origin"
         )
+    }
+
+    /// billing-service is pinned in the mixed scenario: it leads the push/pull tier although it's the
+    /// least recently active there (R1).
+    func testPinAndUnpinFromContextMenuMoveTheRow() {
+        launch("mixed")
+        let (billing, web, mobile) = (row("billing-service"), row("web-frontend"), row("mobile-app"))
+        XCTAssertTrue(billing.waitForExistence(timeout: 20))
+        waitForLabel(billing, containing: "3 commits to push, pinned")
+        waitForLabel(mobile, containing: "2 commits to pull")
+        XCTAssertLessThan(billing.frame.minY, web.frame.minY)
+        attach("pinned-light")
+
+        billing.rightClick()
+        XCTAssertTrue(app.menuItems["Unpin"].waitForExistence(timeout: 3))
+        app.menuItems["Unpin"].click()
+        let unpinned = expectation(for: NSPredicate(format: "NOT (label CONTAINS 'pinned')"), evaluatedWith: billing)
+        wait(for: [unpinned], timeout: 3)
+        XCTAssertGreaterThan(billing.frame.minY, mobile.frame.minY, "unpinned, it's the least recent in its tier")
+
+        mobile.rightClick()
+        XCTAssertTrue(app.menuItems["Pin to Top"].waitForExistence(timeout: 3))
+        app.menuItems["Pin to Top"].click()
+        waitForLabel(mobile, containing: "pinned")
+        XCTAssertLessThan(mobile.frame.minY, web.frame.minY)
     }
 
     private func attach(_ name: String) {

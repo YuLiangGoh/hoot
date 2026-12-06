@@ -92,6 +92,14 @@ public extension RepositoryStore {
         await refresh(id)
     }
 
+    /// Pins the repository to the top of its tier (R1), or unpins it, and saves the list.
+    func setPinned(_ id: UUID, _ isPinned: Bool) {
+        guard let index = items.firstIndex(where: { $0.id == id }),
+              items[index].repository.isPinned != isPinned else { return }
+        items[index].repository.isPinned = isPinned
+        save()
+    }
+
     /// Removes the repository from Hoot. Nothing on disk changes.
     func remove(_ id: UUID) {
         watchers.removeValue(forKey: id)?.stop()

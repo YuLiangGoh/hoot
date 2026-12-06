@@ -20,6 +20,8 @@ public struct RepoRowModel: Sendable, Equatable {
     public var hasUpstream: Bool
     /// Full path, for the tooltip.
     public var path: String?
+    /// Pinned to the top of its tier: a pin beside the name.
+    public var isPinned: Bool
 
     public init(
         name: String,
@@ -29,7 +31,8 @@ public struct RepoRowModel: Sendable, Equatable {
         behind: Int = 0,
         problem: Problem? = nil,
         hasUpstream: Bool = true,
-        path: String? = nil
+        path: String? = nil,
+        isPinned: Bool = false
     ) {
         self.name = name
         self.branch = branch
@@ -39,6 +42,7 @@ public struct RepoRowModel: Sendable, Equatable {
         self.problem = problem
         self.hasUpstream = hasUpstream
         self.path = path
+        self.isPinned = isPinned
     }
 
     var isSynced: Bool {
@@ -69,6 +73,9 @@ public struct RepoRowModel: Sendable, Equatable {
             if isSynced {
                 parts.append(hasUpstream ? "in sync with origin" : "no upstream branch")
             }
+        }
+        if isPinned {
+            parts.append("pinned")
         }
         return parts.joined(separator: ", ")
     }
@@ -120,10 +127,20 @@ public struct RepoRow: View {
         HStack(spacing: 11) {
             tile
             VStack(alignment: .leading, spacing: 2) {
-                Text(model.name)
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(nameIsQuiet ? HootColor.textSecondary : HootColor.textPrimary)
-                    .lineLimit(1)
+                HStack(spacing: HootSpace.s4) {
+                    Text(model.name)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(nameIsQuiet ? HootColor.textSecondary : HootColor.textPrimary)
+                        .lineLimit(1)
+                    if model.isPinned {
+                        // A shape, not only a colour, marks the pin; the spoken label says "pinned".
+                        Image(systemName: "pin.fill")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(HootColor.textSecondary)
+                            .fixedSize()
+                            .help("Pinned")
+                    }
+                }
                 meta
             }
             .frame(maxWidth: .infinity, alignment: .leading)

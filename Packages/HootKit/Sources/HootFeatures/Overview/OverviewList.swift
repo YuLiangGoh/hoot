@@ -137,6 +137,9 @@ private struct RowActions: ViewModifier {
                     model.push(item.id)
                 }
             }
+            .accessibilityAction(named: item.repository.isPinned ? "Unpin" : "Pin to Top") {
+                model.setPinned(item.id, !item.repository.isPinned)
+            }
     }
 }
 
@@ -190,7 +193,21 @@ private struct RepoContextMenu: View {
             .disabled(menu.isUnavailable)
         Button("Copy Path", systemImage: "doc.on.doc") { model.copyPath(id) }
         Divider()
+        PinButton(model: model, item: item)
         Button("Remove from Hoot…", systemImage: "trash", role: .destructive) { model.remove(id) }
+    }
+}
+
+/// Pin to Top / Unpin, in the row's context menu and in Settings → Repositories.
+struct PinButton: View {
+    let model: PopoverModel
+    let item: RepoItem
+
+    var body: some View {
+        let isPinned = item.repository.isPinned
+        Button(isPinned ? "Unpin" : "Pin to Top", systemImage: isPinned ? "pin.slash" : "pin") {
+            model.setPinned(item.id, !isPinned)
+        }
     }
 }
 

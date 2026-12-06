@@ -95,7 +95,8 @@ public enum OverviewPresentation {
             behind: snapshot.behind,
             problem: rowProblem,
             hasUpstream: snapshot.status.map(\.branch.hasUpstream) ?? true,
-            path: abbreviatedPath(item.repository.path)
+            path: abbreviatedPath(item.repository.path),
+            isPinned: item.repository.isPinned
         )
     }
 

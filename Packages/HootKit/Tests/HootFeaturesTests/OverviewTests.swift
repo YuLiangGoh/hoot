@@ -89,6 +89,13 @@ final class OverviewPresentationTests: XCTestCase {
         XCTAssertNil(OverviewPresentation.problem(item("a", behind: 0), failure: pull))
     }
 
+    func testRowShowsPin() {
+        var pinned = item("a")
+        XCTAssertFalse(OverviewPresentation.rowModel(pinned, failure: nil).isPinned)
+        pinned.repository.isPinned = true
+        XCTAssertTrue(OverviewPresentation.rowModel(pinned, failure: nil).isPinned)
+    }
+
     func testBranchLabels() {
         XCTAssertEqual(OverviewPresentation.rowModel(item("a", branch: "feat/x"), failure: nil).branch, "feat/x")
         XCTAssertEqual(OverviewPresentation.rowModel(item("a", branch: nil), failure: nil).branch, "detached at 1a2b3c4")

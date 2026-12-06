@@ -39,6 +39,11 @@ struct RepositoriesPane: View {
                 Button("Scan Folder…") { run { await model.scanFolderFromPicker() } }
                     .accessibilityIdentifier("settings-scan")
                 Spacer()
+                if let item = selection.flatMap({ id in model.items.first { $0.id == id } }) {
+                    PinButton(model: model, item: item)
+                        .labelStyle(.titleOnly)
+                        .accessibilityIdentifier("settings-pin")
+                }
                 Button("Remove from Hoot…") {
                     guard let id = selection else { return }
                     run {
@@ -98,6 +103,12 @@ private struct RepositoryLine: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
+            }
+            if item.repository.isPinned {
+                Image(systemName: "pin.fill")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Pinned")
             }
             Spacer()
             if isMissing {

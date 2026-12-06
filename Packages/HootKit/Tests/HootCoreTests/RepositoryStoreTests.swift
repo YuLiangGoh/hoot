@@ -322,4 +322,35 @@ extension RepositoryStoreTests {
         store.releaseSortOrder()
         XCTAssertEqual(names(store.visibleItems), ["older", "newer"])
     }
+
+    // MARK: - Pinning
+
+    func testPinningMovesTheRowAndIsSaved() async throws {
+        let older = try await fixture.makeRepo("older")
+        let newer = try await fixture.makeRepo("newer")
+        try setLastGitAction(Date(timeIntervalSinceNow: -7200), in: older)
+        try setLastGitAction(Date(timeIntervalSinceNow: -3600), in: newer)
+        let store = makeStore()
+        await store.start()
+        defer { store.stop() }
+        let olderID = try await store.add(older).id
+        try await store.add(newer)
+        XCTAssertEqual(names(store.visibleItems), ["newer", "older"])
+
+        // Pinning moves the row straight away, even while the popover holds the order.
+        store.holdSortOrder()
+        store.setPinned(olderID, true)
+        XCTAssertEqual(names(store.visibleItems), ["older", "newer"])
+
+        // Saved: a new store reading the same file sees the pin.
+        let reloaded = makeStore()
+        reloaded.loadSaved()
+        XCTAssertEqual(reloaded.items.first { $0.id == olderID }?.repository.isPinned, true)
+
+        store.setPinned(olderID, false)
+        XCTAssertEqual(names(store.visibleItems), ["newer", "older"])
+        let unpinned = makeStore()
+        unpinned.loadSaved()
+        XCTAssertEqual(unpinned.items.first { $0.id == olderID }?.repository.isPinned, false)
+    }
 }
