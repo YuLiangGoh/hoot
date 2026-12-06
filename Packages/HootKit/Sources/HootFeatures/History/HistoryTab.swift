@@ -24,8 +24,7 @@ struct HistoryTab: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // Reloads when the branch moves: a commit, push, pull or fetch.
-        .task(id: HistoryKey(item.snapshot)) { await model.loadHistory(id) }
+        // `RepoWorkspace` loads the history, before this tab shows.
     }
 
     @ViewBuilder private var content: some View {

@@ -9,19 +9,25 @@ import SwiftUI
 public struct PopoverRootView: View {
     @Bindable private var model: PopoverModel
     private let onHeightChange: (CGFloat) -> Void
+    /// Read live, so moving the slider in Settings changes the popover straight away.
+    private let settings: AppSettings?
     @FocusState private var focus: PopoverFocus?
     @State private var listHeight: CGFloat = 0
     /// A repository just expanded, to scroll to the top once the panel has grown to fit it.
     @State private var pendingScroll: UUID?
     @State private var scrollRequest: ScrollRequest?
-    /// The panel's actual height, which follows the content a moment later.
+    /// The content's height, which the panel's glass follows.
     @State private var panelHeight: CGFloat = 0
     @State private var chromeHeight: CGFloat = 0
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(model: PopoverModel, onHeightChange: @escaping (CGFloat) -> Void = { _ in }) {
+    public init(
+        model: PopoverModel,
+        settings: AppSettings? = nil,
+        onHeightChange: @escaping (CGFloat) -> Void = { _ in }
+    ) {
         self.model = model
+        self.settings = settings
         self.onHeightChange = onHeightChange
     }
 
@@ -69,10 +75,19 @@ public struct PopoverRootView: View {
         }
         .frame(width: HootSize.popoverWidth)
         .fixedSize(horizontal: false, vertical: true)
-        .onGeometryChange(for: CGFloat.self, of: \.size.height) { onHeightChange($0) }
-        // Until the panel catches up with a new height, keep the header at the top.
+        // The panel blurs the desktop (glass on macOS 26); a tint goes on top, so text keeps its
+        // contrast over any wallpaper. Settings → Appearance sets how strong it is. With Reduce
+        // Transparency, the opaque ground replaces both. Drawn around the content only: the view
+        // itself is the panel's full height, and the rest of it stays clear.
+        .hootPanelGround(transparency: settings?.transparency ?? AppSettings.defaultTransparency)
+        .clipShape(RoundedRectangle(cornerRadius: HootGlass.panelRadius, style: .continuous))
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
+            onHeightChange(height)
+            panelHeight = height
+        }
+        // The panel never resizes this view, so a new height can't shift what's drawn: the content
+        // stays at the top, and the glass behind it is sized to match.
         .frame(maxHeight: .infinity, alignment: .top)
-        .onGeometryChange(for: CGFloat.self, of: \.size.height) { panelHeight = $0 }
         // A repository expanded near the bottom would open out of sight, so its row scrolls to the
         // top. Not before the panel has grown to fit: resizing it cancels a scroll in progress.
         .onChange(of: model.expandedID) { _, id in
@@ -82,9 +97,6 @@ public struct PopoverRootView: View {
         }
         .onChange(of: listHeight) { scrollIfSettled() }
         .onChange(of: panelHeight) { scrollIfSettled() }
-        // The panel blurs the desktop (glass on macOS 26); a tint goes on top, so text keeps its
-        // contrast over any wallpaper. With Reduce Transparency, the opaque ground replaces both.
-        .background(reduceTransparency ? HootColor.background : HootGlass.panelTint)
         .animation(HootMotion.animation(HootMotion.expand, reduceMotion: reduceMotion), value: model.expandedID)
         .onKeyPress(.downArrow) { moveFocus(by: 1) }
         .onKeyPress(.upArrow) { moveFocus(by: -1) }

@@ -31,8 +31,10 @@ struct RepoWorkspace: View {
             switch model.draft(id).tab {
             case .changes:
                 ChangesTab(model: model, item: item, failure: failure, focus: focus)
+                    .modifier(FadeIn())
             case .history:
                 HistoryTab(model: model, item: item)
+                    .modifier(FadeIn())
             }
             Rectangle()
                 .fill(HootColor.separator)
@@ -42,6 +44,26 @@ struct RepoWorkspace: View {
         // On the expanded repository's raised card, which draws the background.
         .padding(.top, HootSpace.s4)
         .padding(.horizontal, HootSpace.s2)
+        // Loaded ahead, while Changes shows, so History opens at its full height instead of showing
+        // "Loading commits…" and then growing. Reloads when the branch moves: a commit, push, pull or fetch.
+        .task(id: HistoryKey(item.snapshot)) { await model.loadHistory(id) }
+    }
+}
+
+/// Fades a tab's content in when it's switched to. Only its opacity animates: the popover takes the
+/// new height at once, and nothing around the content moves.
+private struct FadeIn: ViewModifier {
+    @State private var isShown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isShown || reduceMotion ? 1 : 0)
+            .onAppear {
+                withAnimation(HootMotion.animation(HootMotion.expand, reduceMotion: reduceMotion)) {
+                    isShown = true
+                }
+            }
     }
 }
 

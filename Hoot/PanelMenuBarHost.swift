@@ -65,7 +65,7 @@ final class PanelMenuBarHost: NSObject {
     }
 
     private func install(_ model: PopoverModel) {
-        panel.setContent(PopoverRootView(model: model) { [weak self] height in
+        panel.setContent(PopoverRootView(model: model, settings: settings) { [weak self] height in
             // Resizing the window from inside SwiftUI's layout pass can leave it laid out for the old size.
             DispatchQueue.main.async { self?.panel.contentHeightDidChange(height) }
         })
@@ -255,16 +255,26 @@ extension PanelMenuBarHost: PopoverHost {
 
 /// A borderless panel that can take keyboard focus (for the search field)
 /// without activating the app, like a menu.
+///
+/// The window and the SwiftUI view in it are always the popover's maximum height, and never resize.
+/// The content is drawn at the top; only the glass behind it is sized to the content, and the rest
+/// of the window is fully transparent, so clicks there go to whatever is underneath.
+///
+/// Resizing the window, or the SwiftUI view, while the popover shows made everything jump: the old
+/// drawing stays pinned to the bottom edge until SwiftUI redraws, so for a frame or two the header
+/// moved by the change in height.
 final class PopoverPanel: NSPanel {
     var onEscape: (() -> Void)?
     private var hostingView: NSView?
+    /// The glass behind the content, sized to it.
+    private var backdropView: NSView?
     /// The height SwiftUI last reported. SwiftUI reports only changes, so a popover whose content
     /// never changes after launch (no repositories yet) must reuse it each time it opens.
     private var contentHeight: CGFloat?
 
     init() {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: HootSize.popoverWidth, height: 200),
+            contentRect: NSRect(x: 0, y: 0, width: HootSize.popoverWidth, height: HootSize.popoverMaxHeight),
             styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
             backing: .buffered,
             defer: true
@@ -295,25 +305,26 @@ final class PopoverPanel: NSPanel {
 
     func setContent(_ view: some View) {
         let hosting = NSHostingView(rootView: view)
-        // The panel follows the content's height itself (top edge fixed), so the hosting view
-        // mustn't resize the window from its bottom-left origin.
+        // Always the panel's full height, never resized: the content is drawn at its top, with its
+        // own tint and rounded corners, and the rest stays clear. See the type's comment.
         hosting.sizingOptions = []
-        // The tint SwiftUI draws over the backdrop has the panel's rounded corners too.
-        hosting.wantsLayer = true
-        hosting.layer?.cornerRadius = HootGlass.panelRadius
-        hosting.layer?.cornerCurve = .continuous
-        hosting.layer?.masksToBounds = true
-        contentView = Self.backdrop(around: hosting)
+        hosting.frame = NSRect(x: 0, y: 0, width: HootSize.popoverWidth, height: HootSize.popoverMaxHeight)
+        let backdrop = Self.backdrop()
+        backdrop.frame = NSRect(x: 0, y: 0, width: HootSize.popoverWidth, height: contentHeight ?? 200)
+        let container = TopDownView(frame: hosting.frame)
+        container.addSubview(backdrop)
+        container.addSubview(hosting)
+        contentView = container
         hostingView = hosting
+        backdropView = backdrop
     }
 
     /// One translucent layer behind the content, as the design system requires: Liquid Glass on
     /// macOS 26, the popover material before it. Both turn opaque under Reduce Transparency.
-    private static func backdrop(around content: NSView) -> NSView {
+    private static func backdrop() -> NSView {
         if #available(macOS 26, *) {
             let glass = NSGlassEffectView()
             glass.cornerRadius = HootGlass.panelRadius
-            glass.contentView = content
             return glass
         }
         let material = NSVisualEffectView()
@@ -322,19 +333,12 @@ final class PopoverPanel: NSPanel {
         material.state = .active
         material.wantsLayer = true
         material.layer?.cornerRadius = HootGlass.panelRadius
+        material.layer?.cornerCurve = .continuous
         material.layer?.masksToBounds = true
-        content.translatesAutoresizingMaskIntoConstraints = false
-        material.addSubview(content)
-        NSLayoutConstraint.activate([
-            content.leadingAnchor.constraint(equalTo: material.leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: material.trailingAnchor),
-            content.topAnchor.constraint(equalTo: material.topAnchor),
-            content.bottomAnchor.constraint(equalTo: material.bottomAnchor),
-        ])
         return material
     }
 
-    /// Sizes the panel to its SwiftUI content before it opens.
+    /// Sizes the glass to its SwiftUI content before the panel opens.
     func layoutToFit() {
         guard let hostingView else { return }
         hostingView.layoutSubtreeIfNeeded()
@@ -348,13 +352,20 @@ final class PopoverPanel: NSPanel {
         setHeight(height)
     }
 
-    /// Changes the height while keeping the top edge under the menu bar.
+    /// Sizes the glass to the content, top edge fixed. The window keeps its size.
     func setHeight(_ height: CGFloat) {
+        guard let backdropView else { return }
         let height = min(max(height, 1).rounded(.up), HootSize.popoverMaxHeight)
-        guard abs(frame.height - height) > 0.5 else { return }
-        var frame = frame
-        frame.origin.y += frame.height - height
-        frame.size = NSSize(width: HootSize.popoverWidth, height: height)
-        setFrame(frame, display: true)
+        guard abs(backdropView.frame.height - height) > 0.5 else { return }
+        backdropView.frame = NSRect(x: 0, y: 0, width: HootSize.popoverWidth, height: height)
+        // The window's shadow follows what's drawn, so it has to be worked out again.
+        invalidateShadow()
+    }
+}
+
+/// Lays out from the top, so the glass stays under the menu bar whatever its height.
+private final class TopDownView: NSView {
+    override var isFlipped: Bool {
+        true
     }
 }
