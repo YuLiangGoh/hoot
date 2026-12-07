@@ -1,4 +1,4 @@
-.PHONY: project build release test uitest lint format run clean tokens gallery design-previews demo
+.PHONY: project build release test uitest lint format run clean tokens icon gallery design-previews demo
 
 project:            ## Generate Hoot.xcodeproj from project.yml
 	xcodegen generate
@@ -18,7 +18,7 @@ release: project    ## Build build/Hoot.zip for a GitHub release (universal, ad-
 	ditto -c -k --sequesterRsrc --keepParent $(RELEASE_APP) build/Hoot.zip
 	@echo "build/Hoot.zip: Hoot $$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' $(RELEASE_APP)/Contents/Info.plist)"
 
-test:             ## Run package unit tests
+test:               ## Run package unit tests
 	swift test --package-path Packages/HootKit
 
 lint:               ## Lint, check formatting, check generated tokens are current
@@ -28,6 +28,9 @@ lint:               ## Lint, check formatting, check generated tokens are curren
 
 tokens:             ## Regenerate HootDesign tokens from design/tokens.json
 	swift scripts/gen-tokens.swift
+
+icon:               ## Redraw the app icon (Hoot/Assets.xcassets/AppIcon.appiconset) from scripts/gen-app-icon.swift
+	swift scripts/gen-app-icon.swift
 
 gallery: build      ## Open the debug design gallery (every component, Light and Dark)
 	open build/Build/Products/Debug/Hoot.app --args -HootDesignGallery

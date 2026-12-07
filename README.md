@@ -89,6 +89,7 @@ make test     # unit tests (real git, temp repos)
 make uitest   # UI tests that drive the real app
 make lint     # SwiftLint --strict + SwiftFormat check + generated tokens are current
 make tokens   # regenerate design tokens from design/tokens.json
+make icon     # redraw the app icon from scripts/gen-app-icon.swift
 make gallery  # open the debug design gallery (every component, Light and Dark)
 make demo     # open the popover with fixture repositories (SCENARIO=mixed|clean|empty|loading|edge|stress|groups)
 make release  # build build/Hoot.zip: universal, ad-hoc signed, as published in Releases
