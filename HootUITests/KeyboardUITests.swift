@@ -54,6 +54,50 @@ final class KeyboardUITests: XCTestCase {
         XCTAssertTrue(app.dialogs["hoot-popover"].waitForNonExistence(timeout: 3), "Esc closes the popover")
     }
 
+    /// With System Settings → Keyboard → Keyboard navigation on, Tab reaches every control: the
+    /// filter chips from search, then in an expanded repository the tabs, each file's checkbox, the
+    /// message, More and Open in…. Skipped when it's off (macOS's default): Tab then visits only
+    /// text fields and the rows, and the rest have shortcuts.
+    func testTabReachesEveryControlWithKeyboardNavigation() throws {
+        let mode = UserDefaults.standard.integer(forKey: "AppleKeyboardUIMode")
+        try XCTSkipUnless(mode & 2 != 0, "Keyboard navigation is off in System Settings")
+        app.launchArguments = ["-HootDemo", "mixed", "-HootOpenPopoverOnLaunch"]
+        app.launch()
+        let row = element("repo-row-track-api")
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        waitForLabel(element("repo-row-docs-site"), containing: "in sync")
+
+        var visited: [String] = []
+        func tab(_ count: Int) {
+            for _ in 0 ..< count {
+                app.typeKey(.tab, modifierFlags: [])
+                let focused = app.descendants(matching: .any)
+                    .matching(NSPredicate(format: "hasKeyboardFocus == true")).allElementsBoundByIndex
+                visited += focused.map { $0.identifier.isEmpty ? $0.label : $0.identifier }
+            }
+        }
+        tab(4)
+        for chip in ["All", "Changed, 2", "Needs push, 3", "Needs pull, 2"] {
+            XCTAssertTrue(visited.contains(chip), "Tab reaches the \(chip) chip: \(visited)")
+        }
+
+        app.typeKey("f", modifierFlags: .command)
+        for _ in 0 ..< 10 where !hasFocus(row) {
+            app.typeKey(.downArrow, modifierFlags: [])
+        }
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(element("commit-message").waitForExistence(timeout: 3))
+        visited = []
+        tab(12)
+        let expected = [
+            "Changes, 4", "History", "Include all files in commit", "Include README.md in commit",
+            "Include src/routes/user.ts in commit", "commit-message", "repo-actions-menu", "VS Code", "Finder",
+        ]
+        for control in expected {
+            XCTAssertTrue(visited.contains(control), "Tab reaches \(control): \(visited)")
+        }
+    }
+
     private func hasFocus(_ element: XCUIElement) -> Bool {
         (element.value(forKey: "hasKeyboardFocus") as? Bool) == true
     }
