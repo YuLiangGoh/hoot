@@ -17,14 +17,18 @@ public enum HootGlass {
     }
 
     /// The tint over the panel's glass, light enough for the desktop to show through but enough to keep
-    /// text readable over a busy wallpaper. Before macOS 26 the panel is the design's popover material.
+    /// text readable over a busy wallpaper: every text colour stays at 4.5:1 or more over a dark
+    /// window (Light) or a bright one (Dark). Before macOS 26 the panel is the design's popover material.
     public static var panelTint: Color {
         if #available(macOS 26, *) {
-            glassColor("glass-panel", light: RGBA(250, 250, 252, 0.6), dark: RGBA(28, 28, 34, 0.7))
+            panelTintToken.color
         } else {
             HootColor.material
         }
     }
+
+    /// `panelTint` on macOS 26. `ContrastTests` checks the text colours over it.
+    static let panelTintToken = glassToken("glass-panel", light: RGBA(250, 250, 252, 0.82), dark: RGBA(28, 28, 34, 0.82))
 
     /// What goes over the panel's glass for a chosen transparency, from 0 (solid) to 1 (clearest).
     /// 0.5 is `panelTint` as designed. Clearer fades the tint out, down to the bare glass; more solid
@@ -38,8 +42,10 @@ public enum HootGlass {
 
     /// A frosted control: search, the filter track, header buttons.
     static let paneFill = glassColor("glass-pane", light: RGBA(255, 255, 255, 0.5), dark: RGBA(255, 255, 255, 0.09))
-    /// A raised pane: the expanded repository, the selected filter.
-    static let raisedFill = glassColor("glass-raised", light: RGBA(255, 255, 255, 0.72), dark: RGBA(255, 255, 255, 0.11))
+    /// A raised pane: the expanded repository, the selected filter. Kept dark in Dark, so the text and
+    /// status colours on it keep their contrast.
+    static let raisedFill = raisedToken.color
+    static let raisedToken = glassToken("glass-raised", light: RGBA(255, 255, 255, 0.72), dark: RGBA(255, 255, 255, 0.07))
     /// The light caught by a pane's top edge.
     static let highlight = glassColor("glass-highlight", light: RGBA(255, 255, 255, 0.95), dark: RGBA(255, 255, 255, 0.16))
     /// The hairline that separates a pane from a pale backdrop.
@@ -77,14 +83,18 @@ public extension View {
     }
 }
 
-/// Increase Contrast keeps the pane but draws its rim at full strength.
 private func glassColor(_ name: String, light: RGBA, dark: RGBA) -> Color {
+    glassToken(name, light: light, dark: dark).color
+}
+
+/// Increase Contrast keeps the pane but draws its rim at full strength.
+private func glassToken(_ name: String, light: RGBA, dark: RGBA) -> HootColorToken {
     let rim = name == "glass-rim"
     return HootColorToken(
         name: name, light: light, dark: dark,
         highContrastLight: rim ? RGBA(0, 0, 0, 0.3) : light,
         highContrastDark: rim ? RGBA(255, 255, 255, 0.35) : dark
-    ).color
+    )
 }
 
 public enum HootGlassLevel: Sendable {

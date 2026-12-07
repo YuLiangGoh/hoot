@@ -70,7 +70,7 @@ struct GroupEditor: View {
                 ~/.gitconfig.
                 """)
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(HootColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button("Delete Group…") { confirmsDelete = true }
@@ -152,11 +152,11 @@ struct FolderSuggestionsSheet: View {
                 .font(.headline)
             if suggestions.isEmpty {
                 Text("No folder holds two or more repositories that aren’t in a group yet.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HootColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("Make a group for each folder that holds several repositories. Repositories added later stay ungrouped.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HootColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(suggestions) { suggestion in
                     Toggle(isOn: Binding(
@@ -174,7 +174,7 @@ struct FolderSuggestionsSheet: View {
                             let path = OverviewPresentation.abbreviatedPath(suggestion.folder)
                             Text("\(path) · \(suggestion.repositoryIDs.count) repositories")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(HootColor.textSecondary)
                         }
                     }
                     .accessibilityIdentifier("suggestion-\(suggestion.name)")

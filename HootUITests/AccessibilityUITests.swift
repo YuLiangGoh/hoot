@@ -9,8 +9,9 @@ import XCTest
 ///   both open with the keyboard and VoiceOver.
 /// - The native slider's thumb, which has no name of its own (the slider has).
 /// - Elements with no frame: the previous Settings pane, still fading out.
-/// - Contrast, for now: it samples the screen, so it depends on what's behind the translucent
-///   panel. TODO(Phase 8): decide the colours, then count it.
+/// - Contrast. It samples the screen and misreads the translucent panel: it flags primary text
+///   at over 10:1. `ContrastTests.testTextIsReadableOnTheGlass` checks every text colour over the
+///   glass instead, against the worst backdrops measured.
 @MainActor
 final class AccessibilityUITests: XCTestCase {
     private var app = XCUIApplication()

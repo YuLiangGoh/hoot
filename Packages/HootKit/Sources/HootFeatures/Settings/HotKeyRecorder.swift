@@ -33,7 +33,7 @@ struct HotKeyRecorder: View {
             if let hint {
                 Text(hint)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HootColor.textSecondary)
             }
         }
         .onDisappear(perform: stop)

@@ -29,7 +29,7 @@ struct RepositoriesPane: View {
             Group {
                 if model.items.isEmpty, model.groups.isEmpty {
                     Text("No repositories yet. Add one, or scan a folder such as ~/code.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(HootColor.textSecondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(.background, in: RoundedRectangle(cornerRadius: HootRadius.sm))
                         .overlay(RoundedRectangle(cornerRadius: HootRadius.sm).strokeBorder(.separator))
@@ -68,7 +68,7 @@ struct RepositoriesPane: View {
             }
             Text("Removing a repository only takes it out of Hoot. The folder and its Git data aren’t touched.")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(HootColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
@@ -105,7 +105,7 @@ struct RepositoriesPane: View {
             Text(model.groups.isEmpty
                 ? "Select a repository to pin or remove it. New Group sorts repositories into sections of the popover."
                 : "Select a repository to move, pin or remove it, or a group to change its settings.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(HootColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -162,7 +162,7 @@ private struct RepositoryList: View {
             if !groups.isEmpty, !ungrouped.isEmpty {
                 Text("Not in a group")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HootColor.textSecondary)
                     .accessibilityAddTraits(.isHeader)
             }
             ForEach(ungrouped) { item in
@@ -190,18 +190,18 @@ private struct GroupLine: View {
     var body: some View {
         HStack(spacing: HootSpace.s8) {
             Image(systemName: "folder.fill")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(HootColor.textSecondary)
                 .frame(width: 18)
             Text(group.name)
                 .fontWeight(.semibold)
             Text(count == 1 ? "1 repository" : "\(count) repositories")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(HootColor.textSecondary)
             Spacer()
             if !group.settings.isDefault {
                 Text("Own settings")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HootColor.textSecondary)
             }
         }
         .padding(.vertical, 2)
@@ -217,21 +217,21 @@ struct RepositoryLine: View {
         let isMissing = item.snapshot.refreshError?.kind == .pathMissing
         HStack(spacing: HootSpace.s8) {
             Image(systemName: isMissing ? "questionmark.folder" : "folder")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(HootColor.textSecondary)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.repository.displayName)
                     .fontWeight(.medium)
                 Text(OverviewPresentation.abbreviatedPath(item.repository.path))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HootColor.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             if item.repository.isPinned {
                 Image(systemName: "pin.fill")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HootColor.textSecondary)
                     .accessibilityLabel("Pinned")
             }
             Spacer()

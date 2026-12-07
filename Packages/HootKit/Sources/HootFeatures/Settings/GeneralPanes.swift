@@ -17,7 +17,7 @@ struct GeneralPane: View {
                 if loginStatus == .requiresApproval {
                     HStack {
                         Text("macOS is waiting for you to allow Hoot in Login Items.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(HootColor.textSecondary)
                         Spacer()
                         Button("Open Login Items…") { loginItem.openSystemSettings() }
                     }
@@ -49,7 +49,7 @@ struct GeneralPane: View {
                 Text("Keyboard shortcut")
             } footer: {
                 Text("Works from any app.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HootColor.textSecondary)
             }
             Section("Open in") {
                 EditorPicker(model: model, settings: settings)
@@ -95,10 +95,10 @@ private struct EditorPicker: View {
         } else {
             LabeledContent("Editor") {
                 Text("None found")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HootColor.textSecondary)
             }
             Text("Install VS Code, Cursor, Zed, Sublime Text or Xcode to open repositories and files from Hoot.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(HootColor.textSecondary)
         }
     }
 }
@@ -120,7 +120,7 @@ struct AppearancePane: View {
                 .accessibilityIdentifier("appearance-picker")
             } footer: {
                 Text(footer)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HootColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Section {
@@ -145,7 +145,7 @@ struct AppearancePane: View {
                 }
             } footer: {
                 Text(transparencyFooter)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HootColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

@@ -73,9 +73,9 @@ public enum HootPalette {
     public static let textSecondary = HootColorToken(
         name: "text-secondary",
         light: RGBA(99, 99, 104, 1),
-        dark: RGBA(161, 161, 168, 1),
+        dark: RGBA(176, 176, 183, 1),
         highContrastLight: RGBA(99, 99, 104, 1),
-        highContrastDark: RGBA(161, 161, 168, 1)
+        highContrastDark: RGBA(176, 176, 183, 1)
     )
     /// Placeholders, unchecked checkbox borders and hollow clean-state dots only (3:1 mark contrast). Never for information-bearing text.
     public static let textTertiary = HootColorToken(
@@ -83,7 +83,7 @@ public enum HootPalette {
         light: RGBA(134, 134, 139, 1),
         dark: RGBA(124, 124, 131, 1),
         highContrastLight: RGBA(99, 99, 104, 1),
-        highContrastDark: RGBA(161, 161, 168, 1)
+        highContrastDark: RGBA(176, 176, 183, 1)
     )
     /// Hairline dividers between header, filters, list and footer.
     public static let separator = HootColorToken(
@@ -145,17 +145,17 @@ public enum HootPalette {
     public static let accentText = HootColorToken(
         name: "accent-text",
         light: RGBA(34, 87, 181, 1),
-        dark: RGBA(122, 169, 245, 1),
+        dark: RGBA(145, 184, 247, 1),
         highContrastLight: RGBA(34, 87, 181, 1),
-        highContrastDark: RGBA(122, 169, 245, 1)
+        highContrastDark: RGBA(145, 184, 247, 1)
     )
     /// Selected chip and selected segment background.
     public static let accentFill = HootColorToken(
         name: "accent-fill",
         light: RGBA(42, 102, 201, 0.12),
-        dark: RGBA(122, 169, 245, 0.18),
+        dark: RGBA(122, 169, 245, 0.1),
         highContrastLight: RGBA(42, 102, 201, 0.24),
-        highContrastDark: RGBA(122, 169, 245, 0.36)
+        highContrastDark: RGBA(122, 169, 245, 0.2)
     )
     /// 2px keyboard focus ring, solid, >= 3:1 on every surface in both themes.
     public static let focusRing = HootColorToken(
@@ -169,17 +169,17 @@ public enum HootPalette {
     public static let success = HootColorToken(
         name: "success",
         light: RGBA(26, 107, 50, 1),
-        dark: RGBA(76, 196, 110, 1),
+        dark: RGBA(92, 207, 124, 1),
         highContrastLight: RGBA(26, 107, 50, 1),
-        highContrastDark: RGBA(76, 196, 110, 1)
+        highContrastDark: RGBA(92, 207, 124, 1)
     )
     /// Behind the A marker and success feedback.
     public static let successFill = HootColorToken(
         name: "success-fill",
         light: RGBA(31, 122, 58, 0.12),
-        dark: RGBA(76, 196, 110, 0.16),
+        dark: RGBA(76, 196, 110, 0.12),
         highContrastLight: RGBA(31, 122, 58, 0.24),
-        highContrastDark: RGBA(76, 196, 110, 0.32)
+        highContrastDark: RGBA(76, 196, 110, 0.24)
     )
     /// Uncommitted-changes dot, Modified (M) marker, 'n changed' count, warning feedback.
     public static let warning = HootColorToken(
@@ -193,57 +193,57 @@ public enum HootPalette {
     public static let warningFill = HootColorToken(
         name: "warning-fill",
         light: RGBA(166, 83, 0, 0.12),
-        dark: RGBA(240, 164, 58, 0.16),
+        dark: RGBA(240, 164, 58, 0.12),
         highContrastLight: RGBA(166, 83, 0, 0.24),
-        highContrastDark: RGBA(240, 164, 58, 0.32)
+        highContrastDark: RGBA(240, 164, 58, 0.24)
     )
     /// Errors, Deleted (D) marker, -line counts, destructive actions (Discard, Remove).
     public static let danger = HootColorToken(
         name: "danger",
-        light: RGBA(192, 38, 45, 1),
-        dark: RGBA(255, 107, 99, 1),
-        highContrastLight: RGBA(192, 38, 45, 1),
-        highContrastDark: RGBA(255, 107, 99, 1)
+        light: RGBA(179, 34, 42, 1),
+        dark: RGBA(255, 141, 133, 1),
+        highContrastLight: RGBA(179, 34, 42, 1),
+        highContrastDark: RGBA(255, 141, 133, 1)
     )
     /// Behind the D marker, error feedback, destructive hover.
     public static let dangerFill = HootColorToken(
         name: "danger-fill",
         light: RGBA(192, 38, 45, 0.1),
-        dark: RGBA(255, 107, 99, 0.16),
+        dark: RGBA(255, 107, 99, 0.12),
         highContrastLight: RGBA(192, 38, 45, 0.2),
-        highContrastDark: RGBA(255, 107, 99, 0.32)
+        highContrastDark: RGBA(255, 107, 99, 0.24)
     )
     /// Remote-sync state: the dot for repositories that only need push or pull, informational feedback.
     public static let info = HootColorToken(
         name: "info",
-        light: RGBA(14, 111, 134, 1),
+        light: RGBA(11, 99, 120, 1),
         dark: RGBA(92, 196, 220, 1),
-        highContrastLight: RGBA(14, 111, 134, 1),
+        highContrastLight: RGBA(11, 99, 120, 1),
         highContrastDark: RGBA(92, 196, 220, 1)
     )
     /// Informational feedback background.
     public static let infoFill = HootColorToken(
         name: "info-fill",
         light: RGBA(14, 111, 134, 0.11),
-        dark: RGBA(92, 196, 220, 0.15),
+        dark: RGBA(92, 196, 220, 0.12),
         highContrastLight: RGBA(14, 111, 134, 0.22),
-        highContrastDark: RGBA(92, 196, 220, 0.3)
+        highContrastDark: RGBA(92, 196, 220, 0.24)
     )
     /// Untracked (?) marker and neutral status text.
     public static let neutral = HootColorToken(
         name: "neutral",
-        light: RGBA(95, 95, 100, 1),
-        dark: RGBA(161, 161, 168, 1),
-        highContrastLight: RGBA(95, 95, 100, 1),
-        highContrastDark: RGBA(161, 161, 168, 1)
+        light: RGBA(89, 89, 94, 1),
+        dark: RGBA(180, 180, 186, 1),
+        highContrastLight: RGBA(89, 89, 94, 1),
+        highContrastDark: RGBA(180, 180, 186, 1)
     )
     /// Behind the ? marker and count badges.
     public static let neutralFill = HootColorToken(
         name: "neutral-fill",
         light: RGBA(0, 0, 0, 0.06),
-        dark: RGBA(255, 255, 255, 0.08),
+        dark: RGBA(255, 255, 255, 0.06),
         highContrastLight: RGBA(0, 0, 0, 0.12),
-        highContrastDark: RGBA(255, 255, 255, 0.16)
+        highContrastDark: RGBA(255, 255, 255, 0.12)
     )
     /// Disabled labels and glyphs (exempt from contrast minimums; never the only cue).
     public static let disabled = HootColorToken(

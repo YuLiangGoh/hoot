@@ -46,6 +46,47 @@ final class ContrastTests: XCTestCase {
         }
     }
 
+    /// The popover is glass: the desktop shows through its tint, so what text sits on depends on
+    /// what's behind it. In Light the worst case is a dark window behind the popover; in Dark, a
+    /// bright one. The backdrops are the blurred glass as measured on macOS 26 with a dark editor
+    /// (Light) or a light page (Dark) behind, with margin. Text, then each status colour on its own
+    /// fill (the M, ? and D markers, count pills), on the bare panel and on the expanded repository's
+    /// raised card. Increase Contrast turns on Reduce Transparency, so only Light and Dark apply.
+    func testTextIsReadableOnTheGlass() {
+        let backdrops: [(HootAppearance, RGBA)] = [(.light, RGBA(140, 140, 140)), (.dark, RGBA(90, 90, 90))]
+        let tones: [(HootColorToken, HootColorToken)] = [
+            (HootPalette.neutral, HootPalette.neutralFill), (HootPalette.success, HootPalette.successFill),
+            (HootPalette.warning, HootPalette.warningFill), (HootPalette.danger, HootPalette.dangerFill),
+            (HootPalette.info, HootPalette.infoFill), (HootPalette.accentText, HootPalette.accentFill),
+        ]
+        for (appearance, backdrop) in backdrops {
+            let panel = HootGlass.panelTintToken.value(for: appearance).composited(over: backdrop)
+            let card = HootGlass.raisedToken.value(for: appearance).composited(over: panel)
+            for (surface, ground) in [("panel", panel), ("card", card)] {
+                func check(_ token: HootColorToken, on base: RGBA, _ what: String) {
+                    let ratio = token.value(for: appearance).contrast(with: base)
+                    XCTAssertGreaterThanOrEqual(
+                        ratio, 4.5, "\(token.name) \(what) on the \(surface) in \(appearance): \(String(format: "%.2f", ratio)):1"
+                    )
+                }
+                check(HootPalette.textPrimary, on: ground, "")
+                check(HootPalette.textSecondary, on: ground, "")
+                for (tone, fill) in tones {
+                    check(tone, on: ground, "")
+                    check(tone, on: fill.value(for: appearance).composited(over: ground), "on its fill")
+                }
+            }
+        }
+        // Unpushed commits: their details on the accent tint, on the card.
+        for (appearance, backdrop) in backdrops {
+            let panel = HootGlass.panelTintToken.value(for: appearance).composited(over: backdrop)
+            let card = HootGlass.raisedToken.value(for: appearance).composited(over: panel)
+            let row = HootPalette.accentFill.value(for: appearance).composited(over: card)
+            let ratio = HootPalette.textSecondary.value(for: appearance).contrast(with: row)
+            XCTAssertGreaterThanOrEqual(ratio, 4.5, "text-secondary on an unpushed commit in \(appearance)")
+        }
+    }
+
     func testLabelsOnAccentAndMarks() {
         assertContrast(HootPalette.onAccent, on: HootPalette.accent, atLeast: 4.5)
         for ground in grounds {

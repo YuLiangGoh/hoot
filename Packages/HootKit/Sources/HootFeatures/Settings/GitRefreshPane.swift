@@ -32,7 +32,7 @@ struct GitRefreshPane: View {
                 Fetching downloads new commits from your remotes so Hoot can show what’s incoming. \
                 It never changes your files or branches: Pull does that.
                 """)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(HootColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -45,7 +45,7 @@ struct GitRefreshPane: View {
                 Text(settings.refreshesOnFileChange
                     ? "Hoot updates a repository a moment after you save a file or run Git in Terminal."
                     : "Hoot updates repositories when you press Refresh, after an action, and on each fetch.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HootColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -69,10 +69,10 @@ struct GitRefreshPane: View {
                             gitStatus.text,
                             systemImage: gitStatus.isProblem ? "exclamationmark.triangle.fill" : "checkmark.circle"
                         )
-                        .foregroundStyle(gitStatus.isProblem ? HootColor.warning : .secondary)
+                        .foregroundStyle(gitStatus.isProblem ? HootColor.warning : HootColor.textSecondary)
                     } else {
                         Label("Looking for Git…", systemImage: "ellipsis.circle")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(HootColor.textSecondary)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -88,7 +88,7 @@ struct GitRefreshPane: View {
                 Text("Git")
             } footer: {
                 Text("Leave empty and Hoot looks in Homebrew’s folders, then uses the Xcode Command Line Tools.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HootColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
