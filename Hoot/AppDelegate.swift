@@ -44,9 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registerHotKey()
         updates.setAutomaticChecks(checksForUpdatesAutomatically)
 
-        // UI tests launch with this argument to start with the popover open.
-        if ProcessInfo.processInfo.arguments.contains("-HootOpenPopoverOnLaunch") {
-            host.open()
+        if opensPopoverOnLaunch {
+            host.openWhenPlaced()
         }
         Task { await startMonitoring(store) }
 
@@ -59,6 +58,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 showSettings()
             }
         #endif
+    }
+
+    /// Hoot has no Dock icon and no window, so opening it from Finder, Launchpad or Spotlight would
+    /// show nothing but the owl. It opens the popover instead, under the owl, so it's clear that Hoot
+    /// is running and where it lives. Not when it starts at login: then it stays in the menu bar.
+    private var opensPopoverOnLaunch: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        // UI tests launch with this argument to start with the popover open.
+        if arguments.contains("-HootOpenPopoverOnLaunch") {
+            return true
+        }
+        #if DEBUG
+            if arguments.contains("-HootDesignGallery") || arguments.contains("-HootOpenSettingsOnLaunch") {
+                return false
+            }
+        #endif
+        return !Self.launchedAsLoginItem
+    }
+
+    /// Whether macOS opened Hoot at login, read from the event that launched it.
+    private static var launchedAsLoginItem: Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventID == kAEOpenApplication
+        else { return false }
+        return event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
+
+    /// Opening Hoot again while it runs (from Finder, Launchpad or Spotlight) shows the popover, or
+    /// brings Settings forward if it's open.
+    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        if let settingsWindow, settingsWindow.isVisible {
+            NSApp.activate()
+            settingsWindow.makeKeyAndOrderFront(nil)
+        } else {
+            panelHost?.open()
+        }
+        return false
     }
 
     func applicationWillTerminate(_: Notification) {

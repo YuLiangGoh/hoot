@@ -160,15 +160,14 @@ final class PanelMenuBarHost: NSObject {
             ?? NSScreen.main
         guard let screen else { return }
         let origin = PopoverPlacement.origin(size: panel.frame.size, anchor: anchor, visibleFrame: screen.visibleFrame)
-        panel.setFrameOrigin(origin)
         statusItem.button?.highlight(anchor != nil)
-        panel.makeKeyAndOrderFront(nil)
+        panel.appear(at: origin)
         model.popoverDidOpen()
     }
 
     /// The menu bar icon's frame on screen, or `nil` if macOS is hiding it
     /// (for example behind the notch when the menu bar is full).
-    private func statusItemFrame() -> NSRect? {
+    func statusItemFrame() -> NSRect? {
         guard let button = statusItem.button, let window = button.window, let screen = window.screen else { return nil }
         let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
         let isOnScreen = window.isVisible && window.occlusionState.contains(.visible)
@@ -305,7 +304,7 @@ final class PopoverPanel: NSPanel {
         backgroundColor = .clear
         isOpaque = false
         hasShadow = true
-        animationBehavior = .utilityWindow
+        animationBehavior = .none // PopoverPanel.appear(at:) animates it
         identifier = NSUserInterfaceItemIdentifier("hoot-popover")
         setAccessibilityLabel("Hoot")
     }
