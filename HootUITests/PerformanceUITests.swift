@@ -34,10 +34,17 @@ final class PerformanceUITests: XCTestCase {
         waitForLabel(row("generated-assets"), containing: "5000 changed files")
         waitForLabel(element("footer"), containing: "50 repositories")
 
-        // A list capped at 200 files, then "and 4800 more files".
+        // A list capped at 200 files, then "and 4800 more files". The rows are built as they scroll
+        // into view, so scroll down to the end of the list, then back.
         expand("generated-assets")
-        XCTAssertTrue(app.staticTexts["and 4800 more files"].waitForExistence(timeout: 5))
+        let more = app.staticTexts["and 4800 more files"]
+        let list = app.scrollViews.firstMatch
+        for _ in 0 ..< 12 where !more.exists {
+            list.scroll(byDeltaX: 0, deltaY: -600)
+        }
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
         attach("generated-assets")
+        list.scroll(byDeltaX: 0, deltaY: 10000)
         tap(row("generated-assets"))
 
         // The monorepo opens straight away despite its 20,000 files. (The list only builds the
@@ -55,15 +62,14 @@ final class PerformanceUITests: XCTestCase {
 
         // Opening the popover, five times.
         for _ in 0 ..< 5 {
-            app.typeKey(.escape, modifierFlags: [])
-            XCTAssertTrue(popover.waitForNonExistence(timeout: 3))
+            close(popover)
             reopen()
             XCTAssertTrue(popover.waitForExistence(timeout: 3))
             waitUntilStill(row("generated-assets"))
         }
 
         // Idle: nothing changes for 15 seconds.
-        app.typeKey(.escape, modifierFlags: [])
+        close(popover)
         let idleStart = try lastStats()
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 15))
         let idleEnd = try lastStats()
@@ -91,6 +97,15 @@ final class PerformanceUITests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    /// Esc until the popover closes: the first leaves the search field, which has focus when it opens.
+    private func close(_ popover: XCUIElement) {
+        for _ in 0 ..< 3 where popover.exists {
+            app.typeKey(.escape, modifierFlags: [])
+            _ = popover.waitForNonExistence(timeout: 1)
+        }
+        XCTAssertFalse(popover.exists, "the popover closes")
+    }
 
     /// Opens the popover from the menu bar icon, or with the global shortcut when macOS hides the
     /// icon (no room beside the notch).

@@ -3,18 +3,41 @@ import HootDesign
 import HootGit
 import SwiftUI
 
-/// The expanded repository (spec 6): Changes | History tabs, then Open in….
-/// A failed action shows its error inside, next to the actions, so the files stay in reach.
-struct RepoWorkspace: View {
+/// The expanded repository (spec 6): Changes | History tabs, then Open in…. A failed action shows its
+/// error inside, next to the actions, so the files stay in reach.
+///
+/// It comes in pieces, each its own item in the popover's lazy list, so only the file rows in view
+/// are built: `WorkspaceHead` (the tabs and what's above the files), one `WorkspaceFile` per file,
+/// and `WorkspaceTail` (the rest). With an accessibility client attached (VoiceOver, XCTest),
+/// building 200 file rows at once blocked the main thread for over 30 seconds. The list draws the
+/// raised card behind the pieces.
+enum Workspace {
+    /// Very long lists stop here, with "and N more files".
+    static let fileLimit = 200
+
+    /// The files listed as their own rows: those of the Changes tab, when it shows the list.
+    @MainActor static func files(_ model: PopoverModel, _ item: RepoItem) -> ArraySlice<FileChange> {
+        guard model.draft(item.id).tab == .changes else { return [] }
+        return (item.snapshot.status?.changes ?? []).prefix(fileLimit)
+    }
+
+    /// The expanded repository's content inset from the card's edges.
+    static let inset = HootSpace.s10 + HootSpace.s2
+}
+
+/// The tabs, then what comes above the files: an operation in progress and select-all. With no
+/// files to list (History, or nothing changed) the whole tab is here.
+struct WorkspaceHead: View {
     let model: PopoverModel
     let item: RepoItem
     let failure: RepoProblem?
     let focus: FocusState<PopoverFocus?>.Binding
     /// Set once a tab is chosen, so the first tab doesn't slide in as the repository expands.
-    @State private var hasSwitched = false
+    @Binding var hasSwitched: Bool
 
     var body: some View {
         let id = item.id
+        let changes = item.snapshot.status?.changes ?? []
         VStack(alignment: .leading, spacing: HootSpace.s10) {
             HootSegmentedControl(
                 "\(item.repository.displayName) views",
@@ -38,93 +61,122 @@ struct RepoWorkspace: View {
             .accessibilityIdentifier("repo-tabs")
             switch model.draft(id).tab {
             case .changes:
-                ChangesTab(model: model, item: item, failure: failure, focus: focus)
-                    .modifier(PageIn(from: .leading, animated: hasSwitched))
+                VStack(alignment: .leading, spacing: HootSpace.s10) {
+                    if let operation = item.snapshot.status?.operationInProgress {
+                        OperationNotice(model: model, item: item, operation: operation)
+                    }
+                    if changes.isEmpty {
+                        NoChanges(model: model, item: item)
+                    } else {
+                        SelectAll(model: model, item: item, changes: changes)
+                    }
+                }
+                .modifier(PageIn(from: .leading, animated: hasSwitched))
             case .history:
                 HistoryTab(model: model, item: item)
                     .modifier(PageIn(from: .trailing, animated: hasSwitched))
             }
-            Rectangle()
-                .fill(HootColor.separator)
-                .frame(height: 0.5)
-            OpenInBar(model: model, item: item)
         }
-        // On the expanded repository's raised card, which draws the background.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // On the expanded repository's raised card, which the list draws behind the pieces.
         .padding(.top, HootSpace.s4)
-        .padding(.horizontal, HootSpace.s2)
+        .padding(.horizontal, Workspace.inset)
         // Loaded ahead, while Changes shows, so History opens at its full height instead of showing
         // "Loading commits…" and then growing. Reloads when the branch moves: a commit, push, pull or fetch.
         .task(id: HistoryKey(item.snapshot)) { await model.loadHistory(id) }
     }
 }
 
-/// The Changes tab: the files, the message, and Commit / Commit & Push (spec 6.3–6.5).
-private struct ChangesTab: View {
+/// One file of the Changes tab.
+struct WorkspaceFile: View {
+    let model: PopoverModel
+    let id: UUID
+    let change: FileChange
+
+    var body: some View {
+        // The rows' own padding lines their text up with the content above.
+        FileLine(model: model, id: id, change: change)
+            .padding(.horizontal, Workspace.inset - HootSpace.s6)
+    }
+}
+
+/// After the files: how many more, the message, any failure, the actions, then Open in….
+struct WorkspaceTail: View {
     let model: PopoverModel
     let item: RepoItem
     let failure: RepoProblem?
     let focus: FocusState<PopoverFocus?>.Binding
+    @Binding var hasSwitched: Bool
 
     var body: some View {
         let changes = item.snapshot.status?.changes ?? []
+        let listsFiles = model.draft(item.id).tab == .changes && !changes.isEmpty
         VStack(alignment: .leading, spacing: HootSpace.s10) {
-            if let operation = item.snapshot.status?.operationInProgress {
-                OperationNotice(model: model, item: item, operation: operation)
+            if listsFiles {
+                VStack(alignment: .leading, spacing: HootSpace.s10) {
+                    if changes.count > Workspace.fileLimit {
+                        Text("and \(OverviewPresentation.countLabel(changes.count - Workspace.fileLimit, "more file"))")
+                            .font(HootType.meta.font)
+                            .foregroundStyle(HootColor.textSecondary)
+                            .padding(.top, HootSpace.s4 - HootSpace.s10)
+                    }
+                    CommitMessageField(model: model, item: item, focus: focus)
+                    Problems(model: model, item: item, failure: failure)
+                    CommitActions(model: model, item: item)
+                }
+                .modifier(PageIn(from: .leading, animated: hasSwitched))
+            } else if model.draft(item.id).tab == .changes {
+                Problems(model: model, item: item, failure: failure)
+                    .modifier(PageIn(from: .leading, animated: hasSwitched))
             }
-            if changes.isEmpty {
-                NoChanges(model: model, item: item)
-            } else {
-                FileList(model: model, item: item, changes: changes)
-                CommitMessageField(model: model, item: item, focus: focus)
-            }
-            if let failure {
-                FailureFeedback(model: model, item: item, problem: failure)
-            } else if item.snapshot.remoteUnreachable, let error = item.snapshot.fetchError {
-                UnreachableRemoteNotice(model: model, item: item, error: error)
-            }
-            if !changes.isEmpty {
-                CommitActions(model: model, item: item)
-            }
+            Rectangle()
+                .fill(HootColor.separator)
+                .frame(height: 0.5)
+            OpenInBar(model: model, item: item)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, HootSpace.s10)
+        .padding(.horizontal, Workspace.inset)
+        .padding(.bottom, HootSpace.s10)
+    }
+}
+
+/// A failed action, or a remote that couldn't be reached.
+private struct Problems: View {
+    let model: PopoverModel
+    let item: RepoItem
+    let failure: RepoProblem?
+
+    var body: some View {
+        if let failure {
+            FailureFeedback(model: model, item: item, problem: failure)
+        } else if item.snapshot.remoteUnreachable, let error = item.snapshot.fetchError {
+            UnreachableRemoteNotice(model: model, item: item, error: error)
         }
     }
 }
 
-/// Select-all, then one row per file. Very long lists stop at `limit` (Phase 8 tunes this).
-private struct FileList: View {
+/// Select-all and how many files the next commit takes.
+private struct SelectAll: View {
     let model: PopoverModel
     let item: RepoItem
     let changes: [FileChange]
-    private let limit = 200
 
     var body: some View {
         let id = item.id
         let selected = model.selectedChanges(item).count
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: HootSpace.s8) {
-                Toggle(isOn: Binding(get: { selected == changes.count }, set: { model.setAllIncluded($0, in: id) })) {
-                    Text("Include all files in commit")
-                }
-                .toggleStyle(HootCheckboxStyle(isMixed: selected > 0 && selected < changes.count))
-                .frame(width: 16)
-                Text(selectionText(selected: selected))
-                    .font(HootType.label.font)
-                    .foregroundStyle(HootColor.textSecondary)
-                    .accessibilityIdentifier("selection-summary")
+        HStack(spacing: HootSpace.s8) {
+            Toggle(isOn: Binding(get: { selected == changes.count }, set: { model.setAllIncluded($0, in: id) })) {
+                Text("Include all files in commit")
             }
-            .padding(.horizontal, HootSpace.s6)
-            .frame(height: 22)
-            ForEach(changes.prefix(limit)) { change in
-                FileLine(model: model, id: id, change: change)
-            }
-            if changes.count > limit {
-                Text("and \(OverviewPresentation.countLabel(changes.count - limit, "more file"))")
-                    .font(HootType.meta.font)
-                    .foregroundStyle(HootColor.textSecondary)
-                    .padding(.horizontal, HootSpace.s6)
-                    .padding(.top, HootSpace.s4)
-            }
+            .toggleStyle(HootCheckboxStyle(isMixed: selected > 0 && selected < changes.count))
+            .frame(width: 16)
+            Text(selectionText(selected: selected))
+                .font(HootType.label.font)
+                .foregroundStyle(HootColor.textSecondary)
+                .accessibilityIdentifier("selection-summary")
         }
-        .padding(.horizontal, -HootSpace.s6)
+        .frame(height: 22)
     }
 
     private func selectionText(selected: Int) -> String {

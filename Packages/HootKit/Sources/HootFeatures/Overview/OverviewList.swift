@@ -32,18 +32,21 @@ struct OverviewList: View {
         } else if model.visibleItems.isEmpty {
             noMatches
         } else {
-            LazyVStack(spacing: HootSpace.s4) {
+            // No spacing of its own: each item adds `itemSpacing` below itself, so the expanded
+            // repository's file rows can sit flush.
+            LazyVStack(spacing: 0) {
                 if model.allClean, model.filter == .all, model.searchText.isEmpty {
                     InlineFeedback(.success, message: "All repositories are up to date.", compact: true)
                         .padding(.top, HootSpace.s2)
-                        .padding(.bottom, HootSpace.s6)
+                        .padding(.bottom, HootSpace.s6 + itemSpacing)
                 }
                 ForEach(model.visibleSections) { section in
                     OverviewSection(model: model, section: section, focus: focus)
                 }
             }
+            .backgroundPreferenceValue(CardPiecesKey.self) { ExpandedCard(pieces: $0) }
             .padding(.top, HootSpace.s4)
-            .padding(.bottom, HootSpace.s10)
+            .padding(.bottom, HootSpace.s10 - itemSpacing)
             .padding(.horizontal, HootSpace.s10)
         }
     }
@@ -75,6 +78,9 @@ struct OverviewList: View {
     }
 }
 
+/// The space below each item of the list.
+private let itemSpacing = HootSpace.s4
+
 /// Scroll target for a group's header.
 struct GroupAnchor: Hashable {
     let id: UUID
@@ -95,6 +101,7 @@ private struct OverviewSection: View {
                 .id(GroupAnchor(id: group.id))
                 // Space above every header but the first, so groups read as blocks.
                 .padding(.top, model.visibleSections.first?.id == section.id ? 0 : HootSpace.s6)
+                .padding(.bottom, itemSpacing)
         } else if !model.groups.isEmpty {
             // Ungrouped rows get a plain heading, or they'd read as part of the group above.
             HStack(spacing: HootSpace.s4) {
@@ -113,6 +120,7 @@ private struct OverviewSection: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("group-header-other")
+            .padding(.bottom, itemSpacing)
         }
         if !isCollapsed {
             ForEach(section.items) { item in
@@ -123,13 +131,23 @@ private struct OverviewSection: View {
 }
 
 /// One repository: its row, its context menu and, when expanded, its well.
+///
+/// Expanded on a list of files, it's several items of the lazy list (see `Workspace`): the row with
+/// the tabs, one per file, then the rest. Each reports its frame so the list can draw one raised card
+/// behind them all.
 private struct OverviewRow: View {
     let model: PopoverModel
     let item: RepoItem
     let focus: FocusState<PopoverFocus?>.Binding
+    /// Set once a tab is chosen, so the first tab doesn't slide in as the repository expands.
+    @State private var hasSwitchedTab = false
 
     var body: some View {
         let isExpanded = model.expandedID == item.id
+        // Stays open while an action runs from inside it; only a still-checking row has nothing to show.
+        let showsWell = isExpanded && !item.snapshot.isChecking
+        let problem = model.problem(for: item)
+        let showsWorkspace = showsWell && !ExpandedWell.replacesWorkspace(problem)
         let busy = OverviewPresentation.busyLabel(item.snapshot)
         VStack(spacing: 0) {
             RepoRow(
@@ -145,19 +163,29 @@ private struct OverviewRow: View {
             .contextMenu { RepoContextMenu(model: model, item: item) }
             .modifier(RowActions(model: model, item: item))
             .accessibilityIdentifier("repo-row-\(item.repository.displayName)")
-            // Stays open while an action runs from inside it; only a still-checking row has nothing to show.
-            if isExpanded, !item.snapshot.isChecking {
-                ExpandedWell(model: model, item: item, focus: focus)
+            if showsWorkspace {
+                WorkspaceHead(model: model, item: item, failure: problem, focus: focus, hasSwitched: $hasSwitchedTab)
+                    .transition(.opacity)
+            } else if showsWell {
+                ExpandedWell(model: model, item: item, problem: problem)
                     .transition(.opacity)
             }
         }
-        // Expanded, the repository is one raised card: its row on top, its work below.
-        .background {
-            if isExpanded {
-                Color.clear.hootGlass(.raised, cornerRadius: 14)
+        .cardPiece(isExpanded, top: true, bottom: !showsWorkspace)
+        .padding(.top, isExpanded ? HootSpace.s2 : 0)
+        .padding(.bottom, showsWorkspace ? 0 : (isExpanded ? HootSpace.s2 : 0) + itemSpacing)
+        .id(item.id)
+        if showsWorkspace {
+            ForEach(Workspace.files(model, item)) { change in
+                WorkspaceFile(model: model, id: item.id, change: change)
+                    .cardPiece(true, top: false, bottom: false)
+                    .transition(.opacity)
             }
+            WorkspaceTail(model: model, item: item, failure: problem, focus: focus, hasSwitched: $hasSwitchedTab)
+                .cardPiece(true, top: false, bottom: true)
+                .padding(.bottom, HootSpace.s2 + itemSpacing)
+                .transition(.opacity)
         }
-        .padding(.vertical, isExpanded ? HootSpace.s2 : 0)
     }
 }
 
@@ -283,44 +311,6 @@ struct MoveToGroupMenu: View {
                     .disabled(current == nil)
             }
         }
-    }
-}
-
-/// The expanded repository. A missing folder or an unreadable repository explains itself, with its
-/// recovery; otherwise the workspace shows Changes and History, with any failed action inside.
-private struct ExpandedWell: View {
-    let model: PopoverModel
-    let item: RepoItem
-    let focus: FocusState<PopoverFocus?>.Binding
-
-    var body: some View {
-        Group {
-            switch model.problem(for: item) {
-            case .unavailable:
-                InlineFeedback(
-                    .warning,
-                    title: "Folder not found",
-                    message: "`\(OverviewPresentation.abbreviatedPath(item.repository.path))` was moved, renamed or deleted. "
-                        + "Hoot keeps the entry until you locate or remove it."
-                ) {
-                    HootButton("Locate…", size: .small) { model.locate(item.id) }
-                    HootButton("Remove from Hoot…", kind: .danger, size: .small) { model.remove(item.id) }
-                }
-            case let .failed(nil, error):
-                // The status can't be read, so there are no files to show.
-                let copy = OverviewPresentation.errorCopy(.failed(action: nil, error: error), item: item)
-                InlineFeedback(.error, title: copy?.title, message: copy?.message, details: error.technicalDetails) {
-                    HootButton("Retry", size: .small) { model.retry(item.id) }
-                    HootButton("Open in Terminal", systemImage: "terminal", kind: .plain, size: .small) {
-                        model.open(item.id, in: .terminal)
-                    }
-                }
-            case let problem:
-                RepoWorkspace(model: model, item: item, failure: problem, focus: focus)
-            }
-        }
-        .padding(.horizontal, HootSpace.s10)
-        .padding(.bottom, HootSpace.s10)
     }
 }
 

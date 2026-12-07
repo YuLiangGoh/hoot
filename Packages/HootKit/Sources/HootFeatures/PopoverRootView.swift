@@ -52,11 +52,18 @@ public struct PopoverRootView: View {
 
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
-                    OverviewList(model: model, focus: $focus)
-                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { listHeight = $0 }
+                    VStack(spacing: 0) {
+                        Color.clear.frame(height: 0).id(Self.listTop)
+                        OverviewList(model: model, focus: $focus)
+                    }
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { listHeight = $0 }
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .frame(height: min(listHeight, maxListHeight))
+                // New results start at the top. Left scrolled down, a list that shrinks (one search
+                // result after scrolling past 30 rows) kept its offset and showed nothing.
+                .onChange(of: model.searchText) { proxy.scrollTo(Self.listTop, anchor: .top) }
+                .onChange(of: model.filter) { proxy.scrollTo(Self.listTop, anchor: .top) }
                 .onChange(of: focus) { _, newValue in
                     switch newValue {
                     case let .row(id)?: proxy.scrollTo(id)
@@ -128,6 +135,9 @@ public struct PopoverRootView: View {
             }
         }
     }
+
+    /// Scroll target at the top of the list.
+    private static let listTop = "list-top"
 
     private var maxListHeight: CGFloat {
         // 0.5 pt separator above the footer, and the 30 pt footer.
