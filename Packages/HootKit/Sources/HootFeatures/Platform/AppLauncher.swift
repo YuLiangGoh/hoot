@@ -1,4 +1,5 @@
 import AppKit
+import HootDesign
 
 /// An app a repository can be opened in.
 public struct ExternalApp: Equatable, Sendable, Identifiable {
@@ -47,6 +48,8 @@ public struct AppLauncher {
     public var copy: (String) -> Void
     /// The editor chosen in Settings, if any.
     public var preferredEditorID: () -> String? = { nil }
+    /// Opens a file in the app macOS uses for its type.
+    public var openWithDefaultApp: (URL) -> Void = { _ in }
 
     public init(
         isInstalled: @escaping (String) -> Bool,
@@ -73,7 +76,13 @@ public struct AppLauncher {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
         }
-    )
+    ).with { $0.openWithDefaultApp = { NSWorkspace.shared.open($0) } }
+
+    private func with(_ change: (inout AppLauncher) -> Void) -> AppLauncher {
+        var copy = self
+        change(&copy)
+        return copy
+    }
 
     /// The editor chosen in Settings if it's still installed, otherwise the first installed one.
     public var editor: ExternalApp? {
@@ -100,5 +109,30 @@ public struct AppLauncher {
 
     public func openInApps(preferring groupEditorID: String?) -> [ExternalApp] {
         [editor(preferring: groupEditorID), ExternalApp.terminal].compactMap(\.self)
+    }
+
+    // MARK: - Opening one file
+
+    static let defaultAppTarget = "default-app"
+    static let finderTarget = "finder"
+
+    /// Where a file can be opened, for the diff's Open menu: the usual editor first (the group's, then
+    /// the one in Settings), the other installed editors, the file type's default app, then Finder.
+    public func fileTargets(preferring groupEditorID: String?) -> [OpenTarget] {
+        let first = editor(preferring: groupEditorID)
+        let editors = [first].compactMap(\.self) + installedEditors.filter { $0 != first }
+        return editors.map { OpenTarget(id: $0.bundleIdentifier, title: "Open in \($0.name)") } + [
+            OpenTarget(id: Self.defaultAppTarget, title: "Open with Default App"),
+            OpenTarget(id: Self.finderTarget, title: "Show in Finder"),
+        ]
+    }
+
+    /// Opens `file` where `target` says.
+    public func open(_ file: URL, at target: OpenTarget) {
+        switch target.id {
+        case Self.defaultAppTarget: openWithDefaultApp(file)
+        case Self.finderTarget: reveal(file)
+        default: open(file, target.id)
+        }
     }
 }

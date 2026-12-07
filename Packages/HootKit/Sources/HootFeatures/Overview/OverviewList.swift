@@ -177,7 +177,7 @@ private struct OverviewRow: View {
         .id(item.id)
         if showsWorkspace {
             ForEach(Workspace.files(model, item)) { change in
-                WorkspaceFile(model: model, id: item.id, change: change)
+                WorkspaceFile(model: model, id: item.id, change: change, focus: focus)
                     .cardPiece(true, top: false, bottom: false)
                     .transition(.opacity)
             }

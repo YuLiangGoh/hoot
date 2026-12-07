@@ -20,11 +20,17 @@ public extension PopoverModel {
         return group.isCollapsed && searchText.isEmpty
     }
 
-    /// Group headers and rows, top to bottom, as ↑/↓ visit them. Rows of collapsed groups are skipped.
+    /// Group headers and rows, top to bottom, as ↑/↓ visit them, with the expanded repository's
+    /// files after its row. Rows of collapsed groups are skipped.
     var focusOrder: [PopoverFocus] {
         visibleSections.flatMap { section -> [PopoverFocus] in
             let header = section.group.map { [PopoverFocus.group($0.id)] } ?? []
-            return isCollapsed(section) ? header : header + section.items.map { .row($0.id) }
+            guard !isCollapsed(section) else { return header }
+            return header + section.items.flatMap { item -> [PopoverFocus] in
+                let files = item.id == expandedID && !item.snapshot.isChecking
+                    ? Workspace.files(self, item).map { PopoverFocus.file(item.id, $0.path) } : []
+                return [.row(item.id)] + files
+            }
         }
     }
 
@@ -43,7 +49,8 @@ public extension PopoverModel {
                 self.expandedID = nil
             }
             switch focus {
-            case let .row(rowID) where members.contains(rowID), let .commitMessage(rowID) where members.contains(rowID):
+            case let .row(rowID) where members.contains(rowID), let .commitMessage(rowID) where members.contains(rowID),
+                 let .file(rowID, _) where members.contains(rowID):
                 focus = .group(id)
             default:
                 break

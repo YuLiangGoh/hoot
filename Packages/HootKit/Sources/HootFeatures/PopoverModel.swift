@@ -15,6 +15,15 @@ public protocol PopoverHost: AnyObject {
     /// Asks before discarding a file's changes (spec 10.4). `movesToTrash` for files Git doesn't
     /// have a committed copy of: they go to the Trash instead of being restored.
     func confirmDiscard(path: String, movesToTrash: Bool) async -> Bool
+    /// Shows or hides the side panel with `openDiff` in it.
+    func setDiffVisible(_ visible: Bool)
+    /// Gives keyboard focus to the side panel (Tab into the diff), or back to the popover (⇧Tab).
+    func focusSidePanel(_ focused: Bool)
+}
+
+public extension PopoverHost {
+    func setDiffVisible(_: Bool) {}
+    func focusSidePanel(_: Bool) {}
 }
 
 /// Where keyboard focus is in the popover. Mirrored from the view so Esc can follow its order.
@@ -23,6 +32,8 @@ public enum PopoverFocus: Hashable, Sendable {
     /// A group's header (Phase 10).
     case group(UUID)
     case row(UUID)
+    /// A file in the expanded repository's Changes tab, by path (Phase 11).
+    case file(UUID, String)
     case commitMessage(UUID)
 }
 
@@ -55,6 +66,10 @@ public final class PopoverModel {
     public internal(set) var pending: [UUID: PendingAction] = [:]
     /// Per repository: the History tab's commits, loaded when the tab shows.
     public internal(set) var histories: [UUID: HistoryState] = [:]
+    /// The file whose diff the side panel shows, if any.
+    public internal(set) var openDiff: OpenDiff?
+    /// Counts Tabs into the open diff's lines: each one focuses them.
+    public internal(set) var diffFocusRequests = 0
     /// Incremented each time the popover opens, so the view can reset focus.
     public private(set) var openCount = 0
     /// Incremented by ⌘F.
@@ -63,6 +78,7 @@ public final class PopoverModel {
     @ObservationIgnored public weak var host: PopoverHost?
     @ObservationIgnored public let launcher: AppLauncher
     @ObservationIgnored private var footerTask: Task<Void, Never>?
+    @ObservationIgnored var diffTask: Task<Void, Never>?
     @ObservationIgnored private let footerDuration: Duration
 
     public init(store: RepositoryStore?, launcher: AppLauncher = .system, footerDuration: Duration = .seconds(3)) {
@@ -286,6 +302,11 @@ public extension PopoverModel {
             focus = first
             return true
         }
+        // From a file back to its repository; the side panel closed first (the host's Esc).
+        if case let .file(id, _) = focus {
+            focus = .row(id)
+            return true
+        }
         // Leaving the commit message keeps what's typed.
         if case let .commitMessage(id) = focus {
             focus = .row(id)
@@ -309,8 +330,8 @@ public extension PopoverModel {
             if offset > 0, let first = order.first {
                 focus = first
             }
-        case let .row(id), let .group(id):
-            guard let index = order.firstIndex(where: { $0 == .row(id) || $0 == .group(id) }) else {
+        case .row, .group, .file:
+            guard let current = focus, let index = order.firstIndex(of: current) else {
                 focus = order.first
                 return
             }
@@ -319,6 +340,7 @@ public extension PopoverModel {
                 focus = .search
             } else if next < order.count {
                 focus = order[next]
+                followFocusWithDiff()
             }
         }
     }
@@ -363,6 +385,9 @@ public extension PopoverModel {
     func toggleExpanded(_ id: UUID) {
         if expandedID == id {
             expandedID = nil
+            if case .file(id, _) = focus {
+                focus = .row(id)
+            }
             return
         }
         guard let item = item(id), OverviewPresentation.busyLabel(item.snapshot) == nil else { return }

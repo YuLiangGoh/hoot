@@ -69,6 +69,7 @@ public struct PopoverRootView: View {
                 .onChange(of: focus) { _, newValue in
                     switch newValue {
                     case let .row(id)?: proxy.scrollTo(id)
+                    case let .file(id, path)?: proxy.scrollTo(PopoverFocus.file(id, path))
                     case let .group(id)?: proxy.scrollTo(GroupAnchor(id: id))
                     default: break
                     }
@@ -114,6 +115,8 @@ public struct PopoverRootView: View {
         // ←/→ collapse and expand the focused group (from its header or one of its rows).
         .onKeyPress(.leftArrow) { collapseGroup(true) }
         .onKeyPress(.rightArrow) { collapseGroup(false) }
+        // Tab on the file whose diff is open goes into its lines (⇧Tab there comes back).
+        .onKeyPress(keys: [.tab], action: tabIntoDiff)
         .background {
             // ⌘F focuses search (R3), ⌘Q quits. Hidden buttons carry the shortcuts: the popover
             // doesn't make Hoot the active app, so the app menu's shortcuts don't reach it.
@@ -177,6 +180,11 @@ public struct PopoverRootView: View {
         case .row, .group: model.collapseFocusedGroup(collapse) ? .handled : .ignored
         default: .ignored
         }
+    }
+
+    private func tabIntoDiff(_ press: KeyPress) -> KeyPress.Result {
+        guard !press.modifiers.contains(.shift) else { return .ignored }
+        return model.focusDiff() ? .handled : .ignored
     }
 
     private func moveFocus(by offset: Int) -> KeyPress.Result {

@@ -1,5 +1,6 @@
 import Foundation
 import HootCore
+import HootDesign
 import HootGit
 
 /// The expanded repository's tabs (spec 6.1).
@@ -223,6 +224,21 @@ public extension PopoverModel {
         } else {
             launcher.reveal(url)
         }
+    }
+
+    /// Where the diff's Open menu offers to open a file in this repository.
+    func fileTargets(for id: UUID) -> [OpenTarget] {
+        launcher.fileTargets(preferring: store?.editorID(for: id))
+    }
+
+    /// Opens the file where the user picked from the diff's Open menu.
+    func openFile(_ id: UUID, _ change: FileChange, at target: OpenTarget) {
+        guard let url = fileURL(id, change) else { return }
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            showFooter("\(url.lastPathComponent) was deleted, so there’s nothing to open.", isSuccess: false)
+            return
+        }
+        launcher.open(url, at: target)
     }
 
     func revealFile(_ id: UUID, _ change: FileChange) {

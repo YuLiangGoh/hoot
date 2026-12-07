@@ -50,6 +50,13 @@ final class AccessibilityUITests: XCTestCase {
         XCTAssertTrue(element("commit-message").waitForExistence(timeout: 5))
         try check("changes")
 
+        // The diff in the side panel (Phase 11).
+        tap(element("file-row-README.md"))
+        XCTAssertTrue(element("diff-lines").waitForExistence(timeout: 5))
+        try check("diff")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(element("diff-panel").waitForNonExistence(timeout: 3))
+
         tap(app.buttons["History"])
         XCTAssertTrue(element("history-summary").waitForExistence(timeout: 5))
         try check("history")

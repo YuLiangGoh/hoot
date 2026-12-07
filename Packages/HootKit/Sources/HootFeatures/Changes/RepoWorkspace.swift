@@ -92,10 +92,13 @@ struct WorkspaceFile: View {
     let model: PopoverModel
     let id: UUID
     let change: FileChange
+    let focus: FocusState<PopoverFocus?>.Binding
 
     var body: some View {
         // The rows' own padding lines their text up with the content above.
         FileLine(model: model, id: id, change: change)
+            .focused(focus, equals: .file(id, change.path))
+            .id(PopoverFocus.file(id, change.path))
             .padding(.horizontal, Workspace.inset - HootSpace.s6)
     }
 }
@@ -200,7 +203,7 @@ private struct FileLine: View {
                 status: FileStatus(rawValue: change.kind.rawValue) ?? .modified,
                 additions: change.submodule == nil ? change.additions : nil,
                 deletions: change.submodule == nil ? change.deletions : nil,
-                note: change.submodule.map(Self.submoduleNote)
+                note: change.submodule.map(Self.submoduleNote) ?? (change.isPartlyStaged ? "partly staged" : nil)
             ),
             isIncluded: Binding(
                 get: { model.isIncluded(change, in: id) },
@@ -208,12 +211,17 @@ private struct FileLine: View {
             ),
             openLabel: editor == nil ? "Show in Finder" : "Open",
             onOpen: { model.openFile(id, change) },
-            onDiscard: canDiscard ? { model.discard(id, change) } : nil
+            onDiscard: canDiscard ? { model.discard(id, change) } : nil,
+            isSelected: model.isDiffOpen(id, change),
+            onSelect: { model.toggleDiff(id, change) }
         )
-        .help(change.submodule.map(Self.submoduleHelp) ?? change.path)
+        .help(change.submodule.map(Self.submoduleHelp) ?? (change.isPartlyStaged ? Self.partlyStagedHelp : change.path))
         .contextMenu {
             Button(editor.map { "Open in \($0.name)" } ?? "Open", systemImage: "arrow.up.right.square") {
                 model.openFile(id, change)
+            }
+            Button(model.isDiffOpen(id, change) ? "Hide Diff" : "Show Diff", systemImage: "text.alignleft") {
+                model.toggleDiff(id, change)
             }
             Button("Reveal in Finder", systemImage: "folder") { model.revealFile(id, change) }
             Button("Copy Path", systemImage: "doc.on.doc") { model.copyFilePath(id, change) }
@@ -226,6 +234,9 @@ private struct FileLine: View {
         }
         .accessibilityIdentifier("file-row-\(change.path)")
     }
+
+    /// Some of the file is staged and some isn't. Hoot has no staging step, so the commit takes all of it.
+    static let partlyStagedHelp = "Partly staged: Hoot commits the whole file."
 
     /// Short, so the path keeps its room; the tooltip says what changed.
     static func submoduleNote(_: SubmoduleChange) -> String {

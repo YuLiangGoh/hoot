@@ -22,23 +22,25 @@ extension PanelMenuBarHost {
     }
 }
 
-extension PopoverPanel {
-    /// How long the popover takes to appear, and how far it drops from the owl while it does.
+extension NSWindow {
+    /// How long the popover (and the side panel) take to appear, and how far they drop while they do.
     static let appearDuration: TimeInterval = 0.18
     static let appearDrop: CGFloat = 6
 
     /// Shows the panel at `origin`: it fades in while dropping a few points from the owl, like a menu.
     /// Under Reduce Motion it only fades. Already open (opened again to move it), it just moves.
-    func appear(at origin: NSPoint) {
+    /// `takesFocus` false orders it front without making it key (the side panel leaves focus where it is).
+    func appear(at origin: NSPoint, takesFocus: Bool = true) {
+        let show = { takesFocus ? self.makeKeyAndOrderFront(nil) : self.orderFront(nil) }
         guard !isVisible else {
             setFrameOrigin(origin)
-            makeKeyAndOrderFront(nil)
+            show()
             return
         }
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         setFrameOrigin(reduceMotion ? origin : NSPoint(x: origin.x, y: origin.y + Self.appearDrop))
         alphaValue = 0
-        makeKeyAndOrderFront(nil)
+        show()
         NSAnimationContext.runAnimationGroup { context in
             context.duration = Self.appearDuration
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
