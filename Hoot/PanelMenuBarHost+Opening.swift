@@ -44,7 +44,7 @@ extension PopoverPanel {
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             animator().alphaValue = 1
             if !reduceMotion {
-                animator().setFrameOrigin(origin)
+                animator().setFrame(NSRect(origin: origin, size: frame.size), display: true)
             }
         }
     }

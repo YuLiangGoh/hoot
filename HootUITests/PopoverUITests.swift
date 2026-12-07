@@ -23,7 +23,9 @@ final class PopoverUITests: XCTestCase {
 
     func testPopoverOpensWithSearchFocused() {
         XCTAssertTrue(searchField.waitForExistence(timeout: 20))
-        XCTAssertEqual(searchField.value(forKey: "hasKeyboardFocus") as? Bool, true)
+        // Focus lands as the popover becomes key, a moment after the field appears.
+        expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: searchField)
+        waitForExpectations(timeout: 2)
         XCTAssertTrue(searchField.isHittable, "the popover is on screen")
     }
 
