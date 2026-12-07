@@ -6,12 +6,16 @@ A small macOS menu bar app that watches your local Git repositories. See what ch
   <img src="screenshots/overview-dark.png" width="360" alt="Hoot's popover in Dark: nine repositories, with errors first, then uncommitted changes, then commits to push or pull, then the ones in sync.">
   <img src="screenshots/changes-light.png" width="360" alt="Hoot's popover in Light with design-tokens expanded: seven changed files, each with a checkbox, and a commit message.">
 </p>
+<p align="center">
+  <img src="screenshots/side-panel-light.png" width="740" alt="Hoot in Light with track-api expanded and src/routes/user.ts selected: beside the popover, a panel shows the file's diff, with line numbers, removed lines in red and added lines in green.">
+</p>
 
 ## What it does
 
 - **One list for every repository.** Branch, changed files, commits to push and pull. Problems first, then work in progress, then the rest.
 - **The owl in the menu bar** shows the most urgent state across all of them: changes, commits to push or pull, or a problem. It can show the number of changed files beside it.
 - **Commit without leaving what you're doing.** Expand a repository to pick files, write a message, and commit or commit and push. Pull, push, fetch and discard are a click away.
+- **See what changed before you commit.** Click a file, or press Space on it, and its diff opens beside the popover. ↑ and ↓ move it from file to file. Select lines to copy them, or open the file in your editor.
 - **History** of recent commits, with the ones you haven't pushed marked.
 - **Stays current by itself.** Hoot refreshes when files change and fetches in the background (every 15 minutes by default).
 - **Groups and pinning** for when the list gets long.
@@ -52,13 +56,16 @@ To open Hoot every time you log in, turn on **Open Hoot when you log in** in Set
 |---|---|
 | ⌥⌘G | Show or hide Hoot, from any app (change it in Settings → General) |
 | ⌘F | Search repositories by name or branch |
-| ↑ ↓ | Move between repositories |
-| Return or Space | Expand or collapse a repository |
+| ↑ ↓ | Move between repositories and their files |
+| Return or Space | Expand or collapse a repository; on a file, show or hide its diff |
+| Tab, then ⇧↑ ⇧↓ | From the file whose diff shows: go into its lines and select some (⌘A selects all) |
+| ⌘C | Copy the selected lines |
+| ⇧Tab | Back from the diff to the file |
 | ⌘↩ | Commit, from the commit message |
 | ⇧⌘↩ | Commit and push |
 | ⌘R | Refresh every repository |
 | ⌘, | Settings |
-| Esc | Clear the search, then collapse, then close |
+| Esc | Close the diff, then clear the search, then collapse, then close |
 | ⌘Q | Quit Hoot |
 
 Right-click the owl for Settings…, Check for Updates… and Quit Hoot.
@@ -94,6 +101,8 @@ make gallery  # open the debug design gallery (every component, Light and Dark)
 make demo     # open the popover with fixture repositories (SCENARIO=mixed|clean|empty|loading|edge|stress|groups)
 make release  # build build/Hoot.zip: universal, ad-hoc signed, as published in Releases
 ```
+
+The pictures in `screenshots/` come from `ScreenshotUITests`, attached to its test results. They're taken over a plain backdrop, so nothing else on your Mac shows.
 
 `Hoot.xcodeproj` is generated from `project.yml` and isn't committed. Run `make project` after changing `project.yml` or adding files.
 
