@@ -4,9 +4,10 @@ import XCTest
 /// changed files and a monorepo of 20,000 tracked files. Debug builds write what they measure to
 /// `-HootPerfLog` (see `PerformanceProbe`); these tests read it back.
 ///
-/// Targets: the popover opens in under 100 ms, Hoot uses about 0 % CPU when idle, and under 80 MB.
-/// Memory leaves out graphics memory: the first time the popover draws, the GPU driver holds about
-/// 110 MB for a second or two before marking it reclaimable. It's still reported.
+/// Targets: the popover opens in under 100 ms and Hoot uses about 0 % CPU when idle. Memory isn't
+/// tested here: XCTest is an accessibility client, and its queries make the app build accessibility
+/// elements for everything they touch, so what it would measure isn't what people see. `-HootPerfLog`
+/// still logs it for measuring by hand.
 @MainActor
 final class PerformanceUITests: XCTestCase {
     private var app = XCUIApplication()
@@ -75,14 +76,9 @@ final class PerformanceUITests: XCTestCase {
         let idleEnd = try lastStats()
 
         let opens = try lines("open").compactMap { Double($0[1]) }
-        let stats = try lines("stats")
-        let footprints = stats.compactMap { fields in Double(fields[2]).map { $0 - graphics(fields) } }
-        let graphicsPeak = stats.map(graphics).max() ?? 0
         let idleCPU = (idleEnd.cpu - idleStart.cpu) / (idleEnd.seconds - idleStart.seconds) * 100
         let report = """
         opens (ms): \(opens.map { String(format: "%.1f", $0) }.joined(separator: ", "))
-        peak memory: \(String(format: "%.1f", footprints.max() ?? 0)) MB, now \(String(format: "%.1f", idleEnd.megabytes)) MB
-        peak graphics memory (not counted): \(String(format: "%.1f", graphicsPeak)) MB
         idle CPU: \(String(format: "%.2f", idleCPU)) % over \(Int(idleEnd.seconds - idleStart.seconds)) s
         """
         add(XCTAttachment(string: report))
@@ -92,7 +88,6 @@ final class PerformanceUITests: XCTestCase {
         let reopens = opens.dropFirst()
         XCTAssertEqual(reopens.count, 5, report)
         XCTAssertLessThan(reopens.sorted()[reopens.count / 2], 100, "median popover open, ms\n\(report)")
-        XCTAssertLessThan(footprints.max() ?? .infinity, 80, "peak memory, MB\n\(report)")
         XCTAssertLessThan(idleCPU, 1, "idle CPU, %\n\(report)")
     }
 
@@ -125,16 +120,10 @@ final class PerformanceUITests: XCTestCase {
             .filter { $0.first.map(String.init) == kind }
     }
 
-    private func lastStats() throws -> (seconds: Double, megabytes: Double, cpu: Double) {
+    /// Seconds since launch and CPU-seconds used, from the last `stats` line.
+    private func lastStats() throws -> (seconds: Double, cpu: Double) {
         let fields = try XCTUnwrap(lines("stats").last)
-        return try (
-            XCTUnwrap(Double(fields[1])), XCTUnwrap(Double(fields[2])) - graphics(fields), XCTUnwrap(Double(fields[3]))
-        )
-    }
-
-    /// The graphics memory in a `stats` line, in MB (0 for logs from before it was recorded).
-    private func graphics(_ fields: [Substring]) -> Double {
-        fields.count > 4 ? Double(fields[4]) ?? 0 : 0
+        return try (XCTUnwrap(Double(fields[1])), XCTUnwrap(Double(fields[3])))
     }
 
     private func element(_ identifier: String) -> XCUIElement {
