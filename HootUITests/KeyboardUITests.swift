@@ -88,7 +88,8 @@ final class KeyboardUITests: XCTestCase {
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(element("commit-message").waitForExistence(timeout: 3))
         visited = []
-        tab(12)
+        // Each file is two stops: its row (Space shows the diff) and its checkbox.
+        tab(18)
         let expected = [
             "Changes, 4", "History", "Include all files in commit", "Include README.md in commit",
             "Include src/routes/user.ts in commit", "commit-message", "repo-actions-menu", "VS Code", "Finder",
@@ -96,6 +97,56 @@ final class KeyboardUITests: XCTestCase {
         for control in expected {
             XCTAssertTrue(visited.contains(control), "Tab reaches \(control): \(visited)")
         }
+    }
+
+    /// With Keyboard navigation on, the side panel (Phase 11): Tab from the file whose diff is open
+    /// goes into its lines, and Tab from there reaches the header's Open, the menu of other places
+    /// and Close. Skipped when it's off, like the test above.
+    func testTabReachesTheSidePanelWithKeyboardNavigation() throws {
+        let mode = UserDefaults.standard.integer(forKey: "AppleKeyboardUIMode")
+        try XCTSkipUnless(mode & 2 != 0, "Keyboard navigation is off in System Settings")
+        app.launchArguments = ["-HootDemo", "mixed", "-HootOpenPopoverOnLaunch"]
+        app.launch()
+        let row = element("repo-row-track-api")
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        waitForLabel(row, containing: "4 changed files")
+        for _ in 0 ..< 10 where !hasFocus(row) {
+            app.typeKey(.downArrow, modifierFlags: [])
+        }
+        app.typeKey(.return, modifierFlags: [])
+        let readme = element("file-row-README.md")
+        XCTAssertTrue(readme.waitForExistence(timeout: 3))
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.space, modifierFlags: [])
+        XCTAssertTrue(element("diff-lines").waitForExistence(timeout: 5), "Space on README shows its diff")
+
+        app.typeKey(.tab, modifierFlags: [])
+        let first = element("diff-lines").descendants(matching: .any)
+            .matching(NSPredicate(
+                format: "label == %@ OR value == %@",
+                "Removed, line 1: # track-api",
+                "Removed, line 1: # track-api"
+            ))
+            .firstMatch
+        let selected = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: first)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 3), .completed, "Tab goes into the lines")
+
+        var visited: [String] = []
+        for _ in 0 ..< 5 {
+            app.typeKey(.tab, modifierFlags: [])
+            let focused = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "hasKeyboardFocus == true")).allElementsBoundByIndex
+            // Labels: an icon button's identifier is its symbol's name.
+            visited += focused.map(\.label)
+        }
+        for control in ["Other Places to Open", "Close Diff"] {
+            XCTAssertTrue(visited.contains(control), "Tab reaches \(control): \(visited)")
+        }
+        XCTAssertTrue(visited.contains { $0.hasPrefix("Open ") }, "Tab reaches Open: \(visited)")
+
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(element("diff-panel").waitForNonExistence(timeout: 3), "Esc closes the side panel")
+        XCTAssertTrue(element("search-field").exists, "and leaves the popover open")
     }
 
     private func hasFocus(_ element: XCUIElement) -> Bool {

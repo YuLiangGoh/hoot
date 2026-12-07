@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Somewhere a file can be opened: an editor, the file type's default app, or Finder.
@@ -15,6 +16,17 @@ public struct OpenTarget: Sendable, Equatable, Identifiable {
 /// Open, with a menu of where: the button opens in the first target (the usual editor), the arrow
 /// beside it lists them all. Two controls, so each has its own name for VoiceOver.
 public struct OpenMenuButton: View {
+    /// The menu's chevron. AppKit's menu button names itself from its image's description, not from
+    /// SwiftUI's label: the symbol's own reads "go down".
+    @MainActor static let chevron: NSImage = {
+        let image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: "Other Places to Open")
+            ?? NSImage()
+        // Coloured here too: AppKit draws it, so SwiftUI's foreground style doesn't reach it.
+        let configuration = NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
+            .applying(.init(paletteColors: [HootPalette.textSecondary.nsColor]))
+        return image.withSymbolConfiguration(configuration) ?? image
+    }()
+
     public enum Style: Sendable {
         /// An icon, for headers.
         case icon
@@ -47,8 +59,7 @@ public struct OpenMenuButton: View {
                             Button(target.title) { onOpen(target) }
                         }
                     } label: {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 9, weight: .semibold))
+                        Image(nsImage: Self.chevron)
                     }
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
