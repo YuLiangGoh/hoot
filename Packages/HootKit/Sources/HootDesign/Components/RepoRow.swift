@@ -22,6 +22,9 @@ public struct RepoRowModel: Sendable, Equatable {
     public var path: String?
     /// Pinned to the top of its tier: a pin beside the name.
     public var isPinned: Bool
+    /// The remote the last fetch couldn't reach ("origin"), shown as a note after the branch.
+    /// Not a problem: the local state is still right.
+    public var unreachableRemote: String?
 
     public init(
         name: String,
@@ -32,7 +35,8 @@ public struct RepoRowModel: Sendable, Equatable {
         problem: Problem? = nil,
         hasUpstream: Bool = true,
         path: String? = nil,
-        isPinned: Bool = false
+        isPinned: Bool = false,
+        unreachableRemote: String? = nil
     ) {
         self.name = name
         self.branch = branch
@@ -43,6 +47,7 @@ public struct RepoRowModel: Sendable, Equatable {
         self.hasUpstream = hasUpstream
         self.path = path
         self.isPinned = isPinned
+        self.unreachableRemote = unreachableRemote
     }
 
     var isSynced: Bool {
@@ -70,9 +75,13 @@ public struct RepoRowModel: Sendable, Equatable {
             if behind > 0 {
                 parts.append(plural(behind, "commit") + " to pull")
             }
-            if isSynced {
+            // Unknown while the remote can't be reached: the note below says so instead.
+            if isSynced, unreachableRemote == nil {
                 parts.append(hasUpstream ? "in sync with origin" : "no upstream branch")
             }
+        }
+        if let unreachableRemote {
+            parts.append("\(unreachableRemote) not reachable")
         }
         if isPinned {
             parts.append("pinned")
@@ -228,10 +237,19 @@ public struct RepoRow: View {
                 // Not read yet ("Checking…"): keep the line's height, without a bare branch icon.
                 Text(" ")
             case nil:
-                Text(model.branch)
-                    .font(.system(size: 11, design: .monospaced))
-                    .truncationMode(.tail)
-                    .foregroundStyle(HootColor.textSecondary)
+                HStack(spacing: HootSpace.s4) {
+                    Text(model.branch)
+                        .font(.system(size: 11, design: .monospaced))
+                        .truncationMode(.tail)
+                    if let remote = model.unreachableRemote {
+                        // A symbol and words, not only a colour: the remote couldn't be reached.
+                        Label("\(remote) not reachable", systemImage: "wifi.slash")
+                            .labelStyle(.titleAndIcon)
+                            .fixedSize()
+                            .help("The last fetch couldn’t reach \(remote). Check your connection or VPN.")
+                    }
+                }
+                .foregroundStyle(HootColor.textSecondary)
             }
         }
         .font(HootType.meta.font)
@@ -263,7 +281,7 @@ public struct RepoRow: View {
                 } else if model.isSynced, !model.hasUpstream {
                     StatusPill("No upstream", tone: .neutral)
                         .help("This branch doesn’t track a remote branch.")
-                } else if model.isSynced {
+                } else if model.isSynced, model.unreachableRemote == nil {
                     StatusPill("Synced", systemImage: "checkmark", tone: .success)
                 }
             }

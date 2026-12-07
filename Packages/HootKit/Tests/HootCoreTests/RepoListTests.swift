@@ -145,4 +145,25 @@ final class RepoListTests: XCTestCase {
         XCTAssertFalse(RepoFilter.changed.matches(failing.snapshot))
         XCTAssertEqual(failing.snapshot.changedFileCount, 1)
     }
+
+    /// A remote behind a VPN that's down: the row keeps its place (pinned first), filters still
+    /// apply, and the owl doesn't turn red.
+    func testUnreachableRemoteIsNotAnError() {
+        var offline = item("work-api", ahead: 1, pinned: true, minutesAgo: 90)
+        offline.snapshot.fetchError = GitError(kind: .networkUnavailable)
+        XCTAssertTrue(offline.snapshot.remoteUnreachable)
+        XCTAssertNil(offline.snapshot.error)
+        XCTAssertEqual(offline.snapshot.tier, .sync)
+        XCTAssertTrue(RepoFilter.needsPush.matches(offline.snapshot))
+
+        let others = [item("recent-push", ahead: 2, minutesAgo: 1), item("clean"), item("changed", changes: 1)]
+        let names = RepoList.sorted(others + [offline]).map(\.repository.displayName)
+        XCTAssertEqual(names, ["changed", "work-api", "recent-push", "clean"])
+        XCTAssertEqual(RepoList.summary([offline, item("clean")]).state, .push)
+
+        // A missing folder still wins over it.
+        offline.snapshot.refreshError = GitError(kind: .pathMissing)
+        XCTAssertFalse(offline.snapshot.remoteUnreachable)
+        XCTAssertEqual(offline.snapshot.tier, .attention)
+    }
 }

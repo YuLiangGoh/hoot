@@ -33,7 +33,8 @@ public enum OverviewPresentation {
     }
 
     /// The problem to show, if any: a missing folder, then a status error, then a failed push or pull
-    /// (until what it was for is gone), then a failed fetch.
+    /// (until what it was for is gone), then a failed fetch. A fetch that couldn't reach the remote
+    /// isn't a problem: see `RepoSnapshot.remoteUnreachable`.
     public static func problem(_ item: RepoItem, failure: ActionFailure?) -> RepoProblem? {
         let snapshot = item.snapshot
         if let error = snapshot.refreshError {
@@ -42,7 +43,7 @@ public enum OverviewPresentation {
         if let failure, isStillRelevant(failure, snapshot) {
             return .failed(action: failure.action, error: failure.error)
         }
-        if let error = snapshot.fetchError {
+        if let error = snapshot.fetchError, !snapshot.remoteUnreachable {
             return .failed(action: .fetch, error: error)
         }
         return nil
@@ -96,7 +97,8 @@ public enum OverviewPresentation {
             problem: rowProblem,
             hasUpstream: snapshot.status.map(\.branch.hasUpstream) ?? true,
             path: abbreviatedPath(item.repository.path),
-            isPinned: item.repository.isPinned
+            isPinned: item.repository.isPinned,
+            unreachableRemote: snapshot.remoteUnreachable ? remote(of: snapshot.status) ?? "origin" : nil
         )
     }
 

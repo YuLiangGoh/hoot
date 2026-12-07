@@ -173,6 +173,25 @@ final class RepositoryStoreGroupTests: XCTestCase {
         XCTAssertEqual(reloaded.group(of: app.id)?.name, "Work")
     }
 
+    /// Refresh and auto-fetch go down the list as it's shown: groups first, whatever is searched.
+    func testDisplayOrderFollowsTheListIgnoringSearch() async throws {
+        let store = makeStore()
+        store.refreshesOnFileChange = false
+        let app = try await store.add(fixture.makeRepo("app"))
+        let lib = try await store.add(fixture.makeRepo("lib"))
+        let tool = try await store.add(fixture.makeRepo("tool"))
+        store.move(lib.id, toGroup: store.addGroup(named: "Work").id)
+        store.searchText = "app"
+        store.filter = .needsPush
+        let order = store.displayOrder
+        XCTAssertEqual(Set(order), [app.id, lib.id, tool.id], "every repository, searched or not")
+        XCTAssertEqual(order.first, lib.id, "the group comes first")
+
+        store.searchText = ""
+        store.filter = .all
+        XCTAssertEqual(order, store.visibleSections.flatMap { $0.items.map(\.id) }, "as the list shows them")
+    }
+
     func testGroupByFolderMakesGroupsOnce() async throws {
         let store = makeStore()
         store.refreshesOnFileChange = false

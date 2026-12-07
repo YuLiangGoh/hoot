@@ -304,10 +304,12 @@ public final class RepositoryStore {
         await fetchLimited(due)
     }
 
-    /// Fetches `ids`, at most 4 at a time. Failures are recorded on each row.
+    /// Fetches `ids`, at most 4 at a time, top of the list first. Failures are recorded on each row.
     private func fetchLimited(_ ids: [UUID]) async {
+        let rank = Dictionary(uniqueKeysWithValues: displayOrder.enumerated().map { ($1, $0) })
+        let ordered = ids.sorted { rank[$0, default: .max] < rank[$1, default: .max] }
         await withTaskGroup(of: Void.self) { group in
-            for (index, id) in ids.enumerated() {
+            for (index, id) in ordered.enumerated() {
                 if index >= 4 {
                     await group.next()
                 }
@@ -348,5 +350,14 @@ public extension RepositoryStore {
     /// Sorts by live activity again; called when the popover closes.
     func releaseSortOrder() {
         heldActivity = nil
+    }
+}
+
+extension RepositoryStore {
+    /// Every repository in the order the popover lists it (search and filter aside), group by group.
+    /// Refresh and auto-fetch go down it, so the rows at the top update first.
+    var displayOrder: [UUID] {
+        let sorted = RepoList.sorted(items, heldActivity: heldActivity ?? [:])
+        return RepoList.sections(sorted, groups: groups).flatMap { $0.items.map(\.id) }
     }
 }

@@ -18,6 +18,9 @@ public struct GitError: Error, Sendable, Equatable {
         case sshKeyRejected
         /// The server's SSH host key isn't trusted yet (not in known_hosts) or has changed.
         case hostKeyVerificationFailed
+        /// The HTTPS server's TLS certificate isn't trusted: expired, self-signed, wrong host name,
+        /// or served without its intermediate certificates.
+        case certificateUntrusted
         /// DNS, connection, or timeout problems reaching the remote.
         case networkUnavailable
         /// The remote URL doesn't point at a repository you can see.
@@ -92,6 +95,11 @@ public enum GitErrorClassifier {
             "terminal prompts disabled", "could not read Username", "could not read Password",
             "Authentication failed", "Invalid username or password", "HTTP Basic: Access denied",
             "The requested URL returned error: 401", "The requested URL returned error: 403",
+        ]),
+        // Before the network rule: these also say "unable to access".
+        (.certificateUntrusted, [
+            "SSL certificate problem", "server certificate verification failed", "SSL: certificate subject name",
+            "SSL: no alternative certificate subject name", "certificate has expired",
         ]),
         (.remoteRepositoryNotFound, [
             "Repository not found", "does not appear to be a git repository",

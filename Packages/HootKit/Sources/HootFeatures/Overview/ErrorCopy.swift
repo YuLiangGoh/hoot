@@ -54,6 +54,9 @@ public struct ErrorCopy: Equatable, Sendable {
         case .hostKeyVerificationFailed:
             "The server’s SSH host key isn’t trusted yet, or it has changed. Connect once in Terminal "
                 + "to check and accept it, then try again."
+        case .certificateUntrusted:
+            "The server’s HTTPS certificate isn’t trusted. It may have expired, be self-signed, or be missing "
+                + "intermediate certificates. Ask the server’s administrator to renew or fix it, then try again."
         case .networkUnavailable:
             "The remote couldn’t be reached. Check your internet connection or VPN, then try again."
         case .remoteRepositoryNotFound:

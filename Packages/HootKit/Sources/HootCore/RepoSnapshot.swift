@@ -26,9 +26,16 @@ public struct RepoSnapshot: Sendable, Equatable {
         self.fetchError = fetchError
     }
 
+    /// The last fetch couldn't reach the remote: offline, or a remote only reachable over a VPN.
+    /// The local state is still right, so it isn't an error: the row keeps its place in the list,
+    /// filters still apply, and the menu bar owl stays calm. The row shows a note instead.
+    public var remoteUnreachable: Bool {
+        refreshError == nil && fetchError?.kind == .networkUnavailable
+    }
+
     /// The problem to show on the row, if any.
     public var error: GitError? {
-        refreshError ?? fetchError
+        refreshError ?? (remoteUnreachable ? nil : fetchError)
     }
 
     /// Not refreshed yet: the row shows "Checking…" (R10).

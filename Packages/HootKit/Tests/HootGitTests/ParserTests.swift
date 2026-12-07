@@ -108,6 +108,34 @@ final class GitErrorClassifierTests: XCTestCase {
         )
     }
 
+    func testUntrustedCertificate() {
+        // Missing intermediate certificate (or a private CA).
+        XCTAssertEqual(
+            kind("fatal: unable to access 'https://git.example.com:333/a/b.git/': "
+                + "SSL certificate problem: unable to get local issuer certificate"),
+            .certificateUntrusted
+        )
+        XCTAssertEqual(
+            kind("fatal: unable to access 'https://git.example.com/a.git/': SSL certificate problem: certificate has expired"),
+            .certificateUntrusted
+        )
+        XCTAssertEqual(
+            kind("fatal: unable to access 'https://git.example.com/a.git/': SSL certificate problem: self signed certificate"),
+            .certificateUntrusted
+        )
+        // GnuTLS-built git (Linux) wording.
+        XCTAssertEqual(
+            kind("fatal: unable to access 'https://git.example.com/a.git/': server certificate verification failed. "
+                + "CAfile: none CRLfile: none"),
+            .certificateUntrusted
+        )
+        XCTAssertEqual(
+            kind("fatal: unable to access 'https://1.2.3.4/a.git/': SSL: no alternative certificate subject name "
+                + "matches target host name '1.2.3.4'"),
+            .certificateUntrusted
+        )
+    }
+
     func testNetworkAndRemote() {
         XCTAssertEqual(
             kind("fatal: unable to access 'https://x.invalid/': Could not resolve host: x.invalid"),

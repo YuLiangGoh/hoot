@@ -195,6 +195,10 @@ private struct RepoRowGallery: View {
         Example(caption: "Clean + synced (quieter)", model: RepoRowModel(name: "infra", branch: "main")),
         Example(caption: "Pinned", model: RepoRowModel(name: "billing-service", branch: "main", ahead: 3, isPinned: true)),
         Example(
+            caption: "Origin not reachable",
+            model: RepoRowModel(name: "work-api", branch: "main", changes: 2, isPinned: true, unreachableRemote: "origin")
+        ),
+        Example(
             caption: "Operation in progress",
             model: RepoRowModel(name: "docs-site", branch: "main", behind: 1),
             busy: "Pulling…"

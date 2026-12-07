@@ -79,6 +79,8 @@ private struct ChangesTab: View {
             }
             if let failure {
                 FailureFeedback(model: model, item: item, problem: failure)
+            } else if item.snapshot.remoteUnreachable, let error = item.snapshot.fetchError {
+                UnreachableRemoteNotice(model: model, item: item, error: error)
             }
             if !changes.isEmpty {
                 CommitActions(model: model, item: item)
@@ -230,5 +232,22 @@ private struct CommitMessageField: View {
                 .strokeBorder(isFocused ? Color.clear : HootColor.controlBorder, lineWidth: 0.5)
         }
         .hootFocusRing(isFocused, cornerRadius: HootRadius.md, inset: 0)
+    }
+}
+
+/// The last fetch couldn't reach the remote (offline, VPN down). A warning, not an error: the
+/// files and the commit still work, and the next fetch clears it.
+private struct UnreachableRemoteNotice: View {
+    let model: PopoverModel
+    let item: RepoItem
+    let error: GitError
+
+    var body: some View {
+        let copy = OverviewPresentation.errorCopy(.failed(action: .fetch, error: error), item: item)
+        InlineFeedback(.warning, title: copy?.title, message: copy?.message, details: error.technicalDetails) {
+            HootButton("Fetch Again", size: .small) { model.fetch(item.id) }
+                .disabled(!model.canStart(item))
+        }
+        .accessibilityIdentifier("unreachable-remote")
     }
 }

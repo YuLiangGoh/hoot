@@ -31,7 +31,8 @@ final class ErrorCopyTests: XCTestCase {
     func testEveryErrorExplainsWhatFailedAndWhatToDo() {
         let kinds: [GitError.Kind] = [
             .gitNotFound, .pathMissing, .notARepository, .authenticationFailed, .sshKeyRejected,
-            .hostKeyVerificationFailed, .networkUnavailable, .remoteRepositoryNotFound, .pushRejected,
+            .hostKeyVerificationFailed, .certificateUntrusted, .networkUnavailable, .remoteRepositoryNotFound,
+            .pushRejected,
             .mergeConflict(paths: ["a.txt"]), .localChangesWouldBeOverwritten(paths: ["a", "b"]), .divergentBranches,
             .operationInProgress(.rebase), .noUpstream, .noRemote, .nothingToCommit, .emptyMessage, .indexLocked,
             .permissionDenied, .hookFailed, .timedOut, .cancelled, .unknown,
@@ -76,6 +77,16 @@ final class OverviewPresentationTests: XCTestCase {
             .error(title: "Couldn’t fetch from origin")
         )
         XCTAssertNil(OverviewPresentation.problem(item("c"), failure: nil))
+    }
+
+    func testUnreachableRemoteIsANoteNotAProblem() {
+        let offline = item("work-api", changes: 2, upstream: "upstream/main", fetchError: .networkUnavailable)
+        XCTAssertNil(OverviewPresentation.problem(offline, failure: nil))
+        let row = OverviewPresentation.rowModel(offline, failure: nil)
+        XCTAssertNil(row.problem)
+        XCTAssertEqual(row.unreachableRemote, "upstream")
+        XCTAssertEqual(row.accessibilityLabel, "work-api, branch main, 2 changed files, upstream not reachable")
+        XCTAssertNil(OverviewPresentation.rowModel(item("b"), failure: nil).unreachableRemote)
     }
 
     func testFailedPushOrPullClearsOnceThereIsNothingLeftToDo() {
