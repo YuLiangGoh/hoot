@@ -1,19 +1,82 @@
 # Hoot 🦉
 
-A lightweight native macOS menu bar app that watches your local Git repositories: see what changed at a glance, then commit, pull or push in one or two clicks.
+A small macOS menu bar app that watches your local Git repositories. See what changed across all of them at a glance, then commit, pull or push in a click or two, without opening a terminal or an IDE.
 
-> Status: Phases 0–7 done (Git engine, monitoring, design system, Overview popover, Changes tab with commit, push, pull and discard, History tab, Settings window). Phase 8 (Hardening) in progress. Work happens on `develop`.
+<p align="center">
+  <img src="screenshots/overview-dark.png" width="360" alt="Hoot's popover in Dark: nine repositories, with errors first, then uncommitted changes, then commits to push or pull, then the ones in sync.">
+  <img src="screenshots/changes-light.png" width="360" alt="Hoot's popover in Light with design-tokens expanded: seven changed files, each with a checkbox, and a commit message.">
+</p>
 
-## Docs
+## What it does
 
-| Document | What it is |
+- **One list for every repository.** Branch, changed files, commits to push and pull. Problems first, then work in progress, then the rest.
+- **The owl in the menu bar** shows the most urgent state across all of them: changes, commits to push or pull, or a problem. It can show the number of changed files beside it.
+- **Commit without leaving what you're doing.** Expand a repository to pick files, write a message, and commit or commit and push. Pull, push, fetch and discard are a click away.
+- **History** of recent commits, with the ones you haven't pushed marked.
+- **Stays current by itself.** Hoot refreshes when files change and fetches in the background (every 15 minutes by default).
+- **Groups and pinning** for when the list gets long.
+- **Open in** your editor, Terminal or Finder.
+
+Hoot runs your own `git`, so your SSH keys, credential helpers, hooks and `pull.rebase` settings work as they do in Terminal.
+
+## Requirements
+
+- macOS 15 or later.
+- Git. Hoot looks in Homebrew's folders first, then uses the Xcode Command Line Tools (`xcode-select --install`). You can choose another `git` in Settings → Git & Refresh.
+
+## Install
+
+1. Download `Hoot.zip` from [Releases](https://github.com/YuLiangGoh/hoot/releases/latest).
+2. Unzip it and move **Hoot** to your Applications folder.
+3. Open Hoot.
+
+Hoot isn't signed with an Apple Developer ID yet, so the first time, macOS says it can't check Hoot for malicious software and won't open it. To open it anyway:
+
+1. Choose **Done** in that message.
+2. Open **System Settings → Privacy & Security**, scroll down to "Hoot was blocked to protect your Mac", and choose **Open Anyway**.
+3. Confirm with your password or Touch ID, then choose **Open**.
+
+You only do this once. If you'd rather use Terminal: `xattr -dr com.apple.quarantine /Applications/Hoot.app`.
+
+You can also [build Hoot from source](#development).
+
+## Getting started
+
+Click the owl in the menu bar, or press **⌥⌘G** from any app. Then choose **Add Repository…** for one repository, or **Scan Folder…** to add every repository in a folder such as `~/code`. You can change the list later in Settings → Repositories.
+
+To open Hoot every time you log in, turn on **Open Hoot when you log in** in Settings → General.
+
+### Keyboard
+
+| Keys | What it does |
 |---|---|
-| [doc/PLAN.md](doc/PLAN.md) | Product plan and scope (MVP / v2 / v3) |
-| [doc/HOOT_SYSTEM_UI_UX_DESIGN.md](doc/HOOT_SYSTEM_UI_UX_DESIGN.md) | UI/UX specification |
-| [doc/Hoot/](doc/Hoot/) | Design system: tokens, components, Overview prototype, [recommendations](doc/Hoot/recommendations.md) |
-| [doc/DEVELOPMENT_PLAN.md](doc/DEVELOPMENT_PLAN.md) | Development phases, architecture and milestones |
+| ⌥⌘G | Show or hide Hoot, from any app (change it in Settings → General) |
+| ⌘F | Search repositories by name or branch |
+| ↑ ↓ | Move between repositories |
+| Return or Space | Expand or collapse a repository |
+| ⌘↩ | Commit, from the commit message |
+| ⇧⌘↩ | Commit and push |
+| ⌘R | Refresh every repository |
+| ⌘, | Settings |
+| Esc | Clear the search, then collapse, then close |
+| ⌘Q | Quit Hoot |
 
-Target: macOS 15+, SwiftUI, Git CLI.
+Right-click the owl for Settings…, Check for Updates… and Quit Hoot.
+
+## Updates
+
+Hoot checks [Releases](https://github.com/YuLiangGoh/hoot/releases) once a day and tells you when there's a new version, in Settings → General and in the owl's menu. To update, download the new version and replace Hoot in your Applications folder. You can turn the check off in Settings → General.
+
+## Privacy
+
+Everything Hoot does happens on your Mac. It has no account, no analytics and no telemetry.
+
+Hoot connects to the network in two ways:
+
+- **Git**, to your own remotes: background fetches (you can change how often, or turn them off, in Settings → Git & Refresh) and the pulls and pushes you ask for.
+- **The update check**: once a day, it asks GitHub for the latest release of Hoot. Turn it off in Settings → General.
+
+Your repository list and settings are stored in `~/Library/Application Support/Hoot/` and Hoot's preferences. Hoot never sees or stores your Git credentials: Git and your credential helper handle them.
 
 ## Development
 
@@ -25,9 +88,9 @@ make run      # generate the Xcode project, build, and launch Hoot
 make test     # unit tests (real git, temp repos)
 make uitest   # UI tests that drive the real app
 make lint     # SwiftLint --strict + SwiftFormat check + generated tokens are current
-make tokens   # regenerate design tokens from doc/Hoot/tokens.json
+make tokens   # regenerate design tokens from design/tokens.json
 make gallery  # open the debug design gallery (every component, Light and Dark)
-make demo     # open the popover with fixture repositories (SCENARIO=mixed|clean|empty|loading)
+make demo     # open the popover with fixture repositories (SCENARIO=mixed|clean|empty|loading|edge|stress|groups)
 ```
 
 `Hoot.xcodeproj` is generated from `project.yml` and isn't committed. Run `make project` after changing `project.yml` or adding files.

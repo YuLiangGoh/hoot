@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Semantic colours. The values are generated from `doc/Hoot/tokens.json` (see `Generated/Tokens.swift`).
+/// Semantic colours. The values are generated from `design/tokens.json` (see `Generated/Tokens.swift`).
 /// Every colour follows Light/Dark and Increase Contrast automatically.
 public enum HootColor {}
 

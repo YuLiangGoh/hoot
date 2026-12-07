@@ -15,7 +15,7 @@ lint:               ## Lint, check formatting, check generated tokens are curren
 	swiftformat --lint .
 	swift scripts/gen-tokens.swift --check
 
-tokens:             ## Regenerate HootDesign tokens from doc/Hoot/tokens.json
+tokens:             ## Regenerate HootDesign tokens from design/tokens.json
 	swift scripts/gen-tokens.swift
 
 gallery: build      ## Open the debug design gallery (every component, Light and Dark)
