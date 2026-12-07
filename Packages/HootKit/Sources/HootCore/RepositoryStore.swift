@@ -361,3 +361,12 @@ extension RepositoryStore {
         return RepoList.sections(sorted, groups: groups).flatMap { $0.items.map(\.id) }
     }
 }
+
+public extension RepositoryStore {
+    /// What the next commit would change in one file, for the side panel. Read through the monitor
+    /// like History, so it never runs alongside a commit or a pull.
+    func diff(_ id: UUID, for change: FileChange) async throws(GitError) -> FileDiff {
+        guard let monitor = monitors[id] else { throw GitError(kind: .pathMissing) }
+        return try await monitor.perform { try await $0.diff(for: change) }
+    }
+}
