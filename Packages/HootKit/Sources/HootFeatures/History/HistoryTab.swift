@@ -10,7 +10,6 @@ struct HistoryTab: View {
     let item: RepoItem
 
     var body: some View {
-        let id = item.id
         VStack(alignment: .leading, spacing: HootSpace.s8) {
             HStack(spacing: HootSpace.s6) {
                 Text(HistoryPresentation.summary(item.snapshot.status?.branch))

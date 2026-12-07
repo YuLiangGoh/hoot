@@ -1,4 +1,4 @@
-.PHONY: project build test uitest lint format run clean tokens gallery design-previews demo
+.PHONY: project build release test uitest lint format run clean tokens gallery design-previews demo
 
 project:            ## Generate Hoot.xcodeproj from project.yml
 	xcodegen generate
@@ -7,7 +7,18 @@ build: project      ## Build the app (unsigned, Debug)
 	xcodebuild -project Hoot.xcodeproj -scheme Hoot -configuration Debug -destination 'platform=macOS' \
 		-derivedDataPath build CODE_SIGNING_ALLOWED=NO build
 
-test:               ## Run package unit tests
+RELEASE_APP = build/Release/Build/Products/Release/Hoot.app
+
+release: project    ## Build build/Hoot.zip for a GitHub release (universal, ad-hoc signed: no Developer ID yet)
+	xcodebuild -project Hoot.xcodeproj -scheme Hoot -configuration Release -destination 'platform=macOS' \
+		-derivedDataPath build/Release ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO clean build
+	codesign --force --deep --options runtime --timestamp=none --sign - --entitlements Hoot/Hoot.entitlements $(RELEASE_APP)
+	codesign --verify --deep --strict $(RELEASE_APP)
+	rm -f build/Hoot.zip
+	ditto -c -k --sequesterRsrc --keepParent $(RELEASE_APP) build/Hoot.zip
+	@echo "build/Hoot.zip: Hoot $$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' $(RELEASE_APP)/Contents/Info.plist)"
+
+test:             ## Run package unit tests
 	swift test --package-path Packages/HootKit
 
 lint:               ## Lint, check formatting, check generated tokens are current

@@ -21,7 +21,7 @@ Hoot runs your own `git`, so your SSH keys, credential helpers, hooks and `pull.
 
 ## Requirements
 
-- macOS 15 or later.
+- macOS 15 or later, on Apple silicon or Intel.
 - Git. Hoot looks in Homebrew's folders first, then uses the Xcode Command Line Tools (`xcode-select --install`). You can choose another `git` in Settings → Git & Refresh.
 
 ## Install
@@ -91,6 +91,7 @@ make lint     # SwiftLint --strict + SwiftFormat check + generated tokens are cu
 make tokens   # regenerate design tokens from design/tokens.json
 make gallery  # open the debug design gallery (every component, Light and Dark)
 make demo     # open the popover with fixture repositories (SCENARIO=mixed|clean|empty|loading|edge|stress|groups)
+make release  # build build/Hoot.zip: universal, ad-hoc signed, as published in Releases
 ```
 
 `Hoot.xcodeproj` is generated from `project.yml` and isn't committed. Run `make project` after changing `project.yml` or adding files.
