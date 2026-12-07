@@ -30,6 +30,7 @@ public enum GallerySection: String, CaseIterable, Sendable {
     case repoRow = "RepoRow"
     case groupHeader = "GroupHeader"
     case fileRow = "FileRow"
+    case diffView = "DiffView"
     case inlineFeedback = "InlineFeedback"
     case menuBarIcon = "MenuBarIcon"
 }
@@ -80,6 +81,7 @@ public struct GallerySectionView: View {
         case .repoRow: RepoRowGallery()
         case .groupHeader: GroupHeaderGallery()
         case .fileRow: FileRowGallery()
+        case .diffView: DiffGallery()
         case .inlineFeedback: FeedbackGallery()
         case .menuBarIcon: MenuBarGallery()
         }

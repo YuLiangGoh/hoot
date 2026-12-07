@@ -39,22 +39,34 @@ public struct FileRow: View {
     let onOpen: () -> Void
     /// `nil` hides Discard, for changes Hoot can't undo (submodules).
     let onDiscard: (() -> Void)?
+    /// Its diff shows in the side panel.
+    let isSelected: Bool
+    /// A click on the row (not its checkbox or buttons), or Space or Return while it has keyboard
+    /// focus: shows or hides its diff. `nil` for a row that has none.
+    let onSelect: (() -> Void)?
 
     @Environment(\.hootForcedInteraction) private var forced
     @State private var isHovered = false
+    @FocusState private var isFocused: Bool
+    /// A click focuses the row too, but the ring is for keyboard focus only (like `:focus-visible`).
+    @State private var focusedByPointer = false
 
     public init(
         _ model: FileRowModel,
         isIncluded: Binding<Bool>,
         openLabel: String = "Open",
         onOpen: @escaping () -> Void,
-        onDiscard: (() -> Void)?
+        onDiscard: (() -> Void)?,
+        isSelected: Bool = false,
+        onSelect: (() -> Void)? = nil
     ) {
         self.model = model
         _isIncluded = isIncluded
         self.openLabel = openLabel
         self.onOpen = onOpen
         self.onDiscard = onDiscard
+        self.isSelected = isSelected
+        self.onSelect = onSelect
     }
 
     private var showsActions: Bool {
@@ -94,12 +106,58 @@ public struct FileRow: View {
         }
         .padding(.horizontal, HootSpace.s6)
         .frame(height: HootSize.fileRowHeight)
-        .background(showsActions ? HootColor.fillHover : .clear, in: RoundedRectangle(cornerRadius: HootRadius.sm))
+        .background(rowFill, in: RoundedRectangle(cornerRadius: HootRadius.sm))
+        .hootFocusRing((isFocused && !focusedByPointer) || forced == .focus, cornerRadius: HootRadius.sm, inset: 0)
         .contentShape(Rectangle())
+        .onTapGesture {
+            guard let onSelect else { return }
+            focusedByPointer = true
+            isFocused = true
+            onSelect()
+        }
+        .onChange(of: isFocused) { _, focused in
+            if !focused {
+                focusedByPointer = false
+            }
+        }
         .trackingHover($isHovered)
         .help(model.path)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(model.status.name), \(model.path)\(model.note.map { ", \($0)" } ?? "")\(countsDescription)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .modifier(SelectAction(onSelect: onSelect, isSelected: isSelected))
+        .focusable(onSelect != nil)
+        .focused($isFocused)
+        .focusEffectDisabled()
+        .onKeyPress(.space) { select() }
+        .onKeyPress(.return) { select() }
+    }
+
+    private func select() -> KeyPress.Result {
+        guard let onSelect else { return .ignored }
+        onSelect()
+        return .handled
+    }
+
+    private var rowFill: Color {
+        if isSelected {
+            return HootColor.accentFill
+        }
+        return showsActions ? HootColor.fillHover : .clear
+    }
+
+    /// VoiceOver's "Show Diff" / "Hide Diff".
+    private struct SelectAction: ViewModifier {
+        let onSelect: (() -> Void)?
+        let isSelected: Bool
+
+        func body(content: Content) -> some View {
+            if let onSelect {
+                content.accessibilityAction(named: isSelected ? "Hide Diff" : "Show Diff", onSelect)
+            } else {
+                content
+            }
+        }
     }
 
     @ViewBuilder private var trailing: some View {

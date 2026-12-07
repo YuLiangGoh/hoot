@@ -87,6 +87,51 @@ final class ContrastTests: XCTestCase {
         }
     }
 
+    /// A diff in the side panel: code, line numbers and the + and − markers over each line's fill, and the
+    /// hunk header over its band. On the glass (Light and Dark, worst-case backdrops as above) and on
+    /// the opaque background that Reduce Transparency and Increase Contrast use.
+    func testDiffIsReadable() {
+        let rows: [(fill: HootColorToken, texts: [HootColorToken])] = [
+            (HootPalette.diffAddedFill, [HootPalette.textPrimary, HootPalette.diffGutterText, HootPalette.success]),
+            (HootPalette.diffRemovedFill, [HootPalette.textPrimary, HootPalette.diffGutterText, HootPalette.danger]),
+            (HootPalette.diffHunkFill, [HootPalette.diffGutterText]),
+        ]
+        // Each ground: the appearance, and the colour text sits on, named for the failure message.
+        struct Ground {
+            let appearance: HootAppearance
+            let color: RGBA
+            let name: String
+        }
+        let glass = [(HootAppearance.light, RGBA(140, 140, 140)), (.dark, RGBA(90, 90, 90))].map { appearance, backdrop in
+            Ground(
+                appearance: appearance,
+                color: HootGlass.panelTintToken.value(for: appearance).composited(over: backdrop),
+                name: "glass"
+            )
+        }
+        let opaque = HootAppearance.allCases.map { Ground(
+            appearance: $0,
+            color: HootPalette.background.value(for: $0),
+            name: "background"
+        ) }
+        for ground in glass + opaque {
+            let (appearance, name) = (ground.appearance, ground.name)
+            func check(_ token: HootColorToken, on base: RGBA, _ what: String) {
+                let ratio = token.value(for: appearance).composited(over: base).contrast(with: base)
+                XCTAssertGreaterThanOrEqual(
+                    ratio, 4.5, "\(token.name) \(what) on the \(name) in \(appearance): \(String(format: "%.2f", ratio)):1"
+                )
+            }
+            check(HootPalette.diffGutterText, on: ground.color, "")
+            for row in rows {
+                let base = row.fill.value(for: appearance).composited(over: ground.color)
+                for text in row.texts {
+                    check(text, on: base, "over \(row.fill.name)")
+                }
+            }
+        }
+    }
+
     func testLabelsOnAccentAndMarks() {
         assertContrast(HootPalette.onAccent, on: HootPalette.accent, atLeast: 4.5)
         for ground in grounds {
@@ -136,7 +181,7 @@ final class TokenGenerationTests: XCTestCase {
     }
 
     func testEveryColourTokenIsListed() {
-        XCTAssertEqual(HootPalette.all.count, 32)
+        XCTAssertEqual(HootPalette.all.count, 36)
         XCTAssertEqual(Set(HootPalette.all.map(\.name)).count, HootPalette.all.count)
     }
 }

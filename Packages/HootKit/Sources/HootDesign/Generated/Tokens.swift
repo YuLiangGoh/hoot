@@ -245,6 +245,38 @@ public enum HootPalette {
         highContrastLight: RGBA(0, 0, 0, 0.12),
         highContrastDark: RGBA(255, 255, 255, 0.12)
     )
+    /// Behind an added line in a diff, with a + in the gutter so colour isn't the only cue. Code text (text-primary) on it on the glass: >= 4.5:1.
+    public static let diffAddedFill = HootColorToken(
+        name: "diff-added-fill",
+        light: RGBA(26, 140, 60, 0.11),
+        dark: RGBA(76, 196, 110, 0.13),
+        highContrastLight: RGBA(26, 140, 60, 0.22),
+        highContrastDark: RGBA(76, 196, 110, 0.26)
+    )
+    /// Behind a removed line in a diff, with a − in the gutter. Code text (text-primary) on it on the glass: >= 4.5:1.
+    public static let diffRemovedFill = HootColorToken(
+        name: "diff-removed-fill",
+        light: RGBA(200, 40, 48, 0.09),
+        dark: RGBA(255, 107, 99, 0.13),
+        highContrastLight: RGBA(200, 40, 48, 0.18),
+        highContrastDark: RGBA(255, 107, 99, 0.26)
+    )
+    /// Line numbers in a diff's gutter and the hunk header's text (@@ … @@ and its function), on the glass and on every diff fill, Increase Contrast included (>= 4.7:1).
+    public static let diffGutterText = HootColorToken(
+        name: "diff-gutter-text",
+        light: RGBA(85, 85, 90, 1),
+        dark: RGBA(180, 180, 187, 1),
+        highContrastLight: RGBA(85, 85, 90, 1),
+        highContrastDark: RGBA(180, 180, 187, 1)
+    )
+    /// The band behind a hunk header, diff-gutter-text on it.
+    public static let diffHunkFill = HootColorToken(
+        name: "diff-hunk-fill",
+        light: RGBA(42, 102, 201, 0.07),
+        dark: RGBA(122, 169, 245, 0.08),
+        highContrastLight: RGBA(42, 102, 201, 0.14),
+        highContrastDark: RGBA(122, 169, 245, 0.16)
+    )
     /// Disabled labels and glyphs (exempt from contrast minimums; never the only cue).
     public static let disabled = HootColorToken(
         name: "disabled",
@@ -292,6 +324,10 @@ public enum HootPalette {
         infoFill,
         neutral,
         neutralFill,
+        diffAddedFill,
+        diffRemovedFill,
+        diffGutterText,
+        diffHunkFill,
         disabled,
         disabledFill,
     ]
@@ -358,6 +394,14 @@ public extension HootColor {
     static let neutral = HootPalette.neutral.color
     /// Behind the ? marker and count badges.
     static let neutralFill = HootPalette.neutralFill.color
+    /// Behind an added line in a diff, with a + in the gutter so colour isn't the only cue. Code text (text-primary) on it on the glass: >= 4.5:1.
+    static let diffAddedFill = HootPalette.diffAddedFill.color
+    /// Behind a removed line in a diff, with a − in the gutter. Code text (text-primary) on it on the glass: >= 4.5:1.
+    static let diffRemovedFill = HootPalette.diffRemovedFill.color
+    /// Line numbers in a diff's gutter and the hunk header's text (@@ … @@ and its function), on the glass and on every diff fill, Increase Contrast included (>= 4.7:1).
+    static let diffGutterText = HootPalette.diffGutterText.color
+    /// The band behind a hunk header, diff-gutter-text on it.
+    static let diffHunkFill = HootPalette.diffHunkFill.color
     /// Disabled labels and glyphs (exempt from contrast minimums; never the only cue).
     static let disabled = HootPalette.disabled.color
     /// Disabled button fill, including a disabled primary.
@@ -446,6 +490,8 @@ public enum HootType {
     public static let mono = HootTextStyle(size: 11, lineHeight: 14, weight: 500, design: .monospaced)
     /// Technical details disclosure in errors.
     public static let monoLog = HootTextStyle(size: 11, lineHeight: 15, weight: 400, design: .monospaced)
+    /// Lines of code in a diff.
+    public static let code = HootTextStyle(size: 11, lineHeight: 16, weight: 400, design: .monospaced)
 }
 
 /// Shadows. Only these three exist: no other shadows in the app.

@@ -18,7 +18,13 @@ final class GallerySnapshotTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         for section in GallerySection.allCases {
             let url = dir.appendingPathComponent("\(section.rawValue).png")
-            try render(GallerySectionView(section).background(Color.white), to: url)
+            let view = GallerySectionView(section).background(Color.white)
+            // `ImageRenderer` can't draw AppKit-backed controls such as the Open menu.
+            if section == .diffView {
+                try renderInWindow(view, to: url)
+            } else {
+                try render(view, to: url)
+            }
         }
         // The menu bar image as the status item draws it, in every state.
         let images = HStack(spacing: 12) {
@@ -29,6 +35,26 @@ final class GallerySnapshotTests: XCTestCase {
         .padding(8)
         .background(Color.white)
         try render(images, to: dir.appendingPathComponent("MenuBarImages.png"))
+    }
+
+    private func renderInWindow(_ view: some View, to url: URL) throws {
+        let hosting = NSHostingView(rootView: view)
+        let size = hosting.fittingSize
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.contentView = hosting
+        hosting.frame = NSRect(origin: .zero, size: size)
+        for _ in 0 ..< 5 {
+            hosting.layoutSubtreeIfNeeded()
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+        }
+        let rep = try XCTUnwrap(hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds))
+        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: url)
     }
 
     private func render(_ view: some View, to url: URL) throws {
