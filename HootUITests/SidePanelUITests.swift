@@ -143,7 +143,10 @@ final class SidePanelUITests: XCTestCase {
         XCTAssertTrue(line("Removed, line 1: # track-api").waitForExistence(timeout: 5), "Space shows README's diff")
         app.typeKey(.downArrow, modifierFlags: [])
         XCTAssertTrue(line("Removed, line 1: # track-api").waitForNonExistence(timeout: 3), "↓ moves the diff along")
-        XCTAssertTrue(line("Added, line 2: more").waitForExistence(timeout: 3))
+        XCTAssertTrue(
+            line("Added, line 4: import { NotFound } from \"../errors\"").waitForExistence(timeout: 3),
+            "to src/routes/user.ts"
+        )
         app.typeKey(.space, modifierFlags: [])
         XCTAssertTrue(diffPanel.waitForNonExistence(timeout: 3), "Space again closes it")
     }

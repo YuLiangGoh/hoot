@@ -78,7 +78,7 @@
                     try await repositories.append(builder.clone(name))
                 }
             case .mixed, .loading, .groups:
-                try await repositories.append(builder.clone("track-api", changes: 4, ahead: 2))
+                try await repositories.append(builder.trackAPI())
                 try await repositories.append(builder.clone("web-frontend", branch: "feat/login-redesign", behind: 3))
                 try await repositories.append(builder.clone("mobile-app", branch: "release/2.4", ahead: 1, behind: 2))
                 // Every file already committed, so all seven show as modified (spec 11, state 4).

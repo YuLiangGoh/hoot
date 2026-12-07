@@ -50,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await startMonitoring(store) }
 
         #if DEBUG
+            ScreenshotBackdrop.showIfRequested()
             if ProcessInfo.processInfo.arguments.contains("-HootDesignGallery") {
                 showDesignGallery()
             }
