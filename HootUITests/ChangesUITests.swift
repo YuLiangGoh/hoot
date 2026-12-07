@@ -178,10 +178,10 @@ final class ChangesUITests: XCTestCase {
         waitForLabel(element("history-summary"), containing: "2 commits not pushed to origin/main")
         let rows = list.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'commit-row-'"))
         XCTAssertEqual(rows.count, 3)
-        XCTAssertTrue(rows.element(boundBy: 0).label.hasPrefix("Local change 2, by Hoot Demo"))
-        XCTAssertTrue(rows.element(boundBy: 0).label.hasSuffix("not pushed"))
-        XCTAssertTrue(rows.element(boundBy: 2).label.hasPrefix("Initial commit"))
-        XCTAssertFalse(rows.element(boundBy: 2).label.hasSuffix("not pushed"))
+        XCTAssertTrue(rows.element(boundBy: 0).text.hasPrefix("Local change 2, by Hoot Demo"))
+        XCTAssertTrue(rows.element(boundBy: 0).text.hasSuffix("not pushed"))
+        XCTAssertTrue(rows.element(boundBy: 2).text.hasPrefix("Initial commit"))
+        XCTAssertFalse(rows.element(boundBy: 2).text.hasSuffix("not pushed"))
         let marker = element("upstream-marker")
         XCTAssertTrue(marker.exists)
         XCTAssertLessThan(rows.element(boundBy: 1).frame.minY, marker.frame.minY)
@@ -191,7 +191,7 @@ final class ChangesUITests: XCTestCase {
         tap(element("push-button"))
         waitForLabel(element("footer"), containing: "Pushed 2 commits to origin/main.")
         waitForLabel(element("history-summary"), containing: "In sync with origin/main")
-        XCTAssertFalse(rows.element(boundBy: 0).label.hasSuffix("not pushed"))
+        XCTAssertFalse(rows.element(boundBy: 0).text.hasSuffix("not pushed"))
         XCTAssertLessThan(element("upstream-marker").frame.minY, rows.element(boundBy: 0).frame.minY)
         attach("history-pushed-\(appearance)")
     }
@@ -217,5 +217,12 @@ final class ChangesUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+}
+
+private extension XCUIElement {
+    /// What a static-text element reads (its value).
+    var text: String {
+        value as? String ?? ""
     }
 }

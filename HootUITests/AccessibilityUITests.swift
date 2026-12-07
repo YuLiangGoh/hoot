@@ -1,0 +1,125 @@
+import XCTest
+
+/// Xcode's accessibility audit (labels, roles, actions, hit regions, clipped text) over the popover,
+/// an expanded repository's Changes and History, and every Settings pane, Light and Dark. Each
+/// surface's screenshot and the issues found are kept in the test results.
+///
+/// Not counted, as the audit gets them wrong on macOS:
+/// - "Action is missing" on pop-up buttons and menu buttons. The native `Picker` gets it too;
+///   both open with the keyboard and VoiceOver.
+/// - The native slider's thumb, which has no name of its own (the slider has).
+/// - Elements with no frame: the previous Settings pane, still fading out.
+/// - Contrast, for now: it samples the screen, so it depends on what's behind the translucent
+///   panel. TODO(Phase 8): decide the colours, then count it.
+@MainActor
+final class AccessibilityUITests: XCTestCase {
+    private var app = XCUIApplication()
+    private var issues: [String] = []
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    override func tearDown() {
+        app.terminate()
+    }
+
+    func testAuditLight() throws {
+        try audit(appearance: "light")
+    }
+
+    func testAuditDark() throws {
+        try audit(appearance: "dark")
+    }
+
+    private func audit(appearance: String) throws {
+        app.launchArguments = [
+            "-HootDemo", "mixed", "-HootOpenPopoverOnLaunch", "-appearance", appearance,
+            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests.a11y",
+        ]
+        app.launch()
+        let trackAPI = element("repo-row-track-api")
+        XCTAssertTrue(trackAPI.waitForExistence(timeout: 20))
+        waitForLabel(trackAPI, containing: "4 changed files")
+        waitForLabel(element("repo-row-infra"), containing: "in sync")
+
+        try check("popover")
+
+        tap(trackAPI)
+        XCTAssertTrue(element("commit-message").waitForExistence(timeout: 5))
+        try check("changes")
+
+        tap(app.buttons["History"])
+        XCTAssertTrue(element("history-summary").waitForExistence(timeout: 5))
+        try check("history")
+
+        let gear = element("settings-button")
+        gear.click()
+        let window = app.windows["settings-window"]
+        XCTAssertTrue(window.waitForExistence(timeout: 3))
+        for pane in ["General", "Appearance", "Repositories", "Git & Refresh"] {
+            window.toolbars.buttons[pane].click()
+            // The old pane fades out first.
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.6))
+            try check("settings \(pane)")
+        }
+
+        let report = issues.joined(separator: "\n")
+        add(XCTAttachment(string: report))
+        XCTAssertTrue(issues.isEmpty, "\(issues.count) accessibility issues:\n\(report)")
+    }
+
+    private func check(_ surface: String) throws {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = surface
+        shot.lifetime = .keepAlways
+        add(shot)
+        try app.performAccessibilityAudit { [self] issue in
+            guard !Self.isKnownFalsePositive(issue) else { return true }
+            let element = issue.element
+            let value = element?.value as? String
+            let who = [element?.identifier, element?.label, value, element.map { "\($0.elementType.rawValue)" }]
+                .compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " | ")
+            issues
+                .append(
+                    "[\(surface)] \(issue.auditType.rawValue) \(issue.compactDescription) — \(who) @ \(element?.frame ?? .zero)"
+                )
+            return true
+        }
+    }
+
+    private static func isKnownFalsePositive(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
+        guard let element = issue.element, element.frame != .zero else { return true }
+        switch (issue.auditType, element.elementType) {
+        case (.action, .popUpButton), (.action, .menuButton), (.sufficientElementDescription, .valueIndicator):
+            return true
+        case (.contrast, _):
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func element(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any)[identifier].firstMatch
+    }
+
+    private func tap(_ element: XCUIElement) {
+        var frame = element.frame
+        for _ in 0 ..< 20 {
+            Thread.sleep(forTimeInterval: 0.1)
+            let now = element.frame
+            if now == frame {
+                break
+            }
+            frame = now
+        }
+        element.hover()
+        element.click()
+    }
+
+    private func waitForLabel(_ element: XCUIElement, containing value: String, timeout: TimeInterval = 20) {
+        let predicate = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", value, value)
+        wait(for: [expectation(for: predicate, evaluatedWith: element)], timeout: timeout)
+    }
+}

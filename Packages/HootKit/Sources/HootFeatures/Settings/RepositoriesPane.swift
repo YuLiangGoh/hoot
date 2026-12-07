@@ -172,6 +172,7 @@ private struct RepositoryList: View {
         .listStyle(.bordered(alternatesRowBackgrounds: true))
         // The pane sits on glass, but the list keeps its solid well, as dense content should.
         .scrollContentBackground(.visible)
+        .accessibilityLabel("Repositories")
         .accessibilityIdentifier("settings-repositories")
     }
 

@@ -25,6 +25,7 @@ struct OverviewFooter: View {
         // One element that reads both sides, e.g. "Updated just now · Auto-fetch every 15 min, 9 repositories".
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
+        .accessibilityAddTraits(.isStaticText)
         .accessibilityIdentifier("footer")
     }
 

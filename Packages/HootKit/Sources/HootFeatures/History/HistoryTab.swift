@@ -147,6 +147,8 @@ private struct CommitLine: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(HistoryPresentation.accessibilityLabel(commit, now: now))
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityAction(named: "Copy Commit Hash") { model.copyCommitHash(commit) }
         .accessibilityIdentifier("commit-row-\(commit.shortHash)")
     }
 
@@ -208,6 +210,7 @@ private struct UpstreamMarker: View {
         .help(description)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(description)
+        .accessibilityAddTraits(.isStaticText)
         .accessibilityIdentifier("upstream-marker")
     }
 

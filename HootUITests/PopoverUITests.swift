@@ -30,7 +30,8 @@ final class PopoverUITests: XCTestCase {
     func testFooterCountsRepositories() {
         let footer = app.descendants(matching: .any)["footer"]
         XCTAssertTrue(footer.waitForExistence(timeout: 20))
-        let predicate = NSPredicate(format: "label ENDSWITH ', 9 repositories'")
+        // Static text: what it reads is its value.
+        let predicate = NSPredicate(format: "value ENDSWITH ', 9 repositories'")
         expectation(for: predicate, evaluatedWith: footer)
         waitForExpectations(timeout: 10)
     }
@@ -72,6 +73,10 @@ final class PopoverUITests: XCTestCase {
     func testSettingsButtonOpensSettingsWindow() {
         let settingsButton = app.descendants(matching: .any)["settings-button"]
         XCTAssertTrue(settingsButton.waitForExistence(timeout: 20))
+        // Once the demo repositories are in: starting the demo rebuilds the popover, and a click
+        // during that is lost. Pointer first, as AppKit can drop a click with no movement before it.
+        XCTAssertTrue(app.descendants(matching: .any)["repo-row-track-api"].waitForExistence(timeout: 20))
+        settingsButton.hover()
         settingsButton.click()
         XCTAssertTrue(app.windows["settings-window"].waitForExistence(timeout: 3))
         XCTAssertFalse(searchField.exists, "opening Settings closes the popover")

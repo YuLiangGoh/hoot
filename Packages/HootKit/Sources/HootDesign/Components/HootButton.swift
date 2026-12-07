@@ -183,6 +183,7 @@ public struct HootButton: View {
     private let loadingTitle: String?
     private let loadingActivity: OwlActivity
     private let isSpinning: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let action: () -> Void
     @FocusState private var isFocused: Bool
 
@@ -232,7 +233,8 @@ public struct HootButton: View {
                     if let systemImage {
                         Image(systemName: systemImage)
                             .font(.system(size: title == nil ? 14 : 11, weight: title == nil ? .regular : .semibold))
-                            .symbolEffect(.rotate, options: .repeating, isActive: isSpinning)
+                            // Under Reduce Motion it holds still; the footer says what's running.
+                            .symbolEffect(.rotate, options: .repeating, isActive: isSpinning && !reduceMotion)
                     }
                     if let title {
                         Text(title)

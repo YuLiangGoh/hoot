@@ -290,6 +290,7 @@ final class PopoverPanel: NSPanel {
         hasShadow = true
         animationBehavior = .utilityWindow
         identifier = NSUserInterfaceItemIdentifier("hoot-popover")
+        setAccessibilityLabel("Hoot")
     }
 
     override var canBecomeKey: Bool {
@@ -305,7 +306,7 @@ final class PopoverPanel: NSPanel {
     }
 
     func setContent(_ view: some View) {
-        let hosting = NSHostingView(rootView: view)
+        let hosting = LayoutHostingView(rootView: view)
         // Always the panel's full height, never resized: the content is drawn at its top, with its
         // own tint and rounded corners, and the rest stays clear. See the type's comment.
         hosting.sizingOptions = []
@@ -315,6 +316,8 @@ final class PopoverPanel: NSPanel {
         let container = TopDownView(frame: hosting.frame)
         container.addSubview(backdrop)
         container.addSubview(hosting)
+        // Layout only: VoiceOver goes from the panel straight to the content.
+        container.setAccessibilityElement(false)
         contentView = container
         hostingView = hosting
         backdropView = backdrop

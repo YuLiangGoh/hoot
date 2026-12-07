@@ -33,10 +33,12 @@ public enum SettingsWindow {
             backdrop.blendingMode = .behindWindow
             backdrop.state = .active
             backdrop.autoresizingMask = [.width, .height]
-            let tint = NSHostingView(rootView: WindowTint(settings: settings))
+            let tint = LayoutHostingView(rootView: WindowTint(settings: settings))
             tint.frame = backdrop.bounds
             tint.autoresizingMask = [.width, .height]
             backdrop.addSubview(tint)
+            // Decoration: hidden from VoiceOver.
+            backdrop.setAccessibilityElement(false)
             frame.addSubview(backdrop, positioned: .below, relativeTo: nil)
         }
         window.styleMask = [.titled, .closable, .miniaturizable]
@@ -64,6 +66,8 @@ public enum SettingsWindow {
             .fixedSize(horizontal: false, vertical: true))
         host.sizingOptions = .preferredContentSize
         host.title = title
+        // VoiceOver names the pane after its tab.
+        host.view.setAccessibilityLabel(title)
         return SettingsTabsController.Pane(title: title, symbol: symbol, controller: host)
     }
 }
@@ -114,6 +118,8 @@ private final class SettingsTabsController: NSViewController, NSToolbarDelegate 
 
     override func loadView() {
         view = NSView(frame: NSRect(x: 0, y: 0, width: SettingsWindow.width, height: 1))
+        // Layout only: VoiceOver goes from the window straight to the pane.
+        view.setAccessibilityElement(false)
     }
 
     /// Adds the tabs to `window`'s toolbar and shows the first pane.

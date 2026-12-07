@@ -230,6 +230,50 @@ final class PopoverModelKeyboardTests: XCTestCase {
         return PopoverModel(store: store)
     }
 
+    /// The plan's keyboard rule: when the list re-sorts, focus stays at its place, not on the row that moved.
+    func testFocusStaysInPlaceWhenTheFocusedRowMoves() {
+        let ids = (0 ..< 6).map { _ in PopoverFocus.row(UUID()) }
+        let (one, two, three, four, five, six) = (ids[0], ids[1], ids[2], ids[3], ids[4], ids[5])
+        // three is pushed and drops to the bottom: focus stays third, now on four.
+        XCTAssertEqual(
+            PopoverModel.focusAfterReorder(three, from: [one, two, three, four, five, six], to: [
+                one,
+                two,
+                four,
+                five,
+                six,
+                three,
+            ]),
+            four
+        )
+        // two moves away instead: three shifts up one place but didn't move, so it keeps focus.
+        XCTAssertEqual(
+            PopoverModel.focusAfterReorder(three, from: [one, two, three, four, five, six], to: [
+                one,
+                three,
+                four,
+                five,
+                six,
+                two,
+            ]),
+            three
+        )
+        // A group opened above: everything shifts down, nothing moved.
+        let header = PopoverFocus.group(UUID())
+        XCTAssertEqual(
+            PopoverModel.focusAfterReorder(three, from: [one, two, three], to: [header, four, five, one, two, three]),
+            three
+        )
+        // The last row moves up to the top: focus stays last.
+        XCTAssertEqual(
+            PopoverModel.focusAfterReorder(six, from: [one, two, three, four, five, six], to: [six, one, two, three, four, five]),
+            five
+        )
+        // Unchanged, or the focused row gone (filtered out): left alone.
+        XCTAssertEqual(PopoverModel.focusAfterReorder(three, from: [one, two, three], to: [one, two, three]), three)
+        XCTAssertEqual(PopoverModel.focusAfterReorder(three, from: [one, two, three], to: [one, two]), three)
+    }
+
     func testArrowsMoveBetweenSearchAndRows() throws {
         let model = try makeModel(["a", "b"])
         let ids = model.visibleItems.map(\.id)

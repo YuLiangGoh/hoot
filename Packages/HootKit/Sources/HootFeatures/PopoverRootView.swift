@@ -55,6 +55,8 @@ public struct PopoverRootView: View {
                     VStack(spacing: 0) {
                         Color.clear.frame(height: 0).id(Self.listTop)
                         OverviewList(model: model, focus: $focus)
+                            .accessibilityElement(children: .contain)
+                            .accessibilityLabel("Repositories")
                     }
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { listHeight = $0 }
                 }
@@ -126,6 +128,7 @@ public struct PopoverRootView: View {
                 focus = newValue
             }
         }
+        .onChange(of: model.focusOrder) { old, new in model.listOrderChanged(from: old, to: new) }
         .onChange(of: model.openCount, initial: true) { focusSearch() }
         .onChange(of: model.searchFocusRequests) { focusSearch() }
         // The first repositories can arrive after the popover opened; search is focused once it exists.

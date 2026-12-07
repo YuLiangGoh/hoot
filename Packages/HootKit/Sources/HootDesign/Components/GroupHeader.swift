@@ -84,11 +84,6 @@ public struct GroupHeader: View {
             }
         }
         .trackingHover($isHovered)
-        .focusable()
-        .focused($isFocused)
-        .focusEffectDisabled()
-        .onKeyPress(.return) { onToggle(); return .handled }
-        .onKeyPress(.space) { onToggle(); return .handled }
         .help(isCollapsed ? "Show \(model.name)" : "Hide \(model.name)")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(model.accessibilityLabel(isCollapsed: isCollapsed))
@@ -96,5 +91,12 @@ public struct GroupHeader: View {
         .accessibilityValue(isCollapsed ? "collapsed" : "expanded")
         .accessibilityHint(isCollapsed ? "Shows the group's repositories" : "Hides the group's repositories")
         .accessibilityAction(.default, onToggle)
+        // After the accessibility element is made, so the element VoiceOver reads is the one
+        // that takes focus (and reports it): otherwise focus moves to a view it can't see.
+        .focusable()
+        .focused($isFocused)
+        .focusEffectDisabled()
+        .onKeyPress(.return) { onToggle(); return .handled }
+        .onKeyPress(.space) { onToggle(); return .handled }
     }
 }

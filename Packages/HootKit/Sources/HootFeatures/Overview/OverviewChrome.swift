@@ -89,6 +89,8 @@ struct SearchField: View {
             .font(HootType.input.font)
             .foregroundStyle(HootColor.textPrimary)
             .focused(focus, equals: .search)
+            // The prompt isn't read as the field's name.
+            .accessibilityLabel("Search repositories")
             .accessibilityIdentifier("search-field")
             .onKeyPress(.downArrow) {
                 model.moveFocus(by: 1)
