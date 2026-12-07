@@ -99,6 +99,8 @@ make release  # build build/Hoot.zip: universal, ad-hoc signed, as published in 
 
 Branches: `main` holds releases; work happens on `develop`.
 
+To release: set `MARKETING_VERSION` (and bump `CURRENT_PROJECT_VERSION`) in `project.yml`, merge to `main`, and push a tag such as `v0.1.3`. The Release workflow builds Hoot.zip and attaches it to a draft release; write the notes and publish it. Hoot's update check compares the tag with its own version.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
