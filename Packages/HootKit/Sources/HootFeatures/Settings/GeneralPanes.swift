@@ -1,11 +1,15 @@
+import AppKit
+import HootCore
 import HootDesign
 import SwiftUI
 
-/// Settings → General (spec 9.1): launch at login, the menu bar item, the shortcut and the editor.
+/// Settings → General (spec 9.1): launch at login, the menu bar item, the shortcut, the editor, and
+/// the version with its update check.
 struct GeneralPane: View {
     let model: PopoverModel
     @Bindable var settings: AppSettings
     let loginItem: LoginItem
+    let updates: UpdateChecker
     @State private var loginStatus: LoginItemStatus = .disabled
     @State private var loginError: String?
 
@@ -54,6 +58,7 @@ struct GeneralPane: View {
             Section("Open in") {
                 EditorPicker(model: model, settings: settings)
             }
+            UpdatesSection(settings: settings, updates: updates)
         }
         .formStyle(.grouped)
         .onAppear { loginStatus = loginItem.status }
@@ -69,6 +74,66 @@ struct GeneralPane: View {
                 : "macOS didn’t remove Hoot from Login Items: \(error.localizedDescription)"
         }
         loginStatus = loginItem.status
+    }
+}
+
+/// The version, and whether a newer one has been released (GitHub Releases). Updates are
+/// installed by hand.
+struct UpdatesSection: View {
+    @Bindable var settings: AppSettings
+    let updates: UpdateChecker
+
+    var body: some View {
+        Section {
+            LabeledContent("Version") {
+                Text(updates.currentVersion)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("app-version")
+            }
+            Toggle("Check for updates automatically", isOn: $settings.checksForUpdates)
+                .accessibilityIdentifier("check-for-updates")
+            HStack {
+                status
+                    .accessibilityIdentifier("update-status")
+                Spacer()
+                if let release = updates.availableUpdate {
+                    Button("Download") { NSWorkspace.shared.open(release.url) }
+                        .accessibilityIdentifier("download-update")
+                }
+                Button("Check Now") { Task { await updates.check() } }
+                    .disabled(updates.status == .checking)
+                    .accessibilityIdentifier("check-now")
+            }
+        } header: {
+            Text("Updates")
+        } footer: {
+            Text("To update, download the new version and replace Hoot in your Applications folder.")
+                .foregroundStyle(HootColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private var status: some View {
+        switch updates.status {
+        case .checking:
+            Text("Checking…").foregroundStyle(HootColor.textSecondary)
+        case .upToDate:
+            Text("Hoot is up to date.").foregroundStyle(HootColor.textSecondary)
+        case let .available(release):
+            Text("Hoot \(AppVersion(release.version)?.description ?? release.version) is available.")
+                .foregroundStyle(HootColor.textPrimary)
+        case .failed:
+            Text("Couldn’t reach GitHub. Check your connection, then try again.")
+                .foregroundStyle(HootColor.warning)
+                .fixedSize(horizontal: false, vertical: true)
+        case .idle:
+            if let lastChecked = updates.lastChecked {
+                Text("Last checked \(lastChecked.formatted(.relative(presentation: .named)))")
+                    .foregroundStyle(HootColor.textSecondary)
+            } else {
+                Text("Not checked yet").foregroundStyle(HootColor.textSecondary)
+            }
+        }
     }
 }
 

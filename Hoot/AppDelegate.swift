@@ -16,6 +16,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var galleryWindow: NSWindow?
     private var settings = AppSettings()
     private var loginItem: LoginItem = AppLoginItem()
+    private let updates = UpdateChecker(
+        currentVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+    )
 
     func applicationDidFinishLaunching(_: Notification) {
         #if DEBUG
@@ -34,11 +37,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let store = GitRunner(preferredPath: settings.gitPath).map { RepositoryStore(runner: $0, persistence: repositoryList()) }
         let model = makeModel(store)
         popoverModel = model
-        let host = PanelMenuBarHost(model: model, settings: settings) { [weak self] in self?.showSettings() }
+        let host = PanelMenuBarHost(model: model, settings: settings, updates: updates) { [weak self] in self?.showSettings() }
         panelHost = host
         model.host = host
         settings.onChange = { [weak self] change in self?.apply(change) }
         registerHotKey()
+        updates.setAutomaticChecks(checksForUpdatesAutomatically)
 
         // UI tests launch with this argument to start with the popover open.
         if ProcessInfo.processInfo.arguments.contains("-HootOpenPopoverOnLaunch") {
@@ -88,7 +92,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             registerHotKey()
         case .gitPath:
             useGit()
+        case .updates:
+            updates.setAutomaticChecks(checksForUpdatesAutomatically)
         }
+    }
+
+    /// The daily update check, unless it's off in Settings. Demo runs (UI tests) never check.
+    private var checksForUpdatesAutomatically: Bool {
+        #if DEBUG
+            if UserDefaults.standard.string(forKey: "HootDemo") != nil {
+                return false
+            }
+        #endif
+        return settings.checksForUpdates
     }
 
     /// The popover's shortcut, off while Settings records a new one.
@@ -198,7 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func showSettings() {
         panelHost?.close()
         if settingsWindow == nil, let popoverModel {
-            let window = SettingsWindow.make(model: popoverModel, settings: settings, loginItem: loginItem)
+            let window = SettingsWindow.make(model: popoverModel, settings: settings, loginItem: loginItem, updates: updates)
             // Settings opens from the popover, so closing it goes back there.
             NotificationCenter.default.addObserver(
                 forName: NSWindow.willCloseNotification, object: window, queue: .main

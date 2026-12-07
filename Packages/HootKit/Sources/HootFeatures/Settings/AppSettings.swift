@@ -66,7 +66,7 @@ public struct HotKey: Equatable, Sendable, Codable {
 @Observable
 public final class AppSettings {
     public enum Change: Sendable {
-        case appearance, transparency, menuBar, autoFetch, fileWatching, gitPath, editor, hotKey
+        case appearance, transparency, menuBar, autoFetch, fileWatching, gitPath, editor, hotKey, updates
     }
 
     public var appearance: AppearanceMode {
@@ -115,6 +115,11 @@ public final class AppSettings {
         didSet { save(editorID, Keys.editor, .editor) }
     }
 
+    /// Whether Hoot asks GitHub once a day if there's a newer version.
+    public var checksForUpdates: Bool {
+        didSet { save(checksForUpdates, Keys.updates, .updates) }
+    }
+
     /// `nil` when cleared: no shortcut.
     public var hotKey: HotKey? {
         didSet {
@@ -149,6 +154,7 @@ public final class AppSettings {
         static let fileWatching = "refreshOnFileChange"
         static let editor = "editor"
         static let hotKey = "hotKey"
+        static let updates = "checkForUpdates"
     }
 
     public init(defaults: UserDefaults = .standard) {
@@ -164,6 +170,7 @@ public final class AppSettings {
         refreshesOnFileChange = defaults.object(forKey: Keys.fileWatching) as? Bool ?? true
         gitPath = defaults.string(forKey: Keys.gitPath).flatMap { $0.isEmpty ? nil : $0 }
         editorID = defaults.string(forKey: Keys.editor)
+        checksForUpdates = defaults.object(forKey: Keys.updates) == nil ? true : defaults.bool(forKey: Keys.updates)
         if let data = defaults.data(forKey: Keys.hotKey) {
             // Saved empty when cleared.
             hotKey = data.isEmpty ? nil : (try? JSONDecoder().decode(HotKey.self, from: data)) ?? .standard

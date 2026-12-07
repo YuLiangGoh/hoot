@@ -70,6 +70,30 @@ final class PopoverUITests: XCTestCase {
         XCTAssertTrue(searchField.waitForExistence(timeout: 3), "clicking the owl opens it")
     }
 
+    func testCommandQQuitsFromThePopover() {
+        XCTAssertTrue(searchField.waitForExistence(timeout: 20))
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5), "⌘Q quits Hoot")
+    }
+
+    /// Right-clicking the owl shows Settings…, Check for Updates… and Quit Hoot.
+    func testOwlMenuQuits() throws {
+        XCTAssertTrue(searchField.waitForExistence(timeout: 20))
+        let statusItem = app.statusItems.firstMatch
+        try XCTSkipUnless(statusItem.waitForExistence(timeout: 3), "Menu bar icon is hidden on this display")
+        statusItem.rightClick()
+        // The app's own (hidden) menu has a Quit Hoot too; the owl's is the one on screen.
+        let checkForUpdates = app.menuItems["Check for Updates…"]
+        XCTAssertTrue(checkForUpdates.waitForExistence(timeout: 3), "the owl's menu opens")
+        let quit = app.menuItems.matching(NSPredicate(format: "title == 'Quit Hoot'")).allElementsBoundByIndex
+            .first { $0.isHittable }
+        XCTAssertNotNil(quit, "Quit Hoot is in the owl's menu")
+        XCTAssertTrue(app.menuItems["Settings…"].exists)
+        XCTAssertFalse(searchField.exists, "the popover closes for the menu")
+        quit?.click()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5), "Quit Hoot quits")
+    }
+
     func testSettingsButtonOpensSettingsWindow() {
         let settingsButton = app.descendants(matching: .any)["settings-button"]
         XCTAssertTrue(settingsButton.waitForExistence(timeout: 20))

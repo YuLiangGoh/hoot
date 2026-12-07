@@ -196,6 +196,20 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(search.waitForNonExistence(timeout: 3), "and closes it")
     }
 
+    /// The version, and the update check's switch (on by default). Check Now isn't pressed: it would
+    /// ask GitHub.
+    func testGeneralShowsVersionAndUpdates() {
+        launch()
+        openSettings("General")
+        let version = element("app-version")
+        XCTAssertTrue(version.waitForExistence(timeout: 3))
+        let text = version.value as? String ?? version.label
+        XCTAssertNotNil(text.range(of: #"^\d+\.\d+(\.\d+)?$"#, options: .regularExpression), "a version number: \(text)")
+        XCTAssertEqual(element("check-for-updates").value as? Int, 1, "checks automatically by default")
+        XCTAssertTrue(element("check-now").exists)
+        attach(window, "settings-general-updates")
+    }
+
     func testGeneralOptions() {
         launch()
         openSettings("General")

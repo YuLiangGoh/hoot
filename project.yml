@@ -36,6 +36,9 @@ targets:
       path: Hoot/Info.plist
       properties:
         CFBundleDisplayName: Hoot
+        # The version comes from MARKETING_VERSION and CURRENT_PROJECT_VERSION above.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true # menu bar only: no Dock icon, no main menu
         LSApplicationCategoryType: public.app-category.developer-tools
         NSHumanReadableCopyright: ""

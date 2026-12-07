@@ -115,11 +115,16 @@ public struct PopoverRootView: View {
         .onKeyPress(.leftArrow) { collapseGroup(true) }
         .onKeyPress(.rightArrow) { collapseGroup(false) }
         .background {
-            // ⌘F focuses search (R3). A hidden button carries the shortcut.
-            Button("Find") { focusSearch() }
-                .keyboardShortcut("f", modifiers: .command)
-                .hidden()
-                .accessibilityHidden(true)
+            // ⌘F focuses search (R3), ⌘Q quits. Hidden buttons carry the shortcuts: the popover
+            // doesn't make Hoot the active app, so the app menu's shortcuts don't reach it.
+            Group {
+                Button("Find") { focusSearch() }
+                    .keyboardShortcut("f", modifiers: .command)
+                Button("Quit Hoot") { NSApplication.shared.terminate(nil) }
+                    .keyboardShortcut("q", modifiers: .command)
+            }
+            .hidden()
+            .accessibilityHidden(true)
         }
         // Keep the model's copy of focus current, for Esc; and apply focus the model moves.
         .onChange(of: focus) { _, newValue in model.focus = newValue }

@@ -1,4 +1,5 @@
 import AppKit
+import HootCore
 import HootDesign
 import SwiftUI
 
@@ -11,9 +12,14 @@ import SwiftUI
 public enum SettingsWindow {
     public static let width: CGFloat = 520
 
-    public static func make(model: PopoverModel, settings: AppSettings, loginItem: LoginItem) -> NSWindow {
+    public static func make(
+        model: PopoverModel,
+        settings: AppSettings,
+        loginItem: LoginItem,
+        updates: UpdateChecker
+    ) -> NSWindow {
         let tabs = SettingsTabsController(panes: [
-            pane("General", "gearshape", GeneralPane(model: model, settings: settings, loginItem: loginItem)),
+            pane("General", "gearshape", GeneralPane(model: model, settings: settings, loginItem: loginItem, updates: updates)),
             pane("Appearance", "circle.lefthalf.filled", AppearancePane(settings: settings)),
             pane("Repositories", "folder", RepositoriesPane(model: model, settings: settings), scrolls: true),
             pane("Git & Refresh", "arrow.triangle.2.circlepath", GitRefreshPane(model: model, settings: settings)),

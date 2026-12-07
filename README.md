@@ -33,3 +33,7 @@ make demo     # open the popover with fixture repositories (SCENARIO=mixed|clean
 `Hoot.xcodeproj` is generated from `project.yml` and isn't committed. Run `make project` after changing `project.yml` or adding files.
 
 Branches: `main` holds releases; work happens on `develop`.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

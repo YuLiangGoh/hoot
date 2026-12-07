@@ -13,6 +13,7 @@ final class PanelMenuBarHost: NSObject {
     private var model: PopoverModel
     private let settings: AppSettings
     private let onOpenSettings: () -> Void
+    private let owlMenu: OwlMenu
     private let statusItem: NSStatusItem
     private let panel: PopoverPanel
     private var resignObserver: NSObjectProtocol?
@@ -25,9 +26,10 @@ final class PanelMenuBarHost: NSObject {
     private var animationTimer: Timer?
     private var animatingActivity: OwlActivity?
 
-    init(model: PopoverModel, settings: AppSettings, onOpenSettings: @escaping () -> Void) {
+    init(model: PopoverModel, settings: AppSettings, updates: UpdateChecker, onOpenSettings: @escaping () -> Void) {
         self.model = model
         self.settings = settings
+        owlMenu = OwlMenu(updates: updates, onOpenSettings: onOpenSettings)
         self.onOpenSettings = onOpenSettings
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         panel = PopoverPanel()
@@ -181,11 +183,26 @@ final class PanelMenuBarHost: NSObject {
     }
 
     @objc private func statusItemClicked() {
+        // Right-click (or Control-click) shows the menu: Settings, updates and Quit.
+        if let event = NSApp.currentEvent,
+           event.type == .rightMouseDown || event.modifierFlags.contains(.control)
+        {
+            showMenu()
+            return
+        }
         if !isOpen, let closedOnResignAt, Date.now.timeIntervalSince(closedOnResignAt) < 0.3 {
             self.closedOnResignAt = nil
             return
         }
         toggle()
+    }
+
+    /// The owl's menu, below the owl.
+    private func showMenu() {
+        close()
+        if let button = statusItem.button {
+            owlMenu.show(below: button)
+        }
     }
 
     /// Runs an app-modal picker or alert above the popover, keeping the popover open behind it.
