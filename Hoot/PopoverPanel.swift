@@ -80,6 +80,12 @@ final class PopoverPanel: NSPanel {
         if #available(macOS 26, *) {
             let glass = NSGlassEffectView()
             glass.cornerRadius = HootGlass.panelRadius
+            // Clipped as well, so the window's shadow, which follows what's drawn, has rounded
+            // corners too: the glass's own rounding alone leaves it square.
+            glass.wantsLayer = true
+            glass.layer?.cornerRadius = HootGlass.panelRadius
+            glass.layer?.cornerCurve = .continuous
+            glass.layer?.masksToBounds = true
             return glass
         }
         let material = NSVisualEffectView()
