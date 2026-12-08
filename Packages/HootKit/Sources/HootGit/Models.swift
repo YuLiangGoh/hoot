@@ -196,3 +196,34 @@ public struct RepoHistory: Sendable, Equatable {
         self.upstreamCommit = upstreamCommit
     }
 }
+
+/// How `git pull` reconciles diverged branches, from `pull.rebase`.
+public enum PullBehavior: Sendable, Equatable {
+    /// `pull.rebase` is `false` (merge).
+    case merge
+    /// `pull.rebase` is `true`, `merges`, or `interactive` (rebase).
+    case rebase
+    /// `pull.rebase` isn't set (Git refuses to pull when diverged until you choose).
+    case unset
+}
+
+/// Commits on the upstream branch that aren't in `HEAD` yet (`HEAD..@{upstream}`).
+public struct RepoIncoming: Sendable, Equatable {
+    public var commits: [Commit]
+    /// Total incoming commits (may exceed `commits.count` when capped by `limit`).
+    public var totalCount: Int
+    public var upstream: String?
+    public var upstreamCommit: String?
+
+    public init(
+        commits: [Commit],
+        totalCount: Int? = nil,
+        upstream: String? = nil,
+        upstreamCommit: String? = nil
+    ) {
+        self.commits = commits
+        self.totalCount = totalCount ?? commits.count
+        self.upstream = upstream
+        self.upstreamCommit = upstreamCommit
+    }
+}
