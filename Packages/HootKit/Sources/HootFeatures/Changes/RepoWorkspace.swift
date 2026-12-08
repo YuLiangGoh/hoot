@@ -21,10 +21,31 @@ enum Workspace {
         return (item.snapshot.status?.changes ?? []).prefix(fileLimit)
     }
 
+    /// Keyboard focus stops for the Changes tab's `"↓ N incoming"` section.
+    @MainActor static func changesIncomingFocus(_ model: PopoverModel, _ item: RepoItem) -> [PopoverFocus] {
+        guard model.draft(item.id).tab == .changes, item.snapshot.behind > 0 else { return [] }
+        var stops: [PopoverFocus] = [.incomingHeader(item.id)]
+        if model.isIncomingExpanded(item.id) {
+            stops += model.incomingCommits(item.id).map { .incomingCommit(item.id, $0.hash) }
+        }
+        return stops
+    }
+
     /// The commits listed in the History tab, when it shows, in the list's order.
     @MainActor static func commits(_ model: PopoverModel, _ item: RepoItem) -> [Commit] {
         guard model.draft(item.id).tab == .history, case let .loaded(history)? = model.histories[item.id] else { return [] }
-        return history.commits
+        let incoming: RepoIncoming? = if case let .loaded(loaded)? = model.incomings[item.id] {
+            loaded
+        } else {
+            nil
+        }
+        return HistoryPresentation.rows(history, incoming: incoming, behind: item.snapshot.behind).flatMap { row -> [Commit] in
+            switch row {
+            case let .commit(commit): [commit]
+            case let .incoming(loaded, _): loaded.commits
+            case .marker: []
+            }
+        }
     }
 
     /// The expanded repository's content inset from the card's edges.
@@ -72,7 +93,7 @@ struct WorkspaceHead: View {
                         OperationNotice(model: model, item: item, operation: operation)
                     }
                     if changes.isEmpty {
-                        NoChanges(model: model, item: item)
+                        NoChanges(model: model, item: item, focus: focus)
                     } else {
                         SelectAll(model: model, item: item, changes: changes)
                     }
@@ -89,7 +110,10 @@ struct WorkspaceHead: View {
         .padding(.horizontal, Workspace.inset)
         // Loaded ahead, while Changes shows, so History opens at its full height instead of showing
         // "Loading commits…" and then growing. Reloads when the branch moves: a commit, push, pull or fetch.
-        .task(id: HistoryKey(item.snapshot)) { await model.loadHistory(id) }
+        .task(id: HistoryKey(item.snapshot)) {
+            await model.loadHistory(id)
+            await model.loadIncoming(id)
+        }
     }
 }
 
@@ -130,6 +154,9 @@ struct WorkspaceTail: View {
                             .padding(.top, HootSpace.s4 - HootSpace.s10)
                     }
                     CommitMessageField(model: model, item: item, focus: focus)
+                    if item.snapshot.behind > 0 {
+                        IncomingChangesSection(model: model, item: item, focus: focus)
+                    }
                     Problems(model: model, item: item, failure: failure)
                     CommitActions(model: model, item: item)
                 }

@@ -25,9 +25,11 @@ struct HistoryKey: Hashable {
     }
 }
 
-/// One line of the History list: a commit, or the marker showing where the upstream branch is.
+/// One line of the History list: a commit, an incoming commit block, or the upstream marker.
 enum HistoryRow: Identifiable, Equatable {
     case commit(Commit)
+    /// Incoming commits on `@{upstream}` not in `HEAD` yet, shown above the upstream marker.
+    case incoming(RepoIncoming, upstream: String)
     /// `incoming` counts the upstream's commits that aren't in the list (you're behind): the
     /// upstream has moved on, and the commits below the marker are the ones it shares.
     case marker(upstream: String, incoming: Int)
@@ -35,6 +37,7 @@ enum HistoryRow: Identifiable, Equatable {
     var id: String {
         switch self {
         case let .commit(commit): commit.hash
+        case let .incoming(_, upstream): "incoming-\(upstream)"
         case let .marker(upstream, _): "marker-\(upstream)"
         }
     }
@@ -69,15 +72,21 @@ public extension PopoverModel {
 
 /// Text and layout decisions for the History tab, kept apart from the views so they can be tested.
 enum HistoryPresentation {
-    /// The commits, with the upstream marker above the newest commit the upstream has (spec 7.1).
-    /// `behind` is how many upstream commits the branch doesn't have yet.
-    static func rows(_ history: RepoHistory, behind: Int) -> [HistoryRow] {
+    /// The commits, with incoming commits (if any) above the upstream marker, and the marker
+    /// above the newest commit the upstream shares with `HEAD`.
+    static func rows(_ history: RepoHistory, incoming: RepoIncoming? = nil, behind: Int) -> [HistoryRow] {
         var rows = history.commits.map(HistoryRow.commit)
         guard let upstream = history.upstream else { return rows }
         let index = history.commits.firstIndex { $0.hash == history.upstreamCommit }
             ?? history.commits.firstIndex(where: \.isPushed)
         if let index {
             rows.insert(.marker(upstream: upstream, incoming: behind), at: index)
+            if let incoming, !incoming.commits.isEmpty {
+                rows.insert(.incoming(incoming, upstream: upstream), at: index)
+            }
+        } else if let incoming, !incoming.commits.isEmpty {
+            // More than 20 unpushed commits pushed the fork point out of the window; keep incoming visible at top.
+            rows.insert(.incoming(incoming, upstream: upstream), at: 0)
         }
         return rows
     }
@@ -92,7 +101,7 @@ enum HistoryPresentation {
         switch (branch.ahead > 0, branch.behind > 0) {
         case (true, true): return "\(toPush) to push · \(incoming) on \(upstream)"
         case (true, false): return "\(toPush) not pushed to \(upstream)"
-        case (false, true): return "\(incoming) on \(upstream). Pull to see \(branch.behind == 1 ? "it" : "them") here."
+        case (false, true): return "\(incoming) on \(upstream)"
         case (false, false): return "In sync with \(upstream)"
         }
     }

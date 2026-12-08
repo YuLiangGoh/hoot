@@ -29,8 +29,9 @@ public extension PopoverModel {
             return header + section.items.flatMap { item -> [PopoverFocus] in
                 guard item.id == expandedID, !item.snapshot.isChecking else { return [.row(item.id)] }
                 let files = Workspace.files(self, item).map { PopoverFocus.file(item.id, $0.path) }
+                let incomingFocus = Workspace.changesIncomingFocus(self, item)
                 let commits = Workspace.commits(self, item).map { PopoverFocus.commit(item.id, $0.hash) }
-                return [.row(item.id)] + files + commits
+                return [.row(item.id)] + files + incomingFocus + commits
             }
         }
     }
@@ -51,7 +52,9 @@ public extension PopoverModel {
             }
             switch focus {
             case let .row(rowID) where members.contains(rowID), let .commitMessage(rowID) where members.contains(rowID),
-                 let .file(rowID, _) where members.contains(rowID), let .commit(rowID, _) where members.contains(rowID):
+                 let .file(rowID, _) where members.contains(rowID), let .incomingHeader(rowID) where members.contains(rowID),
+                 let .incomingCommit(rowID, _) where members.contains(rowID),
+                 let .commit(rowID, _) where members.contains(rowID):
                 focus = .group(id)
             default:
                 break

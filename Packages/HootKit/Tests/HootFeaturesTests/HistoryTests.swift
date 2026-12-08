@@ -140,7 +140,7 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(HistoryPresentation.summary(branch(ahead: 2)), "2 commits not pushed to origin/main")
         XCTAssertEqual(
             HistoryPresentation.summary(branch(behind: 1)),
-            "1 incoming commit on origin/main. Pull to see it here."
+            "1 incoming commit on origin/main"
         )
         XCTAssertEqual(
             HistoryPresentation.summary(branch(ahead: 1, behind: 3)),

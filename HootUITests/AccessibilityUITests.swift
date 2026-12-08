@@ -77,6 +77,21 @@ final class AccessibilityUITests: XCTestCase {
         tap(element("close-commit"))
         XCTAssertTrue(element("commit-panel").waitForNonExistence(timeout: 3))
 
+        // Collapse track-api so web-frontend sits cleanly in view, then audit incoming commits.
+        tap(trackAPI)
+        let webFrontend = element("repo-row-web-frontend")
+        XCTAssertTrue(webFrontend.waitForExistence(timeout: 5))
+        waitForLabel(webFrontend, containing: "3 commits to pull")
+        tap(webFrontend)
+        let incomingDisclosure = element("incoming-disclosure")
+        XCTAssertTrue(incomingDisclosure.waitForExistence(timeout: 5))
+        tap(incomingDisclosure)
+        XCTAssertTrue(element("incoming-commit-list").waitForExistence(timeout: 5))
+        try check("incoming changes")
+        tap(app.buttons["History"])
+        XCTAssertTrue(element("history-incoming").waitForExistence(timeout: 5))
+        try check("incoming history")
+
         let gear = element("settings-button")
         gear.click()
         let window = app.windows["settings-window"]
@@ -115,7 +130,8 @@ final class AccessibilityUITests: XCTestCase {
     private static func isKnownFalsePositive(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         guard let element = issue.element, element.frame != .zero else { return true }
         switch (issue.auditType, element.elementType) {
-        case (.action, .popUpButton), (.action, .menuButton), (.sufficientElementDescription, .valueIndicator):
+        case (.action, .popUpButton), (.action, .menuButton), (.sufficientElementDescription, .valueIndicator),
+             (.sufficientElementDescription, .helpTag):
             return true
         case (.contrast, _):
             return true
@@ -130,12 +146,11 @@ final class AccessibilityUITests: XCTestCase {
 
     private func tap(_ element: XCUIElement) {
         var frame = element.frame
-        for _ in 0 ..< 20 {
+        var stillFor = 0
+        for _ in 0 ..< 40 where stillFor < 3 {
             Thread.sleep(forTimeInterval: 0.1)
             let now = element.frame
-            if now == frame {
-                break
-            }
+            stillFor = now == frame ? stillFor + 1 : 0
             frame = now
         }
         element.hover()

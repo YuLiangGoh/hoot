@@ -132,6 +132,7 @@ struct RepoActionsMenu: View {
 struct NoChanges: View {
     let model: PopoverModel
     let item: RepoItem
+    let focus: FocusState<PopoverFocus?>.Binding
 
     var body: some View {
         let branch = item.snapshot.status?.branch
@@ -143,6 +144,9 @@ struct NoChanges: View {
                 Text(branch?.upstream.map { "Tracking \($0)" } ?? "This branch doesn’t track a remote branch.")
                     .font(HootType.meta.font)
                     .foregroundStyle(HootColor.textSecondary)
+            }
+            if item.snapshot.behind > 0 {
+                IncomingChangesSection(model: model, item: item, focus: focus)
             }
             HStack(spacing: HootSpace.s6) {
                 SyncButtons(model: model, item: item, prominentOnly: false)
@@ -161,6 +165,111 @@ struct NoChanges: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The `"↓ N incoming"` disclosure section above Pull in Changes (Phase 13), folded by default.
+struct IncomingChangesSection: View {
+    let model: PopoverModel
+    let item: RepoItem
+    let focus: FocusState<PopoverFocus?>.Binding
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let id = item.id
+        let isExpanded = model.isIncomingExpanded(id)
+        let note = IncomingPresentation.pullNote(
+            behavior: model.pullBehaviors[id],
+            ahead: item.snapshot.ahead,
+            behind: item.snapshot.behind,
+            upstream: item.snapshot.status?.branch.upstream
+        )
+        VStack(alignment: .leading, spacing: 0) {
+            IncomingDisclosureHeader(
+                count: item.snapshot.behind,
+                isExpanded: isExpanded,
+                pullNote: note?.label,
+                pullNoteIsWarning: note?.isWarning ?? false,
+                tooltip: note?.tooltip,
+                onToggle: { model.toggleIncomingExpanded(id) }
+            )
+            .focused(focus, equals: .incomingHeader(id))
+            .id(PopoverFocus.incomingHeader(id))
+            .accessibilityIdentifier("incoming-disclosure")
+            if isExpanded {
+                incomingList(id: id)
+            }
+        }
+        .background(
+            HootColor.infoFill.opacity(IncomingCommitRow.containerTintOpacity),
+            in: RoundedRectangle(cornerRadius: HootRadius.sm)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: HootRadius.sm)
+                .strokeBorder(HootColor.info.opacity(0.2), lineWidth: 0.5)
+        )
+        .animation(HootMotion.animation(HootMotion.expand, reduceMotion: reduceMotion), value: isExpanded)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("incoming-section")
+    }
+
+    @ViewBuilder
+    private func incomingList(id: UUID) -> some View {
+        switch model.incomings[id] {
+        case nil, .loading:
+            HStack(spacing: HootSpace.s6) {
+                ProgressView().controlSize(.small)
+                Text("Loading incoming commits…")
+                    .font(HootType.meta.font)
+                    .foregroundStyle(HootColor.textSecondary)
+            }
+            .padding(.horizontal, HootSpace.s8)
+            .padding(.vertical, HootSpace.s6)
+        case let .failed(error):
+            InlineFeedback(
+                .error,
+                title: "Couldn’t read incoming commits",
+                message: "Git couldn’t list commits from the upstream branch.",
+                details: error.technicalDetails
+            ) {
+                HootButton("Retry", size: .small) {
+                    Task { await model.loadIncoming(id) }
+                }
+            }
+            .padding(HootSpace.s6)
+        case let .loaded(incoming):
+            loadedList(id: id, incoming: incoming)
+        }
+    }
+
+    private func loadedList(id: UUID, incoming: RepoIncoming) -> some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(incoming.commits) { commit in
+                    IncomingCommitRow(
+                        IncomingPresentation.rowModel(commit, now: context.date),
+                        isSelected: model.isCommitOpen(id, commit.hash),
+                        showsTag: false,
+                        onSelect: { model.toggleCommit(id, commit.hash) },
+                        onCopyHash: { model.copyCommitHash(commit) }
+                    )
+                    .focused(focus, equals: .incomingCommit(id, commit.hash))
+                    .id(PopoverFocus.incomingCommit(id, commit.hash))
+                    .accessibilityIdentifier("incoming-commit-row-\(commit.shortHash)")
+                }
+                if incoming.totalCount > incoming.commits.count {
+                    Text("and \(incoming.totalCount - incoming.commits.count) more")
+                        .font(HootType.meta.font)
+                        .foregroundStyle(HootColor.textSecondary)
+                        .padding(.horizontal, HootSpace.s6)
+                        .padding(.vertical, HootSpace.s4)
+                }
+            }
+            .padding(.horizontal, HootSpace.s4)
+            .padding(.bottom, HootSpace.s4)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("incoming-commit-list")
     }
 }
 

@@ -63,7 +63,19 @@ struct HistoryTab: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("history-empty")
         case let .loaded(history):
-            CommitList(model: model, id: item.id, history: history, behind: item.snapshot.behind, focus: focus)
+            let incoming: RepoIncoming? = if case let .loaded(loaded)? = model.incomings[item.id] {
+                loaded
+            } else {
+                nil
+            }
+            CommitList(
+                model: model,
+                id: item.id,
+                history: history,
+                incoming: incoming,
+                behind: item.snapshot.behind,
+                focus: focus
+            )
         }
     }
 }
@@ -72,16 +84,26 @@ private struct CommitList: View {
     let model: PopoverModel
     let id: UUID
     let history: RepoHistory
+    let incoming: RepoIncoming?
     let behind: Int
     let focus: FocusState<PopoverFocus?>.Binding
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(HistoryPresentation.rows(history, behind: behind)) { row in
+                ForEach(HistoryPresentation.rows(history, incoming: incoming, behind: behind)) { row in
                     switch row {
                     case let .commit(commit):
                         CommitLine(model: model, id: id, commit: commit, now: context.date, focus: focus)
+                    case let .incoming(loaded, upstream):
+                        HistoryIncomingBlock(
+                            model: model,
+                            id: id,
+                            incoming: loaded,
+                            upstream: upstream,
+                            now: context.date,
+                            focus: focus
+                        )
                     case let .marker(upstream, incoming):
                         UpstreamMarker(upstream: upstream, incoming: incoming)
                     }
@@ -265,5 +287,64 @@ private struct UpstreamMarker: View {
         guard incoming > 0 else { return "\(upstream) is here. Commits above it aren’t pushed yet." }
         let commits = OverviewPresentation.countLabel(incoming, "commit")
         return "\(upstream) has \(commits) you don’t have yet. Commits below this line are on it too."
+    }
+}
+
+/// Incoming commits set apart above the upstream marker in History (Phase 13).
+private struct HistoryIncomingBlock: View {
+    let model: PopoverModel
+    let id: UUID
+    let incoming: RepoIncoming
+    let upstream: String
+    let now: Date
+    let focus: FocusState<PopoverFocus?>.Binding
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: HootSpace.s4) {
+                Image(systemName: "arrow.down")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(HootColor.info)
+                Text("\(incoming.totalCount) incoming on \(upstream)")
+                    .font(HootType.meta.font.weight(.medium))
+                    .foregroundStyle(HootColor.textSecondary)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, HootSpace.s6)
+            .padding(.top, HootSpace.s6)
+            .padding(.bottom, HootSpace.s2)
+            ForEach(incoming.commits) { commit in
+                IncomingCommitRow(
+                    IncomingPresentation.rowModel(commit, now: now),
+                    isSelected: model.isCommitOpen(id, commit.hash),
+                    showsTag: true,
+                    onSelect: { model.toggleCommit(id, commit.hash) },
+                    onCopyHash: { model.copyCommitHash(commit) }
+                )
+                .focused(focus, equals: .commit(id, commit.hash))
+                .id(PopoverFocus.commit(id, commit.hash))
+                .accessibilityIdentifier("commit-row-\(commit.shortHash)")
+            }
+            if incoming.totalCount > incoming.commits.count {
+                Text("and \(incoming.totalCount - incoming.commits.count) more")
+                    .font(HootType.meta.font)
+                    .foregroundStyle(HootColor.textSecondary)
+                    .padding(.horizontal, HootSpace.s6)
+                    .padding(.vertical, HootSpace.s4)
+            }
+        }
+        .padding(.bottom, HootSpace.s4)
+        .background(
+            HootColor.infoFill.opacity(IncomingCommitRow.containerTintOpacity),
+            in: RoundedRectangle(cornerRadius: HootRadius.sm)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: HootRadius.sm)
+                .strokeBorder(HootColor.info.opacity(0.2), lineWidth: 0.5)
+        )
+        .padding(.horizontal, HootSpace.s4)
+        .padding(.vertical, HootSpace.s2)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("history-incoming")
     }
 }

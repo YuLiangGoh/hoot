@@ -102,21 +102,47 @@ public extension PopoverModel {
 
     /// ↑/↓ onto another commit while one shows: the detail follows.
     func followFocusWithCommit() {
-        guard openCommit != nil, case let .commit(id, hash) = focus, !isCommitOpen(id, hash) else { return }
-        showCommit(id, hash)
+        guard openCommit != nil else { return }
+        switch focus {
+        case let .commit(id, hash), let .incomingCommit(id, hash):
+            if !isCommitOpen(id, hash) {
+                showCommit(id, hash)
+            }
+        default:
+            break
+        }
     }
 
-    /// Closes the detail when its commit is no longer in reach: the repository collapsed, or switched to Changes.
+    /// Closes the detail when its commit is no longer in reach: the repository collapsed, switched
+    /// to Changes (unless it's an incoming commit visible there), or was pulled into HEAD.
     func closeCommitIfHidden() {
         guard let openCommit else { return }
-        if expandedID != openCommit.repositoryID || draft(openCommit.repositoryID).tab != .history {
+        let id = openCommit.repositoryID
+        guard expandedID == id else {
             closeCommit()
+            return
+        }
+        switch draft(id).tab {
+        case .history:
+            break
+        case .changes:
+            let behind = item(id)?.snapshot.behind ?? 0
+            let visibleIncoming = behind > 0 && isIncomingExpanded(id) && isIncomingCommit(id, hash: openCommit.hash)
+            if !visibleIncoming {
+                closeCommit()
+            }
         }
     }
 
     /// Tab on the commit whose detail is open: focus goes into its files. `false` for any other row.
     func focusCommit() -> Bool {
-        guard case let .commit(id, hash) = focus, isCommitOpen(id, hash), openCommit?.detail != nil else { return false }
+        let isFocusedCommit = switch focus {
+        case let .commit(id, hash), let .incomingCommit(id, hash):
+            isCommitOpen(id, hash)
+        default:
+            false
+        }
+        guard isFocusedCommit, openCommit?.detail != nil else { return false }
         host?.focusSidePanel(true)
         if openCommit?.file != nil {
             diffFocusRequests += 1
@@ -188,6 +214,9 @@ public extension PopoverModel {
     /// Whether Revert… shows for the open commit, and why it can't run now.
     func revertAvailability(_ detail: CommitDetail) -> RevertAvailability {
         guard !detail.isMerge, let open = openCommit, let item = item(open.repositoryID) else { return .hidden }
+        if isIncomingCommit(open.repositoryID, hash: open.hash) {
+            return .unavailable(reason: "Pull this commit before reverting it.")
+        }
         if let operation = item.snapshot.status?.operationInProgress, operation != .bisect {
             return .unavailable(reason: "A \(operation.displayName) is in progress. Finish or abort it first.")
         }

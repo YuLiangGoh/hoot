@@ -70,6 +70,8 @@ public struct PopoverRootView: View {
                     switch newValue {
                     case let .row(id)?: proxy.scrollTo(id)
                     case let .file(id, path)?: proxy.scrollTo(PopoverFocus.file(id, path))
+                    case let .incomingHeader(id)?: proxy.scrollTo(PopoverFocus.incomingHeader(id))
+                    case let .incomingCommit(id, hash)?: proxy.scrollTo(PopoverFocus.incomingCommit(id, hash))
                     case let .commit(id, hash)?: proxy.scrollTo(PopoverFocus.commit(id, hash))
                     case let .group(id)?: proxy.scrollTo(GroupAnchor(id: id))
                     default: break
