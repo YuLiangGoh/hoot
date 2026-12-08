@@ -11,7 +11,10 @@ public struct DiffHeader: View {
     let openTargets: [OpenTarget]
     let onOpen: (OpenTarget) -> Void
     let onClose: () -> Void
+    /// A commit's file: back to the commit (Phase 12). `nil` for none.
+    let back: (label: String, action: () -> Void)?
 
+    /// - Parameter back: Shows a back button first, labelled for VoiceOver and its tooltip ("Back to Commit a1b2c3d").
     public init(
         path: String,
         oldPath: String? = nil,
@@ -20,7 +23,8 @@ public struct DiffHeader: View {
         deletions: Int?,
         openTargets: [OpenTarget],
         onOpen: @escaping (OpenTarget) -> Void,
-        onClose: @escaping () -> Void
+        onClose: @escaping () -> Void,
+        back: (label: String, action: () -> Void)? = nil
     ) {
         self.path = path
         self.oldPath = oldPath
@@ -30,6 +34,7 @@ public struct DiffHeader: View {
         self.openTargets = openTargets
         self.onOpen = onOpen
         self.onClose = onClose
+        self.back = back
     }
 
     private var file: String {
@@ -43,6 +48,11 @@ public struct DiffHeader: View {
 
     public var body: some View {
         HStack(spacing: HootSpace.s8) {
+            if let back {
+                HootButton(systemImage: "chevron.left", label: back.label, action: back.action)
+                    .accessibilityIdentifier("diff-back")
+                    .padding(.leading, HootSpace.s8 - HootSpace.s14)
+            }
             StatusMarker(status)
             VStack(alignment: .leading, spacing: 0) {
                 Text(file)
@@ -74,7 +84,7 @@ public struct DiffHeader: View {
             .accessibilityAddTraits(.isStaticText)
             .accessibilityHidden(countsDescription.isEmpty)
             OpenMenuButton(openTargets, onOpen: onOpen)
-            HootButton(systemImage: "xmark", label: "Close Diff", action: onClose)
+            HootButton(systemImage: "xmark", label: back == nil ? "Close Diff" : "Close Commit", action: onClose)
         }
         .padding(.leading, HootSpace.s14)
         .padding(.trailing, HootSpace.s8)

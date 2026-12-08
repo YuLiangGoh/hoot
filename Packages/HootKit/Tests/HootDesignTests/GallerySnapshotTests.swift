@@ -20,7 +20,7 @@ final class GallerySnapshotTests: XCTestCase {
             let url = dir.appendingPathComponent("\(section.rawValue).png")
             let view = GallerySectionView(section).background(Color.white)
             // `ImageRenderer` can't draw AppKit-backed controls such as the Open menu.
-            if section == .diffView {
+            if section == .diffView || section == .commitDetail {
                 try renderInWindow(view, to: url)
             } else {
                 try render(view, to: url)
