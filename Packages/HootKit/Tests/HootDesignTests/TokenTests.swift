@@ -84,6 +84,14 @@ final class ContrastTests: XCTestCase {
             let row = HootPalette.accentFill.value(for: appearance).composited(over: card)
             let ratio = HootPalette.textSecondary.value(for: appearance).contrast(with: row)
             XCTAssertGreaterThanOrEqual(ratio, 4.5, "text-secondary on an unpushed commit in \(appearance)")
+            // Incoming commits (Phase 13): subject, details and "Incoming" tag on tinted info-fill, on the card.
+            var tintedFill = HootPalette.infoFill.value(for: appearance)
+            tintedFill.alpha *= IncomingCommitRow.containerTintOpacity
+            let incoming = tintedFill.composited(over: card)
+            for token in [HootPalette.textPrimary, HootPalette.textSecondary, HootPalette.info] {
+                let incomingRatio = token.value(for: appearance).contrast(with: incoming)
+                XCTAssertGreaterThanOrEqual(incomingRatio, 4.5, "\(token.name) on incoming commit in \(appearance)")
+            }
         }
     }
 
