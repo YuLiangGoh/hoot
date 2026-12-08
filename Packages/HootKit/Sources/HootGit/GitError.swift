@@ -51,6 +51,8 @@ public struct GitError: Error, Sendable, Equatable {
         case permissionDenied
         /// A hook (e.g. pre-commit) rejected the operation.
         case hookFailed
+        /// A merge commit can't be reverted without choosing which parent to keep (`git revert -m`).
+        case cannotRevertMerge
         case timedOut
         case cancelled
         case unknown
@@ -117,6 +119,7 @@ public enum GitErrorClassifier {
         (.pushRejected, ["[rejected]", "Updates were rejected", "non-fast-forward", "fetch first"]),
         (.localChangesWouldBeOverwritten(paths: []), [
             "would be overwritten by merge", "would be overwritten by checkout", "local changes to the following files",
+            "local changes would be overwritten",
         ]),
         (.mergeConflict(paths: []), ["CONFLICT (", "Automatic merge failed", "could not apply", "Resolve all conflicts"]),
         (.operationInProgress(.merge), ["You have not concluded your merge", "cannot do a partial commit during a merge"]),

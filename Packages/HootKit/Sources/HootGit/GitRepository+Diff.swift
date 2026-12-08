@@ -51,7 +51,7 @@ extension GitRepository {
 
     /// The same output whatever the user's diff settings: no colour, no external diff or textconv
     /// driver, `a/` and `b/` prefixes, renames found, 3 lines of context, submodules as one line.
-    private static func diffOptions(noIndex: Bool) -> [String] {
+    static func diffOptions(noIndex: Bool) -> [String] {
         [
             "-c", "core.quotePath=false",
             "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/",
@@ -65,11 +65,21 @@ extension GitRepository {
         if head.succeeded {
             return "HEAD"
         }
-        return try await git(["hash-object", "-t", "tree", "--stdin"]).output.trimmed
+        return try await emptyTree()
+    }
+
+    /// The empty tree's hash, for SHA-1 and SHA-256 repositories alike (`hash-object` reads the empty stdin).
+    func emptyTree() async throws -> String {
+        try await git(["hash-object", "-t", "tree", "--stdin"]).output.trimmed
     }
 
     private func headSize(of path: String) async -> Int? {
-        guard let result = try? await git(["cat-file", "-s", "HEAD:\(path)"], allowFailure: true), result.succeeded else {
+        await blobSize(of: path, at: "HEAD")
+    }
+
+    /// The size of `path` in `revision`, or `nil` if it isn't there.
+    func blobSize(of path: String, at revision: String) async -> Int? {
+        guard let result = try? await git(["cat-file", "-s", "\(revision):\(path)"], allowFailure: true), result.succeeded else {
             return nil
         }
         return Int(result.output.trimmed)
