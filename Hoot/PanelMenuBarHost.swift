@@ -61,7 +61,12 @@ final class PanelMenuBarHost: NSObject {
                 }
             }
         }
-        sidePanel.onEscape = { [weak self] in self?.closeSidePanel(returningFocus: true) }
+        sidePanel.onEscape = { [weak self] in
+            // From a commit's file back to the commit first, then closed.
+            // `self.model`: the model can be replaced after launch (`replaceModel`).
+            guard let self, !self.model.handleSidePanelEscape() else { return }
+            closeSidePanel(returningFocus: true)
+        }
         panel.onGlassResize = { [weak self] in self?.placeSidePanel() }
     }
 
@@ -83,7 +88,7 @@ final class PanelMenuBarHost: NSObject {
             DispatchQueue.main.async { self?.panel.contentHeightDidChange(height) }
         })
         panel.onEscape = { [weak self] in
-            guard let self, !closeSidePanel() else { return }
+            guard let self, !self.model.handleSidePanelEscape(), !closeSidePanel() else { return }
             if !self.model.handleEscape() {
                 close()
             }
@@ -224,8 +229,10 @@ final class PanelMenuBarHost: NSObject {
         // asked for must come forward. The popover also drops below the picker's modal level.
         NSApp.activate(ignoringOtherApps: true)
         panel.level = .floating
+        sidePanel.level = .floating
         let result = body()
         panel.level = .popUpMenu
+        sidePanel.level = .popUpMenu
         isPresentingModal = false
         if isOpen {
             panel.makeKeyAndOrderFront(nil)
@@ -281,11 +288,26 @@ extension PanelMenuBarHost: PopoverHost {
         }
     }
 
-    func setDiffVisible(_ visible: Bool) {
-        if visible {
-            showSidePanel(DiffPanelView(model: model, settings: settings), label: "Diff")
-        } else {
-            closeSidePanel()
+    func setSidePanel(_ content: SidePanelContent?) {
+        switch content {
+        case .diff?: showSidePanel(SidePanelView(model: model, settings: settings), label: "Diff")
+        case .commit?: showSidePanel(SidePanelView(model: model, settings: settings), label: "Commit")
+        case nil: closeSidePanel()
+        }
+    }
+
+    var isSidePanelFocused: Bool {
+        sidePanel.isVisible && sidePanel.isKeyWindow
+    }
+
+    func confirmRevert(subject: String) async -> Bool {
+        presentModal {
+            let alert = NSAlert()
+            alert.messageText = "Revert this commit?"
+            alert.informativeText = "Revert creates a new commit that undoes “\(subject)”. Nothing is pushed."
+            alert.addButton(withTitle: "Revert")
+            alert.addButton(withTitle: "Cancel")
+            return alert.runModal() == .alertFirstButtonReturn
         }
     }
 }

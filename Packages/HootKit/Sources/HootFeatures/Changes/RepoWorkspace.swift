@@ -21,6 +21,12 @@ enum Workspace {
         return (item.snapshot.status?.changes ?? []).prefix(fileLimit)
     }
 
+    /// The commits listed in the History tab, when it shows, in the list's order.
+    @MainActor static func commits(_ model: PopoverModel, _ item: RepoItem) -> [Commit] {
+        guard model.draft(item.id).tab == .history, case let .loaded(history)? = model.histories[item.id] else { return [] }
+        return history.commits
+    }
+
     /// The expanded repository's content inset from the card's edges.
     static let inset = HootSpace.s10 + HootSpace.s2
 }
@@ -73,7 +79,7 @@ struct WorkspaceHead: View {
                 }
                 .modifier(PageIn(from: .leading, animated: hasSwitched))
             case .history:
-                HistoryTab(model: model, item: item)
+                HistoryTab(model: model, item: item, focus: focus)
                     .modifier(PageIn(from: .trailing, animated: hasSwitched))
             }
         }

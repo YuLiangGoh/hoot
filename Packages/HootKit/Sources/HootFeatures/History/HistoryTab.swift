@@ -5,9 +5,11 @@ import SwiftUI
 
 /// The History tab (spec 7.1): the last 20 commits as a plain list, newest first. Unpushed
 /// commits are highlighted and a marker shows where the upstream branch is. No graph: that's v2.
+/// A click on a commit, or Space or Return on it, shows its detail in the side panel (Phase 12).
 struct HistoryTab: View {
     let model: PopoverModel
     let item: RepoItem
+    let focus: FocusState<PopoverFocus?>.Binding
 
     var body: some View {
         VStack(alignment: .leading, spacing: HootSpace.s8) {
@@ -61,15 +63,17 @@ struct HistoryTab: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("history-empty")
         case let .loaded(history):
-            CommitList(model: model, history: history, behind: item.snapshot.behind)
+            CommitList(model: model, id: item.id, history: history, behind: item.snapshot.behind, focus: focus)
         }
     }
 }
 
 private struct CommitList: View {
     let model: PopoverModel
+    let id: UUID
     let history: RepoHistory
     let behind: Int
+    let focus: FocusState<PopoverFocus?>.Binding
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -77,7 +81,7 @@ private struct CommitList: View {
                 ForEach(HistoryPresentation.rows(history, behind: behind)) { row in
                     switch row {
                     case let .commit(commit):
-                        CommitLine(model: model, commit: commit, now: context.date)
+                        CommitLine(model: model, id: id, commit: commit, now: context.date, focus: focus)
                     case let .marker(upstream, incoming):
                         UpstreamMarker(upstream: upstream, incoming: incoming)
                     }
@@ -102,9 +106,21 @@ private struct CommitList: View {
 /// accent dot, a tinted row and a "Not pushed" label, so the state doesn't rely on colour alone.
 private struct CommitLine: View {
     let model: PopoverModel
+    let id: UUID
     let commit: Commit
     let now: Date
+    let focus: FocusState<PopoverFocus?>.Binding
     @State private var isHovered = false
+    /// A click focuses the row too, but the ring is for keyboard focus only (like `:focus-visible`).
+    @State private var focusedByPointer = false
+
+    private var isOpen: Bool {
+        model.isCommitOpen(id, commit.hash)
+    }
+
+    private var isFocused: Bool {
+        focus.wrappedValue == .commit(id, commit.hash)
+    }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: HootSpace.s8) {
@@ -138,17 +154,46 @@ private struct CommitLine: View {
         .padding(.horizontal, HootSpace.s6)
         .padding(.vertical, HootSpace.s4)
         .background(background, in: RoundedRectangle(cornerRadius: HootRadius.xs))
+        .overlay(alignment: .leading) {
+            // The open commit: a bar as well as the fill, so the fill isn't the only cue.
+            if isOpen {
+                Capsule().fill(HootColor.accent).frame(width: 2.5).padding(.vertical, HootSpace.s4)
+            }
+        }
+        .hootFocusRing(isFocused && !focusedByPointer, cornerRadius: HootRadius.xs, inset: 0)
         .contentShape(Rectangle())
+        .onTapGesture {
+            focusedByPointer = true
+            focus.wrappedValue = .commit(id, commit.hash)
+            model.toggleCommit(id, commit.hash)
+        }
+        .onChange(of: isFocused) { _, focused in
+            if !focused {
+                focusedByPointer = false
+            }
+        }
         .trackingHover($isHovered)
         .help(tooltip)
         .contextMenu {
+            Button(isOpen ? "Hide Details" : "Show Details", systemImage: "sidebar.right") {
+                model.toggleCommit(id, commit.hash)
+            }
             Button("Copy Commit Hash", systemImage: "doc.on.doc") { model.copyCommitHash(commit) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(HistoryPresentation.accessibilityLabel(commit, now: now))
-        .accessibilityAddTraits(.isStaticText)
+        .accessibilityAddTraits(isOpen ? [.isStaticText, .isSelected] : .isStaticText)
+        .accessibilityAction(named: isOpen ? "Hide Details" : "Show Details") { model.toggleCommit(id, commit.hash) }
         .accessibilityAction(named: "Copy Commit Hash") { model.copyCommitHash(commit) }
         .accessibilityIdentifier("commit-row-\(commit.shortHash)")
+        .focusable()
+        .focused(focus, equals: .commit(id, commit.hash))
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.space, .return]) { _ in
+            model.toggleCommit(id, commit.hash)
+            return .handled
+        }
+        .id(PopoverFocus.commit(id, commit.hash))
     }
 
     private var tooltip: String {
@@ -167,6 +212,9 @@ private struct CommitLine: View {
     }
 
     private var background: Color {
+        if isOpen {
+            return HootColor.accentFill
+        }
         if isHovered {
             return HootColor.fillHover
         }

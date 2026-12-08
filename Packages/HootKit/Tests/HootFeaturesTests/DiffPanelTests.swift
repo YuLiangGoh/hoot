@@ -20,7 +20,7 @@ final class DiffPanelTests: XCTestCase {
         fixture = nil
     }
 
-    fileprivate final class PanelHost: PopoverHost {
+    final class PanelHost: PopoverHost {
         var visible: [Bool] = []
         func openSettings() {}
         func chooseFolder(title _: String, prompt _: String, message _: String) async -> URL? {
@@ -35,8 +35,17 @@ final class DiffPanelTests: XCTestCase {
             true
         }
 
-        func setDiffVisible(_ visible: Bool) {
-            self.visible.append(visible)
+        var contents: [SidePanelContent?] = []
+        func setSidePanel(_ content: SidePanelContent?) {
+            visible.append(content != nil)
+            contents.append(content)
+        }
+
+        var confirmsRevert = true
+        var revertPrompts: [String] = []
+        func confirmRevert(subject: String) async -> Bool {
+            revertPrompts.append(subject)
+            return confirmsRevert
         }
 
         var sidePanelFocus: [Bool] = []

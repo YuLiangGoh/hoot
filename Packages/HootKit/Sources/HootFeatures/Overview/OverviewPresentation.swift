@@ -55,6 +55,8 @@ public enum OverviewPresentation {
         case .push: snapshot.ahead > 0 || snapshot.status?.branch.hasUpstream == false
         case .pull: snapshot.behind > 0
         case .commit, .discard: snapshot.changedFileCount > 0
+        // Shown in the commit's side panel, not on the row.
+        case .revert: false
         case .fetch: true
         }
     }
@@ -201,6 +203,8 @@ public enum OverviewPresentation {
             return "Committed to \(branch)."
         case .discard:
             return "Discarded changes."
+        case .revert:
+            return "Reverted a commit on \(branch)."
         }
     }
 
@@ -224,6 +228,7 @@ extension RepoAction {
         case .push: "Pushing…"
         case .commit: "Committing…"
         case .discard: "Discarding…"
+        case .revert: "Reverting…"
         }
     }
 }
@@ -249,6 +254,7 @@ extension RepoAction {
         case .push: .push
         case .commit: .commit
         case .discard: .discard
+        case .revert: .commit
         }
     }
 }

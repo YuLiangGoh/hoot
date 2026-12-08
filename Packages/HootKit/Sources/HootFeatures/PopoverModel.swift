@@ -4,28 +4,6 @@ import HootDesign
 import HootGit
 import Observation
 
-/// What the popover asks of the app around it: windows, pickers and confirmations.
-@MainActor
-public protocol PopoverHost: AnyObject {
-    func openSettings()
-    /// A folder picker. `nil` if cancelled.
-    func chooseFolder(title: String, prompt: String, message: String) async -> URL?
-    /// Asks before removing a repository from Hoot. `true` to remove.
-    func confirmRemove(name: String) async -> Bool
-    /// Asks before discarding a file's changes (spec 10.4). `movesToTrash` for files Git doesn't
-    /// have a committed copy of: they go to the Trash instead of being restored.
-    func confirmDiscard(path: String, movesToTrash: Bool) async -> Bool
-    /// Shows or hides the side panel with `openDiff` in it.
-    func setDiffVisible(_ visible: Bool)
-    /// Gives keyboard focus to the side panel (Tab into the diff), or back to the popover (⇧Tab).
-    func focusSidePanel(_ focused: Bool)
-}
-
-public extension PopoverHost {
-    func setDiffVisible(_: Bool) {}
-    func focusSidePanel(_: Bool) {}
-}
-
 /// Where keyboard focus is in the popover. Mirrored from the view so Esc can follow its order.
 public enum PopoverFocus: Hashable, Sendable {
     case search
@@ -34,6 +12,8 @@ public enum PopoverFocus: Hashable, Sendable {
     case row(UUID)
     /// A file in the expanded repository's Changes tab, by path (Phase 11).
     case file(UUID, String)
+    /// A commit in the expanded repository's History tab, by hash (Phase 12).
+    case commit(UUID, String)
     case commitMessage(UUID)
 }
 
@@ -70,6 +50,10 @@ public final class PopoverModel {
     public internal(set) var openDiff: OpenDiff?
     /// Counts Tabs into the open diff's lines: each one focuses them.
     public internal(set) var diffFocusRequests = 0
+    /// The commit whose detail the side panel shows, if any (Phase 12).
+    public internal(set) var openCommit: OpenCommit?
+    /// Counts moves of focus into the open commit's files.
+    public internal(set) var commitFocusRequests = 0
     /// Incremented each time the popover opens, so the view can reset focus.
     public private(set) var openCount = 0
     /// Incremented by ⌘F.
@@ -79,6 +63,7 @@ public final class PopoverModel {
     @ObservationIgnored public let launcher: AppLauncher
     @ObservationIgnored private var footerTask: Task<Void, Never>?
     @ObservationIgnored var diffTask: Task<Void, Never>?
+    @ObservationIgnored var commitTask: Task<Void, Never>?
     @ObservationIgnored private let footerDuration: Duration
 
     public init(store: RepositoryStore?, launcher: AppLauncher = .system, footerDuration: Duration = .seconds(3)) {
@@ -302,8 +287,12 @@ public extension PopoverModel {
             focus = first
             return true
         }
-        // From a file back to its repository; the side panel closed first (the host's Esc).
+        // From a file or a commit back to its repository; the side panel closed first (the host's Esc).
         if case let .file(id, _) = focus {
+            focus = .row(id)
+            return true
+        }
+        if case let .commit(id, _) = focus {
             focus = .row(id)
             return true
         }
@@ -330,7 +319,7 @@ public extension PopoverModel {
             if offset > 0, let first = order.first {
                 focus = first
             }
-        case .row, .group, .file:
+        case .row, .group, .file, .commit:
             guard let current = focus, let index = order.firstIndex(of: current) else {
                 focus = order.first
                 return
@@ -341,6 +330,7 @@ public extension PopoverModel {
             } else if next < order.count {
                 focus = order[next]
                 followFocusWithDiff()
+                followFocusWithCommit()
             }
         }
     }
@@ -385,8 +375,9 @@ public extension PopoverModel {
     func toggleExpanded(_ id: UUID) {
         if expandedID == id {
             expandedID = nil
-            if case .file(id, _) = focus {
-                focus = .row(id)
+            switch focus {
+            case .file(id, _), .commit(id, _): focus = .row(id)
+            default: break
             }
             return
         }

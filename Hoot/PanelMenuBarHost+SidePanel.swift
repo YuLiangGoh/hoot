@@ -3,7 +3,7 @@ import HootDesign
 import HootFeatures
 import SwiftUI
 
-/// The side panel: shown beside the popover, closed with it. It shows the open diff (`DiffPanelView`).
+/// The side panel: shown beside the popover, closed with it. It shows the open diff or commit (`SidePanelView`).
 ///
 /// Focus: the popover closes when it loses key status, like a menu. Clicking the side panel makes it
 /// key, which takes key status from the popover, and clicking the popover takes it back. Neither
@@ -38,8 +38,8 @@ extension PanelMenuBarHost {
         }
         panel.removeChildWindow(sidePanel)
         sidePanel.orderOut(nil)
-        // Closed by Esc, the popover closing or another app: the model's diff goes with it.
-        model.closeDiff()
+        // Closed by Esc, the popover closing or another app: the model's diff or commit goes with it.
+        model.sidePanelDidClose()
         return true
     }
 

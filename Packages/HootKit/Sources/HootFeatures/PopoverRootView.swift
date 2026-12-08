@@ -70,6 +70,7 @@ public struct PopoverRootView: View {
                     switch newValue {
                     case let .row(id)?: proxy.scrollTo(id)
                     case let .file(id, path)?: proxy.scrollTo(PopoverFocus.file(id, path))
+                    case let .commit(id, hash)?: proxy.scrollTo(PopoverFocus.commit(id, hash))
                     case let .group(id)?: proxy.scrollTo(GroupAnchor(id: id))
                     default: break
                     }
@@ -137,6 +138,9 @@ public struct PopoverRootView: View {
             }
         }
         .onChange(of: model.focusOrder) { old, new in model.listOrderChanged(from: old, to: new) }
+        // The commit's detail goes when History does: another tab, or the repository collapsed.
+        .onChange(of: model.expandedID) { model.closeCommitIfHidden() }
+        .onChange(of: model.expandedID.map { model.draft($0).tab }) { model.closeCommitIfHidden() }
         .onChange(of: model.openCount, initial: true) { focusSearch() }
         .onChange(of: model.searchFocusRequests) { focusSearch() }
         // The first repositories can arrive after the popover opened; search is focused once it exists.
@@ -184,7 +188,7 @@ public struct PopoverRootView: View {
 
     private func tabIntoDiff(_ press: KeyPress) -> KeyPress.Result {
         guard !press.modifiers.contains(.shift) else { return .ignored }
-        return model.focusDiff() ? .handled : .ignored
+        return model.focusDiff() || model.focusCommit() ? .handled : .ignored
     }
 
     private func moveFocus(by offset: Int) -> KeyPress.Result {

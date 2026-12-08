@@ -27,6 +27,7 @@ public struct ErrorCopy: Equatable, Sendable {
         case .push: return "Couldn’t push\(toRemote)"
         case .commit: return "Couldn’t commit"
         case .discard: return "Couldn’t discard changes"
+        case .revert: return "Couldn’t revert the commit"
         case nil:
             if error.kind == .notARepository {
                 return "Not a Git repository"
@@ -64,9 +65,13 @@ public struct ErrorCopy: Equatable, Sendable {
         case .pushRejected:
             "The remote has commits you don’t have yet. Pull first, then push again."
         case let .mergeConflict(paths):
-            "The pull stopped with conflicts\(inFiles(paths)). Resolve them in your editor, then commit."
+            action == .revert
+                ? "The revert stopped with conflicts\(inFiles(paths)). Resolve them in your editor, "
+                + "then commit every file to finish it."
+                : "The pull stopped with conflicts\(inFiles(paths)). Resolve them in your editor, then commit."
         case let .localChangesWouldBeOverwritten(paths):
-            "Pulling would overwrite your uncommitted changes\(inFiles(paths)). Commit or discard them first."
+            "\(action == .revert ? "Reverting" : "Pulling") would overwrite your uncommitted changes\(inFiles(paths)). "
+                + "Commit or discard them first."
         case .divergentBranches:
             "Your branch and its remote both have new commits, and Git needs to know how to combine them. "
                 + "Choose with `git config pull.rebase false` (merge) or `true` (rebase), then pull again."
@@ -82,7 +87,9 @@ public struct ErrorCopy: Equatable, Sendable {
         case .noRemote:
             "This repository has no remote. Add one with `git remote add origin <url>`."
         case .nothingToCommit:
-            "There are no changes in the selected files."
+            action == .revert
+                ? "Its changes are already undone on this branch, so there’s nothing to revert."
+                : "There are no changes in the selected files."
         case .emptyMessage:
             "Write a commit message first."
         case .indexLocked:
@@ -91,6 +98,9 @@ public struct ErrorCopy: Equatable, Sendable {
             "Git couldn’t read or write a file here. Check the folder’s permissions."
         case .hookFailed:
             "A Git hook stopped the operation. Its output is under Technical details."
+        case .cannotRevertMerge:
+            "Reverting a merge means choosing which side to keep, which Hoot leaves to Git. "
+                + "Run `git revert -m 1 <commit>` in Terminal to keep the branch it was merged into."
         case .timedOut:
             "Git took too long to respond. Check your connection, then try again."
         case .cancelled:

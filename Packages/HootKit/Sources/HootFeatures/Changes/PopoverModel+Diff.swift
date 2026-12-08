@@ -43,9 +43,13 @@ public extension PopoverModel {
 
     func showDiff(_ id: UUID, _ change: FileChange) {
         let wasOpen = openDiff != nil
+        if openCommit != nil {
+            commitTask?.cancel()
+            openCommit = nil
+        }
         openDiff = OpenDiff(repositoryID: id, path: change.path, state: .loading)
         if !wasOpen {
-            host?.setDiffVisible(true)
+            host?.setSidePanel(.diff)
         }
         reloadDiff()
     }
@@ -77,7 +81,7 @@ public extension PopoverModel {
         diffTask?.cancel()
         guard openDiff != nil else { return }
         openDiff = nil
-        host?.setDiffVisible(false)
+        host?.setSidePanel(nil)
     }
 
     /// Reads the open diff again: when it opens, and when the file changes on disk. Closes it when

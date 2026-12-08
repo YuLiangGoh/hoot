@@ -50,6 +50,8 @@ public struct AppLauncher {
     public var preferredEditorID: () -> String? = { nil }
     /// Opens a file in the app macOS uses for its type.
     public var openWithDefaultApp: (URL) -> Void = { _ in }
+    /// Opens a web page in the browser (Open on GitHub).
+    public var openURL: (URL) -> Void = { _ in }
 
     public init(
         isInstalled: @escaping (String) -> Bool,
@@ -76,7 +78,10 @@ public struct AppLauncher {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
         }
-    ).with { $0.openWithDefaultApp = { NSWorkspace.shared.open($0) } }
+    ).with { launcher in
+        launcher.openWithDefaultApp = { NSWorkspace.shared.open($0) }
+        launcher.openURL = { NSWorkspace.shared.open($0) }
+    }
 
     private func with(_ change: (inout AppLauncher) -> Void) -> AppLauncher {
         var copy = self

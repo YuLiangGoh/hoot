@@ -93,7 +93,7 @@
                 )
                 repositories.append(pipeline)
                 failingFetches = ["data-pipeline"]
-                try await repositories.append(builder.clone("docs-site"))
+                try await repositories.append(builder.docsSite())
                 try await repositories.append(builder.clone("infra"))
                 repositories.append(base.appendingPathComponent("old-prototype"))
                 try builder.staggerActivity(of: repositories)

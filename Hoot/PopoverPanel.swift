@@ -56,6 +56,16 @@ final class PopoverPanel: NSPanel {
         onEscape?()
     }
 
+    /// A click while the side panel has focus takes it back first, then goes where it was aimed, as in
+    /// `SidePanel`. Otherwise AppKit spends it on making the popover key, and the History row or file
+    /// under it (inside the list's scroll view) doesn't act on it.
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown || event.type == .rightMouseDown, !isKeyWindow {
+            makeKey()
+        }
+        super.sendEvent(event)
+    }
+
     func setContent(_ view: some View) {
         let hosting = LayoutHostingView(rootView: view)
         // Always the panel's full height, never resized: the content is drawn at its top, with its

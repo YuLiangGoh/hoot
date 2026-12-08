@@ -61,6 +61,22 @@ final class AccessibilityUITests: XCTestCase {
         XCTAssertTrue(element("history-summary").waitForExistence(timeout: 5))
         try check("history")
 
+        // A commit's detail in the side panel, then one of its files (Phase 12).
+        let commit = element("commit-list").descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'commit-row-'")).firstMatch
+        tap(commit)
+        XCTAssertTrue(element("commit-subject").waitForExistence(timeout: 5))
+        try check("commit")
+        let file = element("commit-panel").descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'commit-file-'")).firstMatch
+        tap(file)
+        XCTAssertTrue(element("diff-back").waitForExistence(timeout: 5))
+        try check("commit file")
+        tap(element("diff-back"))
+        XCTAssertTrue(element("close-commit").waitForExistence(timeout: 3))
+        tap(element("close-commit"))
+        XCTAssertTrue(element("commit-panel").waitForNonExistence(timeout: 3))
+
         let gear = element("settings-button")
         gear.click()
         let window = app.windows["settings-window"]

@@ -89,7 +89,8 @@ public struct DiffPanelView: View {
 }
 
 /// A diff usually loads in a few milliseconds: the spinner only shows if it doesn't.
-private struct DelayedSpinner: View {
+struct DelayedSpinner: View {
+    var label = "Loading the diff"
     @State private var isVisible = false
 
     var body: some View {
@@ -99,6 +100,6 @@ private struct DelayedSpinner: View {
                 try? await Task.sleep(for: .milliseconds(300))
                 isVisible = true
             }
-            .accessibilityLabel("Loading the diff")
+            .accessibilityLabel(label)
     }
 }
