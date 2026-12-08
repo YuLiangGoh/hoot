@@ -17,6 +17,15 @@ public actor RepositoryMonitor {
     private var queuedRefresh: Task<RepoStatus, Error>?
     /// How many refreshes actually ran `git status`. For tests.
     private(set) var refreshesStarted = 0
+    private var cachedIncoming: (key: IncomingCacheKey, value: RepoIncoming)?
+    /// How many times `incoming` ran `git log` instead of returning the cache. For tests.
+    private(set) var incomingLogReads = 0
+
+    private struct IncomingCacheKey: Equatable {
+        let headCommit: String
+        let upstreamCommit: String
+        let limit: Int
+    }
 
     public init(path: URL, runner: GitRunner) {
         self.path = path
@@ -43,6 +52,30 @@ public actor RepositoryMonitor {
         _ body: @escaping @Sendable (GitRepository) async throws -> T
     ) async throws(GitError) -> T {
         try await Self.value(of: enqueue(onStart: nil, body))
+    }
+
+    /// Incoming commits (`HEAD..@{upstream}`), cached per `(HEAD, upstream)` commit pair so
+    /// repeated opens and tab switches don't re-run `git log`.
+    public func incoming(limit: Int = 20) async throws(GitError) -> RepoIncoming {
+        try await Self.value(of: enqueue(onStart: nil) { repo in
+            try await self.readIncoming(repo, limit: limit)
+        })
+    }
+
+    private func readIncoming(_ repo: GitRepository, limit: Int) async throws -> RepoIncoming {
+        let refs = await repo.incomingRefPair()
+        guard let head = refs.head, let upstream = refs.upstream else {
+            cachedIncoming = nil
+            return RepoIncoming(commits: [])
+        }
+        let key = IncomingCacheKey(headCommit: head, upstreamCommit: upstream, limit: limit)
+        if let cached = cachedIncoming, cached.key == key {
+            return cached.value
+        }
+        let value = try await repo.incoming(limit: limit)
+        incomingLogReads += 1
+        cachedIncoming = (key, value)
+        return value
     }
 
     // MARK: - Queue

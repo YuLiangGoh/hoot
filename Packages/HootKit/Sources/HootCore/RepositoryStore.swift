@@ -370,31 +370,3 @@ public extension RepositoryStore {
         return try await monitor.perform { try await $0.diff(for: change) }
     }
 }
-
-// MARK: - Commit detail (Phase 12)
-
-public extension RepositoryStore {
-    /// One commit's message, people and files, for the side panel. Read through the monitor like History.
-    func commitDetail(_ id: UUID, hash: String) async throws(GitError) -> CommitDetail {
-        guard let monitor = monitors[id] else { throw GitError(kind: .pathMissing) }
-        return try await monitor.perform { try await $0.commitDetail(hash) }
-    }
-
-    /// What one file of a commit changed.
-    func diff(_ id: UUID, of file: CommitFile, in commit: CommitDetail) async throws(GitError) -> FileDiff {
-        guard let monitor = monitors[id] else { throw GitError(kind: .pathMissing) }
-        return try await monitor.perform { try await $0.diff(of: file, in: commit) }
-    }
-
-    /// Where the repository's commits are on the web, if on GitHub, GitLab or Bitbucket.
-    func webRemote(_ id: UUID) async -> RemoteWebURL? {
-        guard let monitor = monitors[id] else { return nil }
-        return try? await monitor.perform { await $0.webRemote() }
-    }
-
-    /// Makes a new commit undoing `hash`, showing the repository as busy meanwhile. Returns the new commit.
-    @discardableResult
-    func revert(_ id: UUID, hash: String) async throws(GitError) -> String {
-        try await perform(.revert, on: id) { try await $0.revert(hash) }
-    }
-}

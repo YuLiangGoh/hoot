@@ -77,6 +77,37 @@ final class RepositoryMonitorTests: XCTestCase {
         XCTAssertEqual(completed, 10, "every request got an answer")
         XCTAssertEqual(started, 1, "but git status ran once")
     }
+
+    /// Repeated reads for the same `(HEAD, upstream)` commit return the cached `RepoIncoming`.
+    func testIncomingIsCachedPerUpstreamCommit() async throws {
+        let fixture = try GitFixture()
+        let (remote, clone) = try await fixture.makeRemoteAndClone()
+        let teammate = try await fixture.makeTeammate(of: remote)
+        try fixture.write("remote 1\n", to: "r1.txt", in: teammate)
+        try await fixture.commitAll("Remote 1", in: teammate)
+        try await fixture.git(["push", "-q"], in: teammate)
+
+        let monitor = RepositoryMonitor(path: clone, runner: fixture.runner)
+        try await monitor.perform { try await $0.fetch() }
+
+        let first = try await monitor.incoming(limit: 20)
+        let second = try await monitor.incoming(limit: 20)
+        XCTAssertEqual(first, second)
+        XCTAssertEqual(first.commits.map(\.subject), ["Remote 1"])
+        let readsAfterTwoCalls = await monitor.incomingLogReads
+        XCTAssertEqual(readsAfterTwoCalls, 1)
+
+        // New upstream commit invalidates the cache.
+        try fixture.write("remote 2\n", to: "r2.txt", in: teammate)
+        try await fixture.commitAll("Remote 2", in: teammate)
+        try await fixture.git(["push", "-q"], in: teammate)
+        try await monitor.perform { try await $0.fetch() }
+
+        let third = try await monitor.incoming(limit: 20)
+        XCTAssertEqual(third.commits.map(\.subject), ["Remote 2", "Remote 1"])
+        let readsAfterFetch = await monitor.incomingLogReads
+        XCTAssertEqual(readsAfterFetch, 2)
+    }
 }
 
 actor Counter {
