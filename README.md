@@ -20,6 +20,7 @@ A small macOS menu bar app that watches your local Git repositories. See what ch
 - **Commit without leaving what you're doing.** Expand a repository to pick files, write a message, and commit or commit and push. Pull, push, fetch and discard are a click away, and repositories behind their remote list incoming commits above Pull (noting whether Pull will merge or rebase when diverged).
 - **See what changed before you commit.** Click a file, or press Space on it, and its diff opens beside the popover. ↑ and ↓ move it from file to file. Select lines to copy them, or open the file in your editor.
 - **History** of recent commits, with incoming commits above the remote marker and the ones you haven't pushed marked. Click one to see its whole message, who wrote it and the files it changed, each with its diff. Copy its hash, open it on GitHub, GitLab or Bitbucket, or revert it with a new commit.
+- **Branch switcher.** Click the branch in an expanded repository (or press ⌘B) to filter and switch local branches, track remote-only branches, create a new branch, or switch back from a detached HEAD.
 - **Stays current by itself.** Hoot refreshes when files change and fetches in the background (every 15 minutes by default).
 - **Groups and pinning** for when the list gets long.
 - **Open in** your editor, Terminal or Finder.
@@ -59,6 +60,7 @@ To open Hoot every time you log in, turn on **Open Hoot when you log in** in Set
 |---|---|
 | ⌥⌘G | Show or hide Hoot, from any app (change it in Settings → General) |
 | ⌘F | Search repositories by name or branch |
+| ⌘B | Open or close the branch switcher |
 | ↑ ↓ | Move between repositories, their files and their commits |
 | Return or Space | Expand or collapse a repository or incoming commits; on a file, show or hide its diff; on a commit, its details |
 | Tab, then ⇧↑ ⇧↓ | From the file whose diff shows: go into its lines and select some (⌘A selects all) |
