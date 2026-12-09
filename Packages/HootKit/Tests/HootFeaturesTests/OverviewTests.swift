@@ -35,7 +35,8 @@ final class ErrorCopyTests: XCTestCase {
             .pushRejected,
             .mergeConflict(paths: ["a.txt"]), .localChangesWouldBeOverwritten(paths: ["a", "b"]), .divergentBranches,
             .operationInProgress(.rebase), .noUpstream, .noRemote, .nothingToCommit, .emptyMessage, .indexLocked,
-            .permissionDenied, .hookFailed, .timedOut, .cancelled, .unknown,
+            .permissionDenied, .hookFailed, .cannotRevertMerge, .invalidBranchName, .branchAlreadyExists,
+            .branchNotFound, .timedOut, .cancelled, .unknown,
         ]
         for kind in kinds {
             let copy = ErrorCopy(GitError(kind: kind), action: .pull, remote: "origin")
@@ -52,6 +53,8 @@ final class ErrorCopyTests: XCTestCase {
         let error = GitError(kind: .networkUnavailable)
         XCTAssertEqual(ErrorCopy(error, action: .fetch, remote: "origin").title, "Couldn’t fetch from origin")
         XCTAssertEqual(ErrorCopy(error, action: .push, remote: "upstream").title, "Couldn’t push to upstream")
+        XCTAssertEqual(ErrorCopy(error, action: .switchBranch).title, "Couldn’t switch branches")
+        XCTAssertEqual(ErrorCopy(error, action: .createBranch).title, "Couldn’t create branch")
         XCTAssertEqual(ErrorCopy(error, action: nil).title, "Couldn’t read this repository")
         XCTAssertEqual(ErrorCopy(GitError(kind: .notARepository), action: nil).title, "Not a Git repository")
     }

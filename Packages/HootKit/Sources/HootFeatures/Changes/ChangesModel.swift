@@ -148,6 +148,7 @@ public extension PopoverModel {
             drafts[id]?.message = ""
             drafts[id]?.excluded = []
             failures[id] = nil
+            switchErrors[id] = nil
             guard andPush else {
                 showFooter(OverviewPresentation.successMessage(
                     .commit, name: item.repository.displayName, before: item.snapshot, after: nil
@@ -179,6 +180,7 @@ public extension PopoverModel {
             do throws(GitError) {
                 try await store.discard(id, changes: [change])
                 drafts[id]?.excluded.remove(change.path)
+                switchErrors[id] = nil
                 let name = (change.path as NSString).lastPathComponent
                 showFooter(movesToTrash ? "Moved \(name) to the Trash." : "Discarded changes to \(name).", isSuccess: true)
             } catch {

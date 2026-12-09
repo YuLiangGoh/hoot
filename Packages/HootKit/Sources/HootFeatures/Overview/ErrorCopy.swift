@@ -28,6 +28,8 @@ public struct ErrorCopy: Equatable, Sendable {
         case .commit: return "Couldn’t commit"
         case .discard: return "Couldn’t discard changes"
         case .revert: return "Couldn’t revert the commit"
+        case .switchBranch: return "Couldn’t switch branches"
+        case .createBranch: return "Couldn’t create branch"
         case nil:
             if error.kind == .notARepository {
                 return "Not a Git repository"
@@ -70,8 +72,7 @@ public struct ErrorCopy: Equatable, Sendable {
                 + "then commit every file to finish it."
                 : "The pull stopped with conflicts\(inFiles(paths)). Resolve them in your editor, then commit."
         case let .localChangesWouldBeOverwritten(paths):
-            "\(action == .revert ? "Reverting" : "Pulling") would overwrite your uncommitted changes\(inFiles(paths)). "
-                + "Commit or discard them first."
+            localChangesMessage(paths: paths, action: action)
         case .divergentBranches:
             "Your branch and its remote both have new commits, and Git needs to know how to combine them. "
                 + "Choose with `git config pull.rebase false` (merge) or `true` (rebase), then pull again."
@@ -101,6 +102,12 @@ public struct ErrorCopy: Equatable, Sendable {
         case .cannotRevertMerge:
             "Reverting a merge means choosing which side to keep, which Hoot leaves to Git. "
                 + "Run `git revert -m 1 <commit>` in Terminal to keep the branch it was merged into."
+        case .invalidBranchName:
+            "That branch name isn’t valid in Git. Avoid spaces, `..`, `~`, `^`, `:` and leading dashes, then try again."
+        case .branchAlreadyExists:
+            "A branch with that name already exists. Choose a different name, or switch to it from the list."
+        case .branchNotFound:
+            "That branch no longer exists. Refresh the list and try again."
         case .timedOut:
             "Git took too long to respond. Check your connection, then try again."
         case .cancelled:
@@ -123,6 +130,19 @@ public struct ErrorCopy: Equatable, Sendable {
             let name = operation.map { "A \($0.displayName)" } ?? "Another Git operation"
             return "\(name) is in progress. Finish or abort it in your editor or Terminal first."
         }
+    }
+
+    private static func localChangesMessage(paths: [String], action: RepoAction?) -> String {
+        if action == .switchBranch {
+            let target = switch paths.count {
+            case 0: "Your local changes"
+            case 1: "Your changes to `\(paths[0])`"
+            default: "Your changes to \(paths.count) files"
+            }
+            return "\(target) would be overwritten by switching. Commit or stash them first."
+        }
+        return "\(action == .revert ? "Reverting" : "Pulling") would overwrite your uncommitted changes\(inFiles(paths)). "
+            + "Commit or discard them first."
     }
 
     private static func inFiles(_ paths: [String]) -> String {

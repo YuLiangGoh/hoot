@@ -28,6 +28,9 @@ public extension PopoverModel {
             guard !isCollapsed(section) else { return header }
             return header + section.items.flatMap { item -> [PopoverFocus] in
                 guard item.id == expandedID, !item.snapshot.isChecking else { return [.row(item.id)] }
+                if openBranchSwitcherID == item.id {
+                    return [.row(item.id)] + BranchSwitcherModel.focusStops(self, item: item)
+                }
                 let files = Workspace.files(self, item).map { PopoverFocus.file(item.id, $0.path) }
                 let incomingFocus = Workspace.changesIncomingFocus(self, item)
                 let commits = Workspace.commits(self, item).map { PopoverFocus.commit(item.id, $0.hash) }
@@ -54,7 +57,11 @@ public extension PopoverModel {
             case let .row(rowID) where members.contains(rowID), let .commitMessage(rowID) where members.contains(rowID),
                  let .file(rowID, _) where members.contains(rowID), let .incomingHeader(rowID) where members.contains(rowID),
                  let .incomingCommit(rowID, _) where members.contains(rowID),
-                 let .commit(rowID, _) where members.contains(rowID):
+                 let .commit(rowID, _) where members.contains(rowID),
+                 let .branchSearch(rowID) where members.contains(rowID),
+                 let .branch(rowID, _) where members.contains(rowID),
+                 let .newBranch(rowID) where members.contains(rowID),
+                 let .newBranchName(rowID) where members.contains(rowID):
                 focus = .group(id)
             default:
                 break

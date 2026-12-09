@@ -11,6 +11,7 @@ public enum HistoryState: Equatable, Sendable {
 
 /// What the History tab shows changes when any of these do, so the tab reloads on them.
 struct HistoryKey: Hashable {
+    var head: String?
     var commit: String?
     var upstream: String?
     var ahead: Int
@@ -18,6 +19,7 @@ struct HistoryKey: Hashable {
 
     init(_ snapshot: RepoSnapshot) {
         let branch = snapshot.status?.branch
+        head = branch?.head
         commit = branch?.commit
         upstream = branch?.upstream
         ahead = branch?.ahead ?? 0

@@ -19,6 +19,11 @@ public enum PopoverFocus: Hashable, Sendable {
     /// A commit in the expanded repository's History tab, by hash (Phase 12).
     case commit(UUID, String)
     case commitMessage(UUID)
+    /// The branch switcher's search field, branch rows, New Branch button, and name field (Phase 14).
+    case branchSearch(UUID)
+    case branch(UUID, String)
+    case newBranch(UUID)
+    case newBranchName(UUID)
 }
 
 /// A brief message in the footer (R6), replacing the status line for a few seconds.
@@ -38,7 +43,19 @@ public struct FooterMessage: Equatable, Sendable {
 public final class PopoverModel {
     /// `nil` when no Git executable was found: the popover shows that error instead of the list.
     public let store: RepositoryStore?
-    public var expandedID: UUID?
+    public var expandedID: UUID? {
+        didSet {
+            if expandedID != oldValue {
+                if let oldValue {
+                    switchErrors[oldValue] = nil
+                }
+                if openBranchSwitcherID != nil, openBranchSwitcherID != expandedID {
+                    closeBranchSwitcher(returningFocus: false)
+                }
+            }
+        }
+    }
+
     public var focus: PopoverFocus?
     public private(set) var footerMessage: FooterMessage?
     public internal(set) var failures: [UUID: ActionFailure] = [:]
@@ -56,6 +73,18 @@ public final class PopoverModel {
     public internal(set) var pullBehaviors: [UUID: PullBehavior] = [:]
     /// Repositories whose Changes `"↓ N incoming"` section is unfolded (folded by default).
     public internal(set) var expandedIncoming: Set<UUID> = []
+    /// Expanded repository whose branch switcher is currently open (Phase 14).
+    public internal(set) var openBranchSwitcherID: UUID?
+    /// Per repository: branches loaded from `git for-each-ref` (Phase 14).
+    public internal(set) var branchesByRepo: [UUID: BranchListState] = [:]
+    public var branchSearchText = ""
+    public internal(set) var isCreatingBranch = false
+    public var newBranchName = ""
+    public internal(set) var createBranchError: GitError?
+    /// A failed branch switch, shown inline at the top of the workspace without marking the row as broken.
+    public internal(set) var switchErrors: [UUID: SwitchFailure] = [:]
+    public internal(set) var branchSearchFocusRequests = 0
+    public internal(set) var newBranchFocusRequests = 0
     /// The file whose diff the side panel shows, if any.
     public internal(set) var openDiff: OpenDiff?
     /// Counts Tabs into the open diff's lines: each one focuses them.

@@ -148,13 +148,21 @@ private struct OverviewRow: View {
         let showsWell = isExpanded && !item.snapshot.isChecking
         let problem = model.problem(for: item)
         let showsWorkspace = showsWell && !ExpandedWell.replacesWorkspace(problem)
+        let showsSwitcher = showsWorkspace && model.isBranchSwitcherOpen(item.id)
+        let showsWorkspaceItems = showsWorkspace && !showsSwitcher
         let busy = OverviewPresentation.busyLabel(item.snapshot)
+        let branchStatus = item.snapshot.status
         VStack(spacing: 0) {
             RepoRow(
                 model.rowModel(for: item),
                 isExpanded: isExpanded,
                 busyLabel: busy,
                 busyActivity: OverviewPresentation.busyActivity(item.snapshot),
+                branchButtonTitle: OverviewPresentation.expandedBranchLabel(branchStatus),
+                isDetachedBranch: branchStatus?.branch.isDetached ?? false,
+                isBranchSwitcherOpen: showsSwitcher,
+                branchDisabledReason: OverviewPresentation.branchDisabledReason(branchStatus),
+                onBranch: showsWorkspace ? { model.toggleBranchSwitcher(item.id) } : nil,
                 onToggle: { model.toggleExpanded(item.id) },
                 onRetry: { model.retry(item.id) },
                 onLocate: { model.locate(item.id) }
@@ -163,7 +171,10 @@ private struct OverviewRow: View {
             .contextMenu { RepoContextMenu(model: model, item: item) }
             .modifier(RowActions(model: model, item: item))
             .accessibilityIdentifier("repo-row-\(item.repository.displayName)")
-            if showsWorkspace {
+            if showsSwitcher {
+                BranchSwitcherView(model: model, item: item, focus: focus)
+                    .transition(.opacity)
+            } else if showsWorkspace {
                 WorkspaceHead(model: model, item: item, failure: problem, focus: focus, hasSwitched: $hasSwitchedTab)
                     .transition(.opacity)
             } else if showsWell {
@@ -171,11 +182,11 @@ private struct OverviewRow: View {
                     .transition(.opacity)
             }
         }
-        .cardPiece(isExpanded, top: true, bottom: !showsWorkspace)
+        .cardPiece(isExpanded, top: true, bottom: !showsWorkspaceItems)
         .padding(.top, isExpanded ? HootSpace.s2 : 0)
-        .padding(.bottom, showsWorkspace ? 0 : (isExpanded ? HootSpace.s2 : 0) + itemSpacing)
+        .padding(.bottom, showsWorkspaceItems ? 0 : (isExpanded ? HootSpace.s2 : 0) + itemSpacing)
         .id(item.id)
-        if showsWorkspace {
+        if showsWorkspaceItems {
             ForEach(Workspace.files(model, item)) { change in
                 WorkspaceFile(model: model, id: item.id, change: change, focus: focus)
                     .cardPiece(true, top: false, bottom: false)

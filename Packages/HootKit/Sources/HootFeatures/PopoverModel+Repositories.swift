@@ -105,6 +105,8 @@ public extension PopoverModel {
         failures[id] = nil
         drafts[id] = nil
         histories[id] = nil
+        branchesByRepo[id] = nil
+        switchErrors[id] = nil
         store.remove(id)
         return FooterMessage(text: "Removed \(item.repository.displayName) from Hoot.", isSuccess: true)
     }

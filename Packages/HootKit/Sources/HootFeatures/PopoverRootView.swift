@@ -73,6 +73,7 @@ public struct PopoverRootView: View {
                     case let .incomingHeader(id)?: proxy.scrollTo(PopoverFocus.incomingHeader(id))
                     case let .incomingCommit(id, hash)?: proxy.scrollTo(PopoverFocus.incomingCommit(id, hash))
                     case let .commit(id, hash)?: proxy.scrollTo(PopoverFocus.commit(id, hash))
+                    case let .newBranch(id)?: proxy.scrollTo(PopoverFocus.newBranch(id))
                     case let .group(id)?: proxy.scrollTo(GroupAnchor(id: id))
                     default: break
                     }
@@ -113,6 +114,7 @@ public struct PopoverRootView: View {
         .onChange(of: listHeight) { scrollIfSettled() }
         .onChange(of: panelHeight) { scrollIfSettled() }
         .animation(HootMotion.animation(HootMotion.expand, reduceMotion: reduceMotion), value: model.expandedID)
+        .animation(HootMotion.animation(HootMotion.expand, reduceMotion: reduceMotion), value: model.openBranchSwitcherID)
         .onKeyPress(.downArrow) { moveFocus(by: 1) }
         .onKeyPress(.upArrow) { moveFocus(by: -1) }
         // ←/→ collapse and expand the focused group (from its header or one of its rows).
@@ -126,6 +128,8 @@ public struct PopoverRootView: View {
             Group {
                 Button("Find") { focusSearch() }
                     .keyboardShortcut("f", modifiers: .command)
+                Button("Switch Branch") { model.toggleBranchSwitcherFromShortcut() }
+                    .keyboardShortcut("b", modifiers: .command)
                 Button("Quit Hoot") { NSApplication.shared.terminate(nil) }
                     .keyboardShortcut("q", modifiers: .command)
             }
@@ -197,6 +201,9 @@ public struct PopoverRootView: View {
         // Arrows move the cursor inside the commit message.
         guard let focus else { return .ignored }
         if case .commitMessage = focus {
+            return .ignored
+        }
+        if case .newBranchName = focus {
             return .ignored
         }
         model.moveFocus(by: offset)

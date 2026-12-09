@@ -28,6 +28,20 @@ public extension PopoverModel {
             focus = first
             return true
         }
+        if let switcherID = openBranchSwitcherID {
+            if isCreatingBranch {
+                cancelNewBranch()
+                return true
+            }
+            if !branchSearchText.isEmpty {
+                branchSearchText = ""
+                focus = .branchSearch(switcherID)
+                branchSearchFocusRequests += 1
+                return true
+            }
+            closeBranchSwitcher(returningFocus: true)
+            return true
+        }
         // From a file or a commit back to its repository; the side panel closed first (the host's Esc).
         switch focus {
         case let .file(id, _), let .incomingHeader(id), let .incomingCommit(id, _),
@@ -49,13 +63,13 @@ public extension PopoverModel {
     func moveFocus(by offset: Int) {
         let order = focusOrder
         switch focus {
-        case .commitMessage:
+        case .commitMessage, .newBranchName:
             return
         case .search, nil:
             if offset > 0, let first = order.first {
                 focus = first
             }
-        case .row, .group, .file, .incomingHeader, .incomingCommit, .commit:
+        case .row, .group, .file, .incomingHeader, .incomingCommit, .commit, .branchSearch, .branch, .newBranch:
             guard let current = focus, let index = order.firstIndex(of: current) else {
                 focus = order.first
                 return
@@ -112,7 +126,9 @@ public extension PopoverModel {
         if expandedID == id {
             expandedID = nil
             switch focus {
-            case .file(id, _), .incomingHeader(id), .incomingCommit(id, _), .commit(id, _): focus = .row(id)
+            case .file(id, _), .incomingHeader(id), .incomingCommit(id, _), .commit(id, _),
+                 .branchSearch(id), .branch(id, _), .newBranch(id), .newBranchName(id):
+                focus = .row(id)
             default: break
             }
             return

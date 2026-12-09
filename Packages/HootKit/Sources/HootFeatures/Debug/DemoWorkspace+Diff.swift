@@ -5,7 +5,16 @@
         /// track-api for `mixed`: its four changes, with `src/routes/user.ts` a real edit of committed
         /// code rather than a new file, so its diff (Phase 11) has hunks, context and both kinds of line.
         func trackAPI() async throws -> URL {
-            let repo = try await clone("track-api", files: ["src/routes/user.ts": Self.userRoute], changes: 4, ahead: 2)
+            let repo = try await clone("track-api", files: ["src/routes/user.ts": Self.userRoute], changes: 0, ahead: 2)
+            // A second branch that touched user.ts, so switching to it hits local-changes protection.
+            try await git(["switch", "-q", "-c", "feat/rate-limit", "origin/main"], in: repo)
+            try write("// rate limit\n" + Self.userRoute, to: "src/routes/user.ts", in: repo)
+            try await commitAll("Add rate limit", in: repo)
+            try await git(["switch", "-q", "main"], in: repo)
+            let paths = Self.samplePaths
+            for index in 0 ..< 4 {
+                try write("edited \(index)\nmore\n", to: paths[index], in: repo)
+            }
             try write(Self.editedUserRoute, to: "src/routes/user.ts", in: repo)
             return repo
         }

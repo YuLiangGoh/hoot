@@ -66,6 +66,9 @@ struct WorkspaceHead: View {
         let id = item.id
         let changes = item.snapshot.status?.changes ?? []
         VStack(alignment: .leading, spacing: HootSpace.s10) {
+            if let switchError = model.switchErrors[id] {
+                SwitchFailureBanner(model: model, item: item, failure: switchError)
+            }
             HootSegmentedControl(
                 "\(item.repository.displayName) views",
                 selection: Binding(
@@ -164,6 +167,8 @@ struct WorkspaceTail: View {
             } else if model.draft(item.id).tab == .changes {
                 Problems(model: model, item: item, failure: failure)
                     .modifier(PageIn(from: .leading, animated: hasSwitched))
+            } else if case .failed = failure {
+                Problems(model: model, item: item, failure: failure)
             }
             Rectangle()
                 .fill(HootColor.separator)
