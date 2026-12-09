@@ -21,6 +21,7 @@ A small macOS menu bar app that watches your local Git repositories. See what ch
 - **See what changed before you commit.** Click a file, or press Space on it, and its diff opens beside the popover. ↑ and ↓ move it from file to file. Select lines to copy them, or open the file in your editor.
 - **History** of recent commits, with incoming commits above the remote marker and the ones you haven't pushed marked. Click one to see its whole message, who wrote it and the files it changed, each with its diff. Copy its hash, open it on GitHub, GitLab or Bitbucket, or revert it with a new commit.
 - **Branch switcher.** Click the branch in an expanded repository (or press ⌘B) to filter and switch local branches, track remote-only branches, create a new branch, or switch back from a detached HEAD.
+- **Stashes.** Stash tracked and untracked changes from the More menu with an optional message, inspect any stash's diff in the side panel, and Pop, Apply or Drop stashes from Changes.
 - **Stays current by itself.** Hoot refreshes when files change and fetches in the background (every 15 minutes by default).
 - **Groups and pinning** for when the list gets long.
 - **Open in** your editor, Terminal or Finder.
