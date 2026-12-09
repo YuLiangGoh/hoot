@@ -59,6 +59,10 @@ public struct GitError: Error, Sendable, Equatable {
         case branchAlreadyExists
         /// The target branch ref no longer exists.
         case branchNotFound
+        /// `git stash push` when the working tree has no local changes to save.
+        case nothingToStash
+        /// The target stash ref no longer exists.
+        case stashNotFound
         case timedOut
         case cancelled
         case unknown
@@ -136,6 +140,8 @@ public enum GitErrorClassifier {
         (.operationInProgress(.cherryPick), ["cherry-pick is already in progress"]),
         (.invalidBranchName, ["is not a valid branch name"]),
         (.branchAlreadyExists, ["a branch named"]),
+        (.stashNotFound, ["is not a valid reference", "No stash entries found"]),
+        (.nothingToStash, ["No local changes to save"]),
         (.branchNotFound, ["invalid reference:"]),
         (.upstreamMismatch, ["upstream branch of your current branch does not match"]),
         (.noUpstream, ["has no upstream branch", "There is no tracking information", "no upstream configured"]),

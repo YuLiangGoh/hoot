@@ -118,3 +118,18 @@ public extension FileChange {
         return statusCode.first != "." && statusCode.last != "."
     }
 }
+
+/// The diff of a stash entry (`git stash show -p --include-untracked`, Phase 15).
+public struct StashDiff: Sendable, Equatable {
+    public var files: [FileDiff]
+    /// True on Git older than 2.32, where `--include-untracked` isn't supported and only tracked files show.
+    public var untrackedOmitted: Bool
+    /// True when the raw diff exceeded `GitRepository.diffByteLimit`.
+    public var isTooLarge: Bool
+
+    public init(files: [FileDiff], untrackedOmitted: Bool = false, isTooLarge: Bool = false) {
+        self.files = files
+        self.untrackedOmitted = untrackedOmitted
+        self.isTooLarge = isTooLarge
+    }
+}

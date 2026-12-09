@@ -279,3 +279,39 @@ public struct Branch: Sendable, Equatable, Hashable, Identifiable {
         self.lastCommitDate = lastCommitDate
     }
 }
+
+/// One entry in `git stash list` (Phase 15).
+public struct Stash: Sendable, Equatable, Hashable, Identifiable {
+    /// Zero-based position in the stash stack (`stash@{index}`).
+    public let index: Int
+    /// The Git reflog selector, e.g. `"stash@{0}"`.
+    public let ref: String
+    /// Commit hash of the stash entry.
+    public let hash: String
+    /// The stash message, without Git's `"WIP on <branch>: "` / `"On <branch>: "` prefix.
+    public let message: String
+    /// The branch the stash was created on, if known.
+    public let branch: String?
+    /// When the stash was created.
+    public let date: Date
+
+    public var id: String {
+        hash
+    }
+
+    public init(
+        index: Int,
+        ref: String,
+        hash: String,
+        message: String,
+        branch: String? = nil,
+        date: Date
+    ) {
+        self.index = index
+        self.ref = ref
+        self.hash = hash
+        self.message = message
+        self.branch = branch
+        self.date = date
+    }
+}
