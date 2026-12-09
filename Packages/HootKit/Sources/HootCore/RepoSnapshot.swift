@@ -4,6 +4,7 @@ import HootGit
 /// An action the user (or auto-fetch) runs on a repository. Shown as the row's busy state.
 public enum RepoAction: String, Sendable, Equatable {
     case fetch, pull, push, commit, discard, revert, switchBranch, createBranch
+    case stash, popStash, applyStash, dropStash
 }
 
 /// The live state of one repository, as the UI shows it.
