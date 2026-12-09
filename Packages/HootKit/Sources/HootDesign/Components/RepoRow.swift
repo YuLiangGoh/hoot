@@ -104,6 +104,12 @@ public struct RepoRow: View {
     let busyLabel: String?
     /// What the owl beside `busyLabel` acts out.
     let busyActivity: OwlActivity
+    /// When set on an expanded row, the branch name becomes a button opening the branch switcher.
+    let branchButtonTitle: String?
+    let isDetachedBranch: Bool
+    let isBranchSwitcherOpen: Bool
+    let branchDisabledReason: String?
+    let onBranch: (() -> Void)?
     let onToggle: () -> Void
     let onRetry: () -> Void
     let onLocate: () -> Void
@@ -119,6 +125,11 @@ public struct RepoRow: View {
         isExpanded: Bool = false,
         busyLabel: String? = nil,
         busyActivity: OwlActivity = .working,
+        branchButtonTitle: String? = nil,
+        isDetachedBranch: Bool = false,
+        isBranchSwitcherOpen: Bool = false,
+        branchDisabledReason: String? = nil,
+        onBranch: (() -> Void)? = nil,
         onToggle: @escaping () -> Void = {},
         onRetry: @escaping () -> Void = {},
         onLocate: @escaping () -> Void = {}
@@ -127,6 +138,11 @@ public struct RepoRow: View {
         self.isExpanded = isExpanded
         self.busyLabel = busyLabel
         self.busyActivity = busyActivity
+        self.branchButtonTitle = branchButtonTitle
+        self.isDetachedBranch = isDetachedBranch
+        self.isBranchSwitcherOpen = isBranchSwitcherOpen
+        self.branchDisabledReason = branchDisabledReason
+        self.onBranch = onBranch
         self.onToggle = onToggle
         self.onRetry = onRetry
         self.onLocate = onLocate
@@ -148,6 +164,7 @@ public struct RepoRow: View {
                             .foregroundStyle(HootColor.textSecondary)
                             .fixedSize()
                             .help("Pinned")
+                            .accessibilityHidden(true)
                     }
                 }
                 meta
@@ -173,10 +190,10 @@ public struct RepoRow: View {
         }
         .trackingHover($isHovered)
         .help(model.path ?? model.name)
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: hasBranchButton ? .contain : .ignore)
         .accessibilityLabel(model.accessibilityLabel)
         .accessibilityValue(busyLabel ?? "")
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(hasBranchButton ? [] : .isButton)
         .accessibilityHint(isExpanded ? "Collapses the repository" : "Expands the repository")
         .accessibilityAction(.default, onToggle)
         .modifier(ProblemAction(problem: model.problem, isBusy: busyLabel != nil, onRetry: onRetry, onLocate: onLocate))
@@ -187,6 +204,10 @@ public struct RepoRow: View {
         .focusEffectDisabled()
         .onKeyPress(.return) { onToggle(); return .handled }
         .onKeyPress(.space) { onToggle(); return .handled }
+    }
+
+    private var hasBranchButton: Bool {
+        isExpanded && onBranch != nil && !model.branch.isEmpty && model.problem != .unavailable
     }
 
     private var background: Color {
@@ -230,28 +251,47 @@ public struct RepoRow: View {
 
     private var meta: some View {
         Group {
-            switch model.problem {
-            case let .error(title):
-                Text(title).foregroundStyle(HootColor.danger)
-            case .unavailable:
-                Text("Folder not found").foregroundStyle(HootColor.textSecondary)
-            case nil where model.branch.isEmpty:
-                // Not read yet ("Checking…"): keep the line's height, without a bare branch icon.
-                Text(" ")
-            case nil:
+            if hasBranchButton, let onBranch {
                 HStack(spacing: HootSpace.s4) {
-                    Text(model.branch)
-                        .font(.system(size: 11, design: .monospaced))
-                        .truncationMode(.tail)
+                    BranchButton(
+                        title: branchButtonTitle ?? model.branch,
+                        isOpen: isBranchSwitcherOpen,
+                        isDetached: isDetachedBranch,
+                        disabledReason: branchDisabledReason,
+                        onTap: onBranch
+                    )
                     if let remote = model.unreachableRemote {
-                        // A symbol and words, not only a colour: the remote couldn't be reached.
                         Label("\(remote) not reachable", systemImage: "wifi.slash")
                             .labelStyle(.titleAndIcon)
                             .fixedSize()
+                            .foregroundStyle(HootColor.textSecondary)
                             .help("The last fetch couldn’t reach \(remote). Check your connection or VPN.")
                     }
                 }
-                .foregroundStyle(HootColor.textSecondary)
+            } else {
+                switch model.problem {
+                case let .error(title):
+                    Text(title).foregroundStyle(HootColor.danger)
+                case .unavailable:
+                    Text("Folder not found").foregroundStyle(HootColor.textSecondary)
+                case nil where model.branch.isEmpty:
+                    // Not read yet ("Checking…"): keep the line's height, without a bare branch icon.
+                    Text(" ")
+                case nil:
+                    HStack(spacing: HootSpace.s4) {
+                        Text(model.branch)
+                            .font(.system(size: 11, design: .monospaced))
+                            .truncationMode(.tail)
+                        if let remote = model.unreachableRemote {
+                            // A symbol and words, not only a colour: the remote couldn't be reached.
+                            Label("\(remote) not reachable", systemImage: "wifi.slash")
+                                .labelStyle(.titleAndIcon)
+                                .fixedSize()
+                                .help("The last fetch couldn’t reach \(remote). Check your connection or VPN.")
+                        }
+                    }
+                    .foregroundStyle(HootColor.textSecondary)
+                }
             }
         }
         .font(HootType.meta.font)
