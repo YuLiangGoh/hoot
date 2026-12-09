@@ -31,6 +31,18 @@ enum Workspace {
         return stops
     }
 
+    /// Keyboard focus stops for the Changes tab's `"Stashes (N)"` section (Phase 15).
+    @MainActor static func changesStashesFocus(_ model: PopoverModel, _ item: RepoItem) -> [PopoverFocus] {
+        guard model.draft(item.id).tab == .changes else { return [] }
+        let stashes = model.stashes(for: item.id)
+        guard !stashes.isEmpty else { return [] }
+        var stops: [PopoverFocus] = [.stashHeader(item.id)]
+        if model.isStashesExpanded(item.id) {
+            stops += stashes.map { .stash(item.id, $0.hash) }
+        }
+        return stops
+    }
+
     /// The commits listed in the History tab, when it shows, in the list's order.
     @MainActor static func commits(_ model: PopoverModel, _ item: RepoItem) -> [Commit] {
         guard model.draft(item.id).tab == .history, case let .loaded(history)? = model.histories[item.id] else { return [] }
@@ -117,6 +129,9 @@ struct WorkspaceHead: View {
             await model.loadHistory(id)
             await model.loadIncoming(id)
         }
+        .task(id: item.snapshot.lastRefreshed) {
+            await model.loadStashes(id)
+        }
     }
 }
 
@@ -160,6 +175,7 @@ struct WorkspaceTail: View {
                     if item.snapshot.behind > 0 {
                         IncomingChangesSection(model: model, item: item, focus: focus)
                     }
+                    StashesSection(model: model, item: item, focus: focus)
                     Problems(model: model, item: item, failure: failure)
                     CommitActions(model: model, item: item)
                 }

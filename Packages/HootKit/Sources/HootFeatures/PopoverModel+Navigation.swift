@@ -45,6 +45,7 @@ public extension PopoverModel {
         // From a file or a commit back to its repository; the side panel closed first (the host's Esc).
         switch focus {
         case let .file(id, _), let .incomingHeader(id), let .incomingCommit(id, _),
+             let .stashHeader(id), let .stash(id, _),
              let .commit(id, _), let .commitMessage(id):
             focus = .row(id)
             return true
@@ -69,7 +70,8 @@ public extension PopoverModel {
             if offset > 0, let first = order.first {
                 focus = first
             }
-        case .row, .group, .file, .incomingHeader, .incomingCommit, .commit, .branchSearch, .branch, .newBranch:
+        case .row, .group, .file, .incomingHeader, .incomingCommit, .stashHeader, .stash,
+             .commit, .branchSearch, .branch, .newBranch:
             guard let current = focus, let index = order.firstIndex(of: current) else {
                 focus = order.first
                 return
@@ -81,6 +83,7 @@ public extension PopoverModel {
                 focus = order[next]
                 followFocusWithDiff()
                 followFocusWithCommit()
+                followFocusWithStash()
             }
         }
     }
@@ -126,7 +129,8 @@ public extension PopoverModel {
         if expandedID == id {
             expandedID = nil
             switch focus {
-            case .file(id, _), .incomingHeader(id), .incomingCommit(id, _), .commit(id, _),
+            case .file(id, _), .incomingHeader(id), .incomingCommit(id, _),
+                 .stashHeader(id), .stash(id, _), .commit(id, _),
                  .branchSearch(id), .branch(id, _), .newBranch(id), .newBranchName(id):
                 focus = .row(id)
             default: break

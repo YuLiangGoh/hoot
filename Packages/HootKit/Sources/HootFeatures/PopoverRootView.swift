@@ -144,9 +144,15 @@ public struct PopoverRootView: View {
             }
         }
         .onChange(of: model.focusOrder) { old, new in model.listOrderChanged(from: old, to: new) }
-        // The commit's detail goes when History does: another tab, or the repository collapsed.
-        .onChange(of: model.expandedID) { model.closeCommitIfHidden() }
-        .onChange(of: model.expandedID.map { model.draft($0).tab }) { model.closeCommitIfHidden() }
+        // The commit's detail and stash diff go when their view does: another tab, or the repository collapsed.
+        .onChange(of: model.expandedID) {
+            model.closeCommitIfHidden()
+            model.closeStashIfHidden()
+        }
+        .onChange(of: model.expandedID.map { model.draft($0).tab }) {
+            model.closeCommitIfHidden()
+            model.closeStashIfHidden()
+        }
         .onChange(of: model.openCount, initial: true) { focusSearch() }
         .onChange(of: model.searchFocusRequests) { focusSearch() }
         // The first repositories can arrive after the popover opened; search is focused once it exists.

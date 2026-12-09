@@ -292,6 +292,7 @@ extension PanelMenuBarHost: PopoverHost {
         switch content {
         case .diff?: showSidePanel(SidePanelView(model: model, settings: settings), label: "Diff")
         case .commit?: showSidePanel(SidePanelView(model: model, settings: settings), label: "Commit")
+        case .stash?: showSidePanel(SidePanelView(model: model, settings: settings), label: "Stash")
         case nil: closeSidePanel()
         }
     }
@@ -307,6 +308,35 @@ extension PanelMenuBarHost: PopoverHost {
             alert.informativeText = "Revert creates a new commit that undoes “\(subject)”. Nothing is pushed."
             alert.addButton(withTitle: "Revert")
             alert.addButton(withTitle: "Cancel")
+            return alert.runModal() == .alertFirstButtonReturn
+        }
+    }
+
+    func promptStashMessage() async -> String? {
+        presentModal {
+            let alert = NSAlert()
+            alert.messageText = "Stash changes?"
+            alert.informativeText = "Tracked and untracked changes are saved to the stash list and your working tree is cleaned."
+            let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+            field.placeholderString = "Optional message"
+            field.setAccessibilityIdentifier("stash-message-field")
+            alert.accessoryView = field
+            alert.addButton(withTitle: "Stash")
+            alert.addButton(withTitle: "Cancel")
+            alert.window.initialFirstResponder = field
+            return alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil
+        }
+    }
+
+    func confirmDropStash(message: String) async -> Bool {
+        presentModal {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Drop this stash?"
+            alert.informativeText = "“\(message)” is permanently removed and can’t be recovered."
+            alert.addButton(withTitle: "Drop Stash")
+            alert.addButton(withTitle: "Cancel")
+            alert.buttons.first?.hasDestructiveAction = true
             return alert.runModal() == .alertFirstButtonReturn
         }
     }

@@ -114,6 +114,15 @@ struct RepoActionsMenu: View {
                 model.push(id)
             }
             .disabled(!enabled || (item.snapshot.ahead == 0 && item.snapshot.status?.branch.canPublish != true))
+            Divider()
+            Button("Stash Changes…", systemImage: "archivebox") {
+                model.stashChanges(id)
+            }
+            .disabled(
+                !enabled
+                    || item.snapshot.changedFileCount == 0
+                    || (item.snapshot.status?.operationInProgress != nil && item.snapshot.status?.operationInProgress != .bisect)
+            )
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 13))
@@ -148,6 +157,7 @@ struct NoChanges: View {
             if item.snapshot.behind > 0 {
                 IncomingChangesSection(model: model, item: item, focus: focus)
             }
+            StashesSection(model: model, item: item, focus: focus)
             HStack(spacing: HootSpace.s6) {
                 SyncButtons(model: model, item: item, prominentOnly: false)
                 if let branch, branch.canPublish {
@@ -346,54 +356,5 @@ struct OpenInBar: View {
             .font(HootType.meta.font)
             .foregroundStyle(HootColor.textTertiary)
             .accessibilityHidden(true)
-    }
-}
-
-/// An unfinished merge, rebase, cherry-pick, revert or bisect: what it means here and how to get out of it.
-/// Hoot finishes merges, cherry-picks and reverts by committing every file, and leaves the rest to Git.
-struct OperationNotice: View {
-    let model: PopoverModel
-    let item: RepoItem
-    let operation: RepoOperation
-
-    var body: some View {
-        let copy = Self.copy(operation)
-        InlineFeedback(.info, title: copy.title, message: copy.message) {
-            HootButton("Open in Terminal", systemImage: "terminal", kind: .plain, size: .small) {
-                model.open(item.id, in: .terminal)
-            }
-        }
-        .accessibilityIdentifier("operation-notice")
-    }
-
-    static func copy(_ operation: RepoOperation) -> (title: String, message: String) {
-        switch operation {
-        case .merge:
-            (
-                "Merge in progress",
-                "Resolve any conflicts, then commit every file to finish the merge. "
-                    + "To cancel it, run `git merge --abort` in Terminal."
-            )
-        case .cherryPick:
-            (
-                "Cherry-pick in progress",
-                "Resolve any conflicts, then commit every file to finish it. "
-                    + "To cancel it, run `git cherry-pick --abort` in Terminal."
-            )
-        case .revert:
-            (
-                "Revert in progress",
-                "Resolve any conflicts, then commit every file to finish it. "
-                    + "To cancel it, run `git revert --abort` in Terminal."
-            )
-        case .rebase:
-            (
-                "Rebase in progress",
-                "Hoot doesn’t commit during a rebase. Continue it with `git rebase --continue` "
-                    + "or cancel it with `git rebase --abort`, in Terminal or your editor."
-            )
-        case .bisect:
-            ("Bisect in progress", "When you’re done, run `git bisect reset` in Terminal to go back to your branch.")
-        }
     }
 }

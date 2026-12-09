@@ -16,6 +16,10 @@ public enum PopoverFocus: Hashable, Sendable {
     case incomingHeader(UUID)
     /// An incoming commit inside Changes' unfolded incoming section (Phase 13).
     case incomingCommit(UUID, String)
+    /// The `"Stashes (N)"` disclosure bar in Changes (Phase 15).
+    case stashHeader(UUID)
+    /// A stash entry inside Changes' unfolded stashes section (Phase 15), by hash.
+    case stash(UUID, String)
     /// A commit in the expanded repository's History tab, by hash (Phase 12).
     case commit(UUID, String)
     case commitMessage(UUID)
@@ -48,6 +52,7 @@ public final class PopoverModel {
             if expandedID != oldValue {
                 if let oldValue {
                     switchErrors[oldValue] = nil
+                    stashErrors[oldValue] = nil
                 }
                 if openBranchSwitcherID != nil, openBranchSwitcherID != expandedID {
                     closeBranchSwitcher(returningFocus: false)
@@ -93,6 +98,14 @@ public final class PopoverModel {
     public internal(set) var openCommit: OpenCommit?
     /// Counts moves of focus into the open commit's files.
     public internal(set) var commitFocusRequests = 0
+    /// Per repository: stashes loaded from `git stash list` (Phase 15).
+    public internal(set) var stashesByRepo: [UUID: StashListState] = [:]
+    /// Repositories whose Changes `"Stashes (N)"` section is unfolded.
+    public internal(set) var expandedStashes: Set<UUID> = []
+    /// The stash whose diff the side panel shows, if any (Phase 15).
+    public internal(set) var openStash: OpenStash?
+    /// A failed stash operation shown inline in Changes without marking the row as broken.
+    public internal(set) var stashErrors: [UUID: StashFailure] = [:]
     /// Incremented each time the popover opens, so the view can reset focus.
     public internal(set) var openCount = 0
     /// Incremented by ⌘F.
@@ -103,6 +116,7 @@ public final class PopoverModel {
     @ObservationIgnored private var footerTask: Task<Void, Never>?
     @ObservationIgnored var diffTask: Task<Void, Never>?
     @ObservationIgnored var commitTask: Task<Void, Never>?
+    @ObservationIgnored var stashTask: Task<Void, Never>?
     @ObservationIgnored private let footerDuration: Duration
 
     public init(store: RepositoryStore?, launcher: AppLauncher = .system, footerDuration: Duration = .seconds(3)) {

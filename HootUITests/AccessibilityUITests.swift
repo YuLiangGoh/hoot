@@ -99,6 +99,22 @@ final class AccessibilityUITests: XCTestCase {
         XCTAssertTrue(element("history-incoming").waitForExistence(timeout: 5))
         try check("incoming history")
 
+        // Stashes in Changes and stash diff in the side panel (Phase 15).
+        tap(webFrontend)
+        let infra = element("repo-row-infra")
+        XCTAssertTrue(infra.waitForExistence(timeout: 5))
+        tap(infra)
+        let stashDisclosure = element("stash-disclosure")
+        XCTAssertTrue(stashDisclosure.waitForExistence(timeout: 5))
+        tap(stashDisclosure)
+        XCTAssertTrue(element("stash-list").waitForExistence(timeout: 5))
+        try check("stashes")
+        tap(element("stash-row-stash@{0}"))
+        XCTAssertTrue(element("stash-diff-content").waitForExistence(timeout: 5))
+        try check("stash diff")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(element("stash-panel").waitForNonExistence(timeout: 3))
+
         let gear = element("settings-button")
         gear.click()
         let window = app.windows["settings-window"]

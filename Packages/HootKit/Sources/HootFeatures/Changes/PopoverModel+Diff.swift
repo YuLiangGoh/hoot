@@ -47,6 +47,10 @@ public extension PopoverModel {
             commitTask?.cancel()
             openCommit = nil
         }
+        if openStash != nil {
+            stashTask?.cancel()
+            openStash = nil
+        }
         openDiff = OpenDiff(repositoryID: id, path: change.path, state: .loading)
         if !wasOpen {
             host?.setSidePanel(.diff)

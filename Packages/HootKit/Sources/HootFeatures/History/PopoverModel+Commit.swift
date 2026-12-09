@@ -3,9 +3,9 @@ import HootCore
 import HootDesign
 import HootGit
 
-/// What the side panel shows: a file's diff from Changes, or a commit from History.
+/// What the side panel shows: a file's diff from Changes, a commit from History, or a stash diff.
 public enum SidePanelContent: Sendable, Equatable {
-    case diff, commit
+    case diff, commit, stash
 }
 
 /// The commit whose detail shows in the side panel (Phase 12).
@@ -63,6 +63,10 @@ public extension PopoverModel {
             diffTask?.cancel()
             openDiff = nil
         }
+        if openStash != nil {
+            stashTask?.cancel()
+            openStash = nil
+        }
         commitTask?.cancel()
         openCommit = OpenCommit(repositoryID: id, hash: hash, state: .loading)
         if !wasOpen {
@@ -96,8 +100,10 @@ public extension PopoverModel {
     func sidePanelDidClose() {
         diffTask?.cancel()
         commitTask?.cancel()
+        stashTask?.cancel()
         openDiff = nil
         openCommit = nil
+        openStash = nil
     }
 
     /// ↑/↓ onto another commit while one shows: the detail follows.

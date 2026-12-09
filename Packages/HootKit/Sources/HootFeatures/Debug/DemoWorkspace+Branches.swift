@@ -19,7 +19,14 @@
             try await git(["switch", "-q", "-c", "feat/terraform-v2"], in: repo)
             try write("provider {}\n", to: "main.tf", in: repo)
             try await commitAll("Draft terraform v2", in: repo)
+            // Stash 1: created on feat/terraform-v2 with tracked + untracked changes (Phase 15).
+            try write("provider \"aws\" {}\n", to: "main.tf", in: repo)
+            try write("region = \"us-east-1\"\n", to: "dev.tfvars", in: repo)
+            try await git(["stash", "push", "--include-untracked", "-m", "WIP provider config"], in: repo)
             try await git(["switch", "-q", "main"], in: repo)
+            // Stash 2: created on main.
+            try write("# infra notes\n", to: "README.md", in: repo)
+            try await git(["stash", "push", "--include-untracked", "-m", "Draft runbook notes"], in: repo)
             return repo
         }
     }

@@ -33,8 +33,9 @@ public extension PopoverModel {
                 }
                 let files = Workspace.files(self, item).map { PopoverFocus.file(item.id, $0.path) }
                 let incomingFocus = Workspace.changesIncomingFocus(self, item)
+                let stashFocus = Workspace.changesStashesFocus(self, item)
                 let commits = Workspace.commits(self, item).map { PopoverFocus.commit(item.id, $0.hash) }
-                return [.row(item.id)] + files + incomingFocus + commits
+                return [.row(item.id)] + files + incomingFocus + stashFocus + commits
             }
         }
     }
@@ -57,6 +58,8 @@ public extension PopoverModel {
             case let .row(rowID) where members.contains(rowID), let .commitMessage(rowID) where members.contains(rowID),
                  let .file(rowID, _) where members.contains(rowID), let .incomingHeader(rowID) where members.contains(rowID),
                  let .incomingCommit(rowID, _) where members.contains(rowID),
+                 let .stashHeader(rowID) where members.contains(rowID),
+                 let .stash(rowID, _) where members.contains(rowID),
                  let .commit(rowID, _) where members.contains(rowID),
                  let .branchSearch(rowID) where members.contains(rowID),
                  let .branch(rowID, _) where members.contains(rowID),

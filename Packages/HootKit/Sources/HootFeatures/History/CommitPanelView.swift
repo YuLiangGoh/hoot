@@ -14,7 +14,9 @@ public struct SidePanelView: View {
     }
 
     public var body: some View {
-        if model.openCommit != nil {
+        if model.openStash != nil {
+            StashPanelView(model: model, settings: settings)
+        } else if model.openCommit != nil {
             CommitPanelView(model: model, settings: settings)
         } else {
             DiffPanelView(model: model, settings: settings)

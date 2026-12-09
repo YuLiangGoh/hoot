@@ -18,6 +18,8 @@ public struct ErrorCopy: Equatable, Sendable {
         message = Self.message(error, action: action)
     }
 
+    // One case per RepoAction.
+    // swiftlint:disable:next cyclomatic_complexity
     static func title(_ error: GitError, action: RepoAction?, remote: String?) -> String {
         let fromRemote = remote.map { " from \($0)" } ?? ""
         let toRemote = remote.map { " to \($0)" } ?? ""
@@ -30,6 +32,10 @@ public struct ErrorCopy: Equatable, Sendable {
         case .revert: return "Couldn’t revert the commit"
         case .switchBranch: return "Couldn’t switch branches"
         case .createBranch: return "Couldn’t create branch"
+        case .stash: return "Couldn’t stash changes"
+        case .popStash: return "Couldn’t pop stash"
+        case .applyStash: return "Couldn’t apply stash"
+        case .dropStash: return "Couldn’t drop stash"
         case nil:
             if error.kind == .notARepository {
                 return "Not a Git repository"
@@ -67,10 +73,19 @@ public struct ErrorCopy: Equatable, Sendable {
         case .pushRejected:
             "The remote has commits you don’t have yet. Pull first, then push again."
         case let .mergeConflict(paths):
-            action == .revert
-                ? "The revert stopped with conflicts\(inFiles(paths)). Resolve them in your editor, "
-                + "then commit every file to finish it."
-                : "The pull stopped with conflicts\(inFiles(paths)). Resolve them in your editor, then commit."
+            switch action {
+            case .revert:
+                "The revert stopped with conflicts\(inFiles(paths)). Resolve them in your editor, "
+                    + "then commit every file to finish it."
+            case .popStash:
+                "Popping the stash stopped with conflicts\(inFiles(paths)). "
+                    + "The stash was kept in place — resolve the conflicts in your editor."
+            case .applyStash:
+                "Applying the stash stopped with conflicts\(inFiles(paths)). "
+                    + "Resolve them in your editor."
+            default:
+                "The pull stopped with conflicts\(inFiles(paths)). Resolve them in your editor, then commit."
+            }
         case let .localChangesWouldBeOverwritten(paths):
             localChangesMessage(paths: paths, action: action)
         case .divergentBranches:
@@ -108,6 +123,10 @@ public struct ErrorCopy: Equatable, Sendable {
             "A branch with that name already exists. Choose a different name, or switch to it from the list."
         case .branchNotFound:
             "That branch no longer exists. Refresh the list and try again."
+        case .nothingToStash:
+            "There are no local changes to stash."
+        case .stashNotFound:
+            "That stash no longer exists. Refresh the list and try again."
         case .timedOut:
             "Git took too long to respond. Check your connection, then try again."
         case .cancelled:
@@ -141,7 +160,13 @@ public struct ErrorCopy: Equatable, Sendable {
             }
             return "\(target) would be overwritten by switching. Commit or stash them first."
         }
-        return "\(action == .revert ? "Reverting" : "Pulling") would overwrite your uncommitted changes\(inFiles(paths)). "
+        let verb = switch action {
+        case .revert: "Reverting"
+        case .popStash: "Popping this stash"
+        case .applyStash: "Applying this stash"
+        default: "Pulling"
+        }
+        return "\(verb) would overwrite your uncommitted changes\(inFiles(paths)). "
             + "Commit or discard them first."
     }
 

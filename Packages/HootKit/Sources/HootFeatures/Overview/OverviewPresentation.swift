@@ -55,8 +55,8 @@ public enum OverviewPresentation {
         case .push: snapshot.ahead > 0 || snapshot.status?.branch.hasUpstream == false
         case .pull: snapshot.behind > 0
         case .commit, .discard: snapshot.changedFileCount > 0
-        // Shown inline (side panel for revert, workspace banner for branch switch), not on the row.
-        case .revert, .switchBranch, .createBranch: false
+        // Shown inline (side panel for revert, workspace banner for branch switch/stash), not on the row.
+        case .revert, .switchBranch, .createBranch, .stash, .popStash, .applyStash, .dropStash: false
         case .fetch: true
         }
     }
@@ -227,12 +227,31 @@ public enum OverviewPresentation {
             return "Discarded changes."
         case .revert:
             return "Reverted a commit on \(branch)."
+        default:
+            return branchOrStashSuccessMessage(action, branch: branch, after: after)
+        }
+    }
+
+    private static func branchOrStashSuccessMessage(
+        _ action: RepoAction,
+        branch: String,
+        after: RepoSnapshot?
+    ) -> String {
+        switch action {
         case .switchBranch:
-            let target = after?.status?.branch.head ?? "the branch"
-            return "Switched to \(target)."
+            "Switched to \(after?.status?.branch.head ?? "the branch")."
         case .createBranch:
-            let target = after?.status?.branch.head ?? "the new branch"
-            return "Switched to new branch \(target)."
+            "Switched to new branch \(after?.status?.branch.head ?? "the new branch")."
+        case .stash:
+            "Stashed changes on \(branch)."
+        case .popStash:
+            "Popped stash."
+        case .applyStash:
+            "Applied stash."
+        case .dropStash:
+            "Dropped stash."
+        default:
+            "Done."
         }
     }
 
@@ -259,6 +278,10 @@ extension RepoAction {
         case .revert: "Reverting…"
         case .switchBranch: "Switching…"
         case .createBranch: "Creating branch…"
+        case .stash: "Stashing…"
+        case .popStash: "Popping stash…"
+        case .applyStash: "Applying stash…"
+        case .dropStash: "Dropping stash…"
         }
     }
 }
@@ -285,7 +308,7 @@ extension RepoAction {
         case .commit: .commit
         case .discard: .discard
         case .revert: .commit
-        case .switchBranch, .createBranch: .working
+        case .switchBranch, .createBranch, .stash, .popStash, .applyStash, .dropStash: .working
         }
     }
 }
