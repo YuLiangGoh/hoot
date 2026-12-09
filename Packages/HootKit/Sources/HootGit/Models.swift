@@ -227,3 +227,55 @@ public struct RepoIncoming: Sendable, Equatable {
         self.upstreamCommit = upstreamCommit
     }
 }
+
+/// A local or remote-tracking branch from `git for-each-ref` (Phase 14).
+public struct Branch: Sendable, Equatable, Hashable, Identifiable {
+    public enum Kind: Sendable, Equatable, Hashable {
+        case local
+        case remote(remote: String, shortName: String)
+    }
+
+    /// `"main"` for a local branch, or `"origin/feat/x"` for a remote-tracking branch.
+    public let name: String
+    public let kind: Kind
+    public let isCurrent: Bool
+    /// Tracking upstream for local branches, e.g. `"origin/main"`, or `nil`.
+    public let upstream: String?
+    public let lastCommitDate: Date?
+
+    public var id: String {
+        switch kind {
+        case .local: "local:\(name)"
+        case .remote: "remote:\(name)"
+        }
+    }
+
+    public var isRemote: Bool {
+        if case .remote = kind {
+            return true
+        }
+        return false
+    }
+
+    /// The local branch name checked out when switching (`name` for local, `shortName` for remote).
+    public var localName: String {
+        switch kind {
+        case .local: name
+        case let .remote(_, shortName): shortName
+        }
+    }
+
+    public init(
+        name: String,
+        kind: Kind = .local,
+        isCurrent: Bool = false,
+        upstream: String? = nil,
+        lastCommitDate: Date? = nil
+    ) {
+        self.name = name
+        self.kind = kind
+        self.isCurrent = isCurrent
+        self.upstream = upstream
+        self.lastCommitDate = lastCommitDate
+    }
+}

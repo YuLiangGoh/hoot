@@ -53,6 +53,12 @@ public struct GitError: Error, Sendable, Equatable {
         case hookFailed
         /// A merge commit can't be reverted without choosing which parent to keep (`git revert -m`).
         case cannotRevertMerge
+        /// Branch name failed `git check-ref-format --branch`.
+        case invalidBranchName
+        /// `git switch -c` when a branch with that name already exists.
+        case branchAlreadyExists
+        /// The target branch ref no longer exists.
+        case branchNotFound
         case timedOut
         case cancelled
         case unknown
@@ -122,9 +128,15 @@ public enum GitErrorClassifier {
             "local changes would be overwritten",
         ]),
         (.mergeConflict(paths: []), ["CONFLICT (", "Automatic merge failed", "could not apply", "Resolve all conflicts"]),
-        (.operationInProgress(.merge), ["You have not concluded your merge", "cannot do a partial commit during a merge"]),
+        (.operationInProgress(.merge), [
+            "You have not concluded your merge", "cannot do a partial commit during a merge",
+            "cannot switch branches while merging", "you need to resolve your current index first",
+        ]),
         (.operationInProgress(.rebase), ["rebase in progress", "It seems that there is already a rebase"]),
         (.operationInProgress(.cherryPick), ["cherry-pick is already in progress"]),
+        (.invalidBranchName, ["is not a valid branch name"]),
+        (.branchAlreadyExists, ["a branch named"]),
+        (.branchNotFound, ["invalid reference:"]),
         (.upstreamMismatch, ["upstream branch of your current branch does not match"]),
         (.noUpstream, ["has no upstream branch", "There is no tracking information", "no upstream configured"]),
         (.noRemote, ["No configured push destination", "No remote repository specified"]),
