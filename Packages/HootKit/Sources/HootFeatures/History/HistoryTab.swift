@@ -3,8 +3,9 @@ import HootDesign
 import HootGit
 import SwiftUI
 
-/// The History tab (spec 7.1): the last 20 commits as a plain list, newest first. Unpushed
-/// commits are highlighted and a marker shows where the upstream branch is. No graph: that's v2.
+/// The History tab (spec 7.1): the last 20 commits, newest first, with the lane graph beside them
+/// (Phase 16). Unpushed commits are highlighted and a marker shows where the upstream branch is;
+/// when the branch has diverged, the incoming commits sit above it in their own lane.
 /// A click on a commit, or Space or Return on it, shows its detail in the side panel (Phase 12).
 struct HistoryTab: View {
     let model: PopoverModel
@@ -89,25 +90,39 @@ private struct CommitList: View {
     let focus: FocusState<PopoverFocus?>.Binding
 
     var body: some View {
+        let rows = HistoryPresentation.rows(history, incoming: incoming, behind: behind)
+        let lanes = HistoryPresentation.laneLayout(rows, head: history.commits.first?.hash)
         TimelineView(.periodic(from: .now, by: 60)) { context in
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(HistoryPresentation.rows(history, incoming: incoming, behind: behind)) { row in
-                    switch row {
-                    case let .commit(commit):
-                        CommitLine(model: model, id: id, commit: commit, now: context.date, focus: focus)
-                    case let .incoming(loaded, upstream):
-                        HistoryIncomingBlock(
-                            model: model,
-                            id: id,
-                            incoming: loaded,
-                            upstream: upstream,
-                            now: context.date,
-                            focus: focus
-                        )
-                    case let .marker(upstream, incoming):
-                        UpstreamMarker(upstream: upstream, incoming: incoming)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(rows) { row in
+                        switch row {
+                        case let .commit(commit):
+                            CommitLine(
+                                model: model,
+                                id: id,
+                                commit: commit,
+                                lane: lanes.placement(commit.hash),
+                                now: context.date,
+                                focus: focus
+                            )
+                        case let .incoming(loaded, upstream):
+                            HistoryIncomingBlock(
+                                model: model,
+                                id: id,
+                                incoming: loaded,
+                                upstream: upstream,
+                                lanes: lanes,
+                                now: context.date,
+                                focus: focus
+                            )
+                        case let .marker(upstream, incoming):
+                            UpstreamMarker(upstream: upstream, incoming: incoming, gutter: lanes.gutter)
+                        }
                     }
                 }
+                // Lines past the last commit run off the bottom of the commits, not through the note below.
+                .graphLanes(lanes)
                 if history.commits.count >= PopoverModel.historyLimit {
                     Text("Showing the last \(PopoverModel.historyLimit) commits.")
                         .font(HootType.meta.font)
@@ -124,12 +139,13 @@ private struct CommitList: View {
     }
 }
 
-/// One commit: a dot, the subject, author and hash, and its age. Unpushed commits get the
-/// accent dot, a tinted row and a "Not pushed" label, so the state doesn't rely on colour alone.
+/// One commit: its node in the graph, the subject, author and hash, and its age. Unpushed commits
+/// get the accent dot, a tinted row and a "Not pushed" label, so the state doesn't rely on colour alone.
 private struct CommitLine: View {
     let model: PopoverModel
     let id: UUID
     let commit: Commit
+    let lane: GraphLane.Placement?
     let now: Date
     let focus: FocusState<PopoverFocus?>.Binding
     @State private var isHovered = false
@@ -224,13 +240,15 @@ private struct CommitLine: View {
     }
 
     private var dot: some View {
-        Circle()
-            .fill(commit.isPushed ? Color.clear : HootColor.accent)
-            .strokeBorder(commit.isPushed ? HootColor.textTertiary : HootColor.accent, lineWidth: 1.5)
-            .frame(width: 8, height: 8)
-            // Sit on the subject's baseline rather than the row's centre.
-            .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 0.5 }
-            .accessibilityHidden(true)
+        Group {
+            if let lane {
+                GraphLaneNode(id: commit.hash, placement: lane, style: commit.isPushed ? .pushed : .unpushed)
+            } else {
+                CommitDot(commit.isPushed ? .pushed : .unpushed)
+            }
+        }
+        // Sit on the subject's baseline rather than the row's centre.
+        .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 0.5 }
     }
 
     private var background: Color {
@@ -249,6 +267,8 @@ private struct CommitLine: View {
 private struct UpstreamMarker: View {
     let upstream: String
     let incoming: Int
+    /// Room for the graph's lines on the left, so they pass beside the marker, not through it.
+    let gutter: CGFloat
 
     var body: some View {
         HStack(spacing: HootSpace.s6) {
@@ -274,7 +294,8 @@ private struct UpstreamMarker: View {
                 .frame(height: 0.5)
                 .frame(minWidth: HootSpace.s16)
         }
-        .padding(.horizontal, HootSpace.s6)
+        .padding(.leading, HootSpace.s6 + gutter)
+        .padding(.trailing, HootSpace.s6)
         .padding(.vertical, HootSpace.s4)
         .help(description)
         .accessibilityElement(children: .ignore)
@@ -296,6 +317,7 @@ private struct HistoryIncomingBlock: View {
     let id: UUID
     let incoming: RepoIncoming
     let upstream: String
+    let lanes: LaneLayout
     let now: Date
     let focus: FocusState<PopoverFocus?>.Binding
 
@@ -310,7 +332,8 @@ private struct HistoryIncomingBlock: View {
                     .foregroundStyle(HootColor.textSecondary)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, HootSpace.s6)
+            .padding(.leading, HootSpace.s6 + lanes.gutter)
+            .padding(.trailing, HootSpace.s6)
             .padding(.top, HootSpace.s6)
             .padding(.bottom, HootSpace.s2)
             ForEach(incoming.commits) { commit in
@@ -318,6 +341,7 @@ private struct HistoryIncomingBlock: View {
                     IncomingPresentation.rowModel(commit, now: now),
                     isSelected: model.isCommitOpen(id, commit.hash),
                     showsTag: true,
+                    lane: lanes.placement(commit.hash),
                     onSelect: { model.toggleCommit(id, commit.hash) },
                     onCopyHash: { model.copyCommitHash(commit) }
                 )
@@ -329,7 +353,8 @@ private struct HistoryIncomingBlock: View {
                 Text("and \(incoming.totalCount - incoming.commits.count) more")
                     .font(HootType.meta.font)
                     .foregroundStyle(HootColor.textSecondary)
-                    .padding(.horizontal, HootSpace.s6)
+                    .padding(.leading, HootSpace.s6 + lanes.gutter)
+                    .padding(.trailing, HootSpace.s6)
                     .padding(.vertical, HootSpace.s4)
             }
         }
@@ -342,7 +367,7 @@ private struct HistoryIncomingBlock: View {
             RoundedRectangle(cornerRadius: HootRadius.sm)
                 .strokeBorder(HootColor.info.opacity(0.2), lineWidth: 0.5)
         )
-        .padding(.horizontal, HootSpace.s4)
+        // As wide as the commit rows, so its nodes sit in the same lanes as theirs.
         .padding(.vertical, HootSpace.s2)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("history-incoming")

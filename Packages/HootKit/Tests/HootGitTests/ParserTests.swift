@@ -67,13 +67,20 @@ final class NumstatParserTests: XCTestCase {
 final class LogParserTests: XCTestCase {
     func testParsesRecords() {
         let raw = [
-            ["abc123", "abc", "Add user date utils", "Amy", "amy@example.com", "2026-12-04T09:30:00+08:00"],
-            ["def456", "def", "Subject with \u{1F} oddities stays split", "Bot", "bot@example.com", "2026-12-03T01:00:00Z"],
+            ["abc123", "abc", "Add user date utils", "Amy", "amy@example.com", "2026-12-04T09:30:00+08:00", "p1 p2"],
+            ["def456", "def", "Subject with \u{1F} oddities stays split", "Bot", "bot@example.com", "2026-12-03T01:00:00Z", ""],
         ].map { $0.joined(separator: "\u{1F}") }.joined(separator: "\u{1E}\n") + "\u{1E}\n"
         let commits = LogParser.parse(raw)
         XCTAssertEqual(commits.count, 1, "a record with the wrong field count is skipped, not mis-parsed")
         XCTAssertEqual(commits[0].subject, "Add user date utils")
         XCTAssertEqual(commits[0].date, ISO8601DateFormatter().date(from: "2026-12-04T01:30:00Z"))
+        XCTAssertEqual(commits[0].parents, ["p1", "p2"])
+    }
+
+    func testParsesRootCommitWithoutParents() {
+        let raw = ["abc123", "abc", "Initial commit", "Amy", "amy@example.com", "2026-12-04T09:30:00Z", ""]
+            .joined(separator: "\u{1F}") + "\u{1E}\n"
+        XCTAssertEqual(LogParser.parse(raw).first?.parents, [])
     }
 }
 

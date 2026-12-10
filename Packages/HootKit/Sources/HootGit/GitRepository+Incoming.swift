@@ -17,7 +17,7 @@ public extension GitRepository {
         }
         let upstreamCommit = upstreamHash.output.trimmed
 
-        let args = ["log", "-n", String(limit), "--format=\(LogParser.format)", "HEAD..@{upstream}"]
+        let args = ["log", "-n", String(limit), "--topo-order", "--format=\(LogParser.format)", "HEAD..@{upstream}"]
         let log = try await git(args, allowFailure: true)
         guard log.succeeded else {
             if log.stderr.contains("does not have any commits yet") || log.stderr.contains("unknown revision") {

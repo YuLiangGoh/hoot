@@ -60,9 +60,13 @@ public struct GitRepository: Sendable {
     }
 
     /// The last `limit` commits on the current branch, marking those no remote has yet.
+    ///
+    /// Each commit carries its parents, and the order is topological (children before parents), so
+    /// the History tab can lay out the lane graph. The upstream's side of a diverged branch comes
+    /// from `incoming(limit:)`, which uses the same format and order.
     public func history(limit: Int = 20) async throws -> RepoHistory {
         let log = try await git(
-            ["log", "-n", String(limit), "--format=\(LogParser.format)"],
+            ["log", "-n", String(limit), "--topo-order", "--format=\(LogParser.format)"],
             allowFailure: true
         )
         guard log.succeeded else {

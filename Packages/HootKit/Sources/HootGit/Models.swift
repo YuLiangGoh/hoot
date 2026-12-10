@@ -159,9 +159,15 @@ public struct Commit: Sendable, Equatable, Identifiable {
     public let date: Date
     /// `false` for local commits that no remote has yet (highlighted in the UI).
     public var isPushed: Bool
+    /// Full hashes of the parents, first parent first. Empty for a root commit, two or more for a merge.
+    public let parents: [String]
 
     public var id: String {
         hash
+    }
+
+    public var isMerge: Bool {
+        parents.count > 1
     }
 
     public init(
@@ -171,9 +177,11 @@ public struct Commit: Sendable, Equatable, Identifiable {
         authorName: String,
         authorEmail: String,
         date: Date,
-        isPushed: Bool = true
+        isPushed: Bool = true,
+        parents: [String] = []
     ) {
         self.hash = hash
+        self.parents = parents
         self.shortHash = shortHash
         self.subject = subject
         self.authorName = authorName

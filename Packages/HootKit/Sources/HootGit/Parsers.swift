@@ -126,21 +126,22 @@ public enum NumstatParser {
 public enum LogParser {
     static let fieldSeparator = "\u{1F}"
     static let recordSeparator = "\u{1E}"
-    /// hash, short hash, subject, author name, author email, author date (strict ISO 8601).
-    static let format = "%H%x1f%h%x1f%s%x1f%an%x1f%ae%x1f%aI%x1e"
+    /// hash, short hash, subject, author name, author email, author date (strict ISO 8601), parents.
+    static let format = "%H%x1f%h%x1f%s%x1f%an%x1f%ae%x1f%aI%x1f%P%x1e"
 
     public static func parse(_ output: String) -> [Commit] {
         let formatter = ISO8601DateFormatter()
         return output.components(separatedBy: recordSeparator).compactMap { record in
             let fields = record.trimmingCharacters(in: .newlines).components(separatedBy: fieldSeparator)
-            guard fields.count == 6, let date = formatter.date(from: fields[5]) else { return nil }
+            guard fields.count == 7, let date = formatter.date(from: fields[5]) else { return nil }
             return Commit(
                 hash: fields[0],
                 shortHash: fields[1],
                 subject: fields[2],
                 authorName: fields[3],
                 authorEmail: fields[4],
-                date: date
+                date: date,
+                parents: fields[6].split(separator: " ").map(String.init)
             )
         }
     }

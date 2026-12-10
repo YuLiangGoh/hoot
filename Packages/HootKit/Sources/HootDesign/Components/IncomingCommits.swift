@@ -36,7 +36,8 @@ public struct IncomingCommitModel: Identifiable, Equatable, Sendable {
 
 /// One commit on `@{upstream}` that hasn't been pulled yet (Phase 13).
 ///
-/// Uses a hollow `info` ring and an optional `"Incoming"` label so colour is never the only cue.
+/// Uses a hollow `info` ring (in its lane when History shows the graph) and an optional `"Incoming"` label so colour is never the
+/// only cue.
 /// Clicking or pressing Space / Return opens its detail in the side panel.
 public struct IncomingCommitRow: View {
     /// Alpha applied to `infoFill` on incoming commit containers so `text-secondary` keeps ≥ 4.5:1 on Dark glass.
@@ -45,6 +46,7 @@ public struct IncomingCommitRow: View {
     let model: IncomingCommitModel
     let isSelected: Bool
     let showsTag: Bool
+    let lane: GraphLane.Placement?
     let onSelect: () -> Void
     let onCopyHash: () -> Void
 
@@ -57,24 +59,28 @@ public struct IncomingCommitRow: View {
         _ model: IncomingCommitModel,
         isSelected: Bool = false,
         showsTag: Bool = true,
+        lane: GraphLane.Placement? = nil,
         onSelect: @escaping () -> Void = {},
         onCopyHash: @escaping () -> Void = {}
     ) {
         self.model = model
         self.isSelected = isSelected
         self.showsTag = showsTag
+        self.lane = lane
         self.onSelect = onSelect
         self.onCopyHash = onCopyHash
     }
 
     public var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: HootSpace.s8) {
-            Circle()
-                .fill(Color.clear)
-                .strokeBorder(HootColor.info, lineWidth: 1.5)
-                .frame(width: 8, height: 8)
-                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 0.5 }
-                .accessibilityHidden(true)
+            Group {
+                if let lane {
+                    GraphLaneNode(id: model.hash, placement: lane, style: .incoming)
+                } else {
+                    CommitDot(.incoming)
+                }
+            }
+            .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 0.5 }
             VStack(alignment: .leading, spacing: 1) {
                 Text(model.subject)
                     .font(HootType.body.font)

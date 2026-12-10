@@ -1,5 +1,6 @@
 import Foundation
 import HootCore
+import HootDesign
 @testable import HootFeatures
 import HootGit
 import HootTestSupport
@@ -36,7 +37,7 @@ final class HistoryTests: XCTestCase {
         return history
     }
 
-    private func commit(_ hash: String, pushed: Bool) -> Commit {
+    private func commit(_ hash: String, pushed: Bool, parents: [String] = []) -> Commit {
         Commit(
             hash: hash,
             shortHash: hash,
@@ -44,7 +45,8 @@ final class HistoryTests: XCTestCase {
             authorName: "A",
             authorEmail: "a@example.com",
             date: Date(timeIntervalSince1970: 0),
-            isPushed: pushed
+            isPushed: pushed,
+            parents: parents
         )
     }
 
@@ -168,5 +170,47 @@ final class HistoryTests: XCTestCase {
             HistoryPresentation.accessibilityLabel(unpushed, now: now),
             "Fix login, by Sam, 5 minutes ago, not pushed"
         )
+    }
+
+    // MARK: - Lane graph (Phase 16)
+
+    func testDivergedHistoryLaysOutBothSidesMeetingAtTheSharedCommit() {
+        let history = RepoHistory(
+            commits: [
+                commit("u1", pushed: false, parents: ["base"]),
+                commit("base", pushed: true, parents: ["root"]),
+                commit("root", pushed: true),
+            ],
+            upstream: "origin/main",
+            upstreamCommit: "x"
+        )
+        let incoming = RepoIncoming(
+            commits: [commit("i1", pushed: true, parents: ["i2"]), commit("i2", pushed: true, parents: ["base"])],
+            totalCount: 2,
+            upstream: "origin/main",
+            upstreamCommit: "i1"
+        )
+        let rows = HistoryPresentation.rows(history, incoming: incoming, behind: 2)
+        let layout = HistoryPresentation.laneLayout(rows, head: "u1")
+        XCTAssertEqual(layout.rows.map(\.id), ["u1", "i1", "i2", "base", "root"], "in the order shown, without the marker")
+        XCTAssertEqual(layout.rows.map(\.column), [0, 1, 1, 0, 0])
+        XCTAssertEqual(layout.rows.map(\.isMain), [true, false, false, true, true])
+        XCTAssertEqual(layout.placement("i1"), GraphLane.Placement(column: 1, columns: 2))
+        XCTAssertNil(layout.placement("x"))
+    }
+
+    func testAMergeSaysSoToVoiceOver() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let merge = Commit(
+            hash: "m", shortHash: "m", subject: "Merge branch 'feature/search'", authorName: "Sam", authorEmail: "",
+            date: now.addingTimeInterval(-5 * 60), parents: ["a", "b"]
+        )
+        XCTAssertEqual(
+            HistoryPresentation.accessibilityLabel(merge, now: now),
+            "Merge branch 'feature/search', merge commit, by Sam, 5 minutes ago"
+        )
+        XCTAssertTrue(IncomingPresentation.rowModel(merge, now: now).accessibilityLabel.hasPrefix(
+            "Merge branch 'feature/search', merge commit, by Sam"
+        ))
     }
 }

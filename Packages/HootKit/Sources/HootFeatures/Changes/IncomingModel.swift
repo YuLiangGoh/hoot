@@ -85,7 +85,7 @@ enum IncomingPresentation {
             authorName: commit.authorName,
             age: HistoryPresentation.age(commit.date, now: now),
             tooltip: "\(commit.subject)\n\(commit.shortHash) · \(commit.authorName) · \(date)",
-            accessibilityLabel: "\(commit.subject), by \(commit.authorName), "
+            accessibilityLabel: "\(commit.subject)\(commit.isMerge ? ", merge commit" : ""), by \(commit.authorName), "
                 + "\(HistoryPresentation.spokenAge(commit.date, now: now)), incoming"
         )
     }

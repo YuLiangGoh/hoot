@@ -1,5 +1,6 @@
 import Foundation
 import HootCore
+import HootDesign
 import HootGit
 
 /// The History tab's data for one repository.
@@ -93,6 +94,20 @@ enum HistoryPresentation {
         return rows
     }
 
+    /// The lane graph for `rows`, in the order they're shown: incoming commits take their own
+    /// lane beside the unpushed ones, and both meet at the commit they share. `head` is the
+    /// checked-out commit, whose first-parent line is drawn in accent.
+    static func laneLayout(_ rows: [HistoryRow], head: String?) -> LaneLayout {
+        let commits = rows.flatMap { row -> [Commit] in
+            switch row {
+            case let .commit(commit): [commit]
+            case let .incoming(incoming, _): incoming.commits
+            case .marker: []
+            }
+        }
+        return LaneLayout(commits.map { LaneLayout.Commit(id: $0.hash, parents: $0.parents) }, mainTip: head)
+    }
+
     /// The line above the list: how the branch stands against its upstream.
     static func summary(_ branch: BranchStatus?) -> String {
         guard let branch else { return "" }
@@ -133,6 +148,9 @@ enum HistoryPresentation {
 
     static func accessibilityLabel(_ commit: Commit, now: Date) -> String {
         var parts = [commit.subject, "by \(commit.authorName)", spokenAge(commit.date, now: now)]
+        if commit.isMerge {
+            parts.insert("merge commit", at: 1)
+        }
         if !commit.isPushed {
             parts.append("not pushed")
         }
