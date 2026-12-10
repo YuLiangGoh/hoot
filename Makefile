@@ -3,9 +3,12 @@
 project:            ## Generate Hoot.xcodeproj from project.yml
 	xcodegen generate
 
-build: project      ## Build the app (unsigned, Debug)
+build: project      ## Build the app (Debug, ad-hoc signed)
 	xcodebuild -project Hoot.xcodeproj -scheme Hoot -configuration Debug -destination 'platform=macOS' \
 		-derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+	@# A linker-only signature (identifier "Hoot", Info.plist not bound) makes macOS refuse notification
+	@# permission outright. No hardened runtime: it would reject Xcode's separate Hoot.debug.dylib.
+	codesign --force --deep --timestamp=none --sign - --entitlements Hoot/Hoot.entitlements build/Build/Products/Debug/Hoot.app
 
 RELEASE_APP = build/Release/Build/Products/Release/Hoot.app
 

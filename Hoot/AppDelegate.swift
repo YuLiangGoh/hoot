@@ -7,18 +7,26 @@ import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var popoverModel: PopoverModel?
-    private var panelHost: PanelMenuBarHost?
+    private(set) var popoverModel: PopoverModel?
+    private(set) var panelHost: PanelMenuBarHost?
     private var hotKey: GlobalHotKey?
-    private var settingsWindow: NSWindow?
+    private(set) var settingsWindow: NSWindow?
     /// Set while Hoot itself closes Settings to rebuild it, so the popover doesn't come back then.
     private var isReplacingSettings = false
     private var galleryWindow: NSWindow?
-    private var settings = AppSettings()
+    private(set) var settings = AppSettings()
     private var loginItem: LoginItem = AppLoginItem()
+    let notifier = UserNotifier()
+    /// A notification clicked before the repositories had loaded (it launched Hoot).
+    var pendingClick: UserNotifier.Click?
     private let updates = UpdateChecker(
         currentVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     )
+
+    func applicationWillFinishLaunching(_: Notification) {
+        notifier.install()
+        notifier.onClick = { [weak self] click in self?.show(click) }
+    }
 
     func applicationDidFinishLaunching(_: Notification) {
         #if DEBUG
@@ -71,7 +79,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return true
         }
         #if DEBUG
-            if arguments.contains("-HootDesignGallery") || arguments.contains("-HootOpenSettingsOnLaunch") {
+            // -HootDemoNewCommits checks notifications, which never come while the popover is open.
+            if arguments.contains("-HootDesignGallery") || arguments.contains("-HootOpenSettingsOnLaunch")
+                || arguments.contains("-HootDemoNewCommits")
+            {
                 return false
             }
         #endif
@@ -105,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func makeModel(_ store: RepositoryStore?) -> PopoverModel {
         store?.autoFetchInterval = settings.autoFetchInterval
         store?.refreshesOnFileChange = settings.refreshesOnFileChange
+        store?.onBackgroundFetch = { [weak self] results in self?.backgroundFetched(results) }
         var launcher = AppLauncher.system
         launcher.preferredEditorID = { [settings] in settings.editorID }
         return PopoverModel(store: store, launcher: launcher)
@@ -131,6 +143,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             useGit()
         case .updates:
             updates.setAutomaticChecks(checksForUpdatesAutomatically)
+        case .notifications:
+            break // read when a background fetch finishes
         }
     }
 
@@ -198,6 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         #endif
         await store.start()
+        showPendingClick()
     }
 
     #if DEBUG
@@ -217,6 +232,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await demoStore.start()
             for item in demoStore.items where failingFetches.contains(item.repository.displayName) {
                 try? await demoStore.fetch(item.id)
+            }
+            showPendingClick()
+            // `-HootDemoNewCommits 1|2`: teammates push, then a background fetch runs, so the
+            // notification path can be checked by hand (Phase 17).
+            let newCommits = UserDefaults.standard.integer(forKey: "HootDemoNewCommits")
+            if newCommits > 0 {
+                try? await Task.sleep(for: .seconds(3))
+                try? await DemoWorkspace.pushTeammateCommits(count: newCommits, runner: runner)
+                await demoStore.fetchAllInBackgroundNow()
             }
         }
 
@@ -251,7 +275,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func showSettings() {
         panelHost?.close()
         if settingsWindow == nil, let popoverModel {
-            let window = SettingsWindow.make(model: popoverModel, settings: settings, loginItem: loginItem, updates: updates)
+            let window = SettingsWindow.make(
+                model: popoverModel,
+                settings: settings,
+                loginItem: loginItem,
+                updates: updates,
+                notifications: notifier
+            )
             // Settings opens from the popover, so closing it goes back there.
             NotificationCenter.default.addObserver(
                 forName: NSWindow.willCloseNotification, object: window, queue: .main

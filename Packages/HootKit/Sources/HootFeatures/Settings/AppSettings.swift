@@ -66,7 +66,7 @@ public struct HotKey: Equatable, Sendable, Codable {
 @Observable
 public final class AppSettings {
     public enum Change: Sendable {
-        case appearance, transparency, menuBar, autoFetch, fileWatching, gitPath, editor, hotKey, updates
+        case appearance, transparency, menuBar, autoFetch, fileWatching, gitPath, editor, hotKey, updates, notifications
     }
 
     public var appearance: AppearanceMode {
@@ -120,6 +120,11 @@ public final class AppSettings {
         didSet { save(checksForUpdates, Keys.updates, .updates) }
     }
 
+    /// Notify about new commits on remotes after a background fetch (Phase 17). Off by default.
+    public var notifiesAboutNewCommits: Bool {
+        didSet { save(notifiesAboutNewCommits, Keys.notifications, .notifications) }
+    }
+
     /// `nil` when cleared: no shortcut.
     public var hotKey: HotKey? {
         didSet {
@@ -155,6 +160,7 @@ public final class AppSettings {
         static let editor = "editor"
         static let hotKey = "hotKey"
         static let updates = "checkForUpdates"
+        static let notifications = "notifyAboutNewCommits"
     }
 
     public init(defaults: UserDefaults = .standard) {
@@ -171,6 +177,7 @@ public final class AppSettings {
         gitPath = defaults.string(forKey: Keys.gitPath).flatMap { $0.isEmpty ? nil : $0 }
         editorID = defaults.string(forKey: Keys.editor)
         checksForUpdates = defaults.object(forKey: Keys.updates) == nil ? true : defaults.bool(forKey: Keys.updates)
+        notifiesAboutNewCommits = defaults.bool(forKey: Keys.notifications)
         if let data = defaults.data(forKey: Keys.hotKey) {
             // Saved empty when cleared.
             hotKey = data.isEmpty ? nil : (try? JSONDecoder().decode(HotKey.self, from: data)) ?? .standard

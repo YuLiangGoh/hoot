@@ -56,6 +56,17 @@ struct GroupEditor: View {
                     }
                 }
                 GridRow {
+                    Text("Notify about new commits")
+                    picker(
+                        \.notifiesAboutNewCommits,
+                        default: settings.notifiesAboutNewCommits ? "On" : "Off",
+                        id: "group-notifications"
+                    ) {
+                        Text("On").tag(Bool?.some(true))
+                        Text("Off").tag(Bool?.some(false))
+                    }
+                }
+                GridRow {
                     Text("Open in")
                     picker(\.editorID, default: model.launcher.editor?.name ?? "None found", id: "group-editor") {
                         ForEach(model.launcher.installedEditors) { editor in

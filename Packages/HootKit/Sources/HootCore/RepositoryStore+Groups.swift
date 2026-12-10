@@ -106,6 +106,11 @@ public extension RepositoryStore {
         group(of: repositoryID)?.settings.refreshesOnFileChange ?? refreshesOnFileChange
     }
 
+    /// The repository's group's choice about new-commit notifications; `nil` follows the app-wide setting.
+    func notifiesAboutNewCommits(for repositoryID: UUID) -> Bool? {
+        group(of: repositoryID)?.settings.notifiesAboutNewCommits
+    }
+
     /// The editor for Open in… chosen for the repository's group, if any.
     func editorID(for repositoryID: UUID) -> String? {
         group(of: repositoryID)?.settings.editorID

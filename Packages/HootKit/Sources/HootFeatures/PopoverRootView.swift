@@ -153,7 +153,13 @@ public struct PopoverRootView: View {
             model.closeCommitIfHidden()
             model.closeStashIfHidden()
         }
-        .onChange(of: model.openCount, initial: true) { focusSearch() }
+        .onChange(of: model.openCount, initial: true) {
+            if let target = model.takeFocusOnOpen() {
+                Task { @MainActor in focus = target }
+            } else {
+                focusSearch()
+            }
+        }
         .onChange(of: model.searchFocusRequests) { focusSearch() }
         // The first repositories can arrive after the popover opened; search is focused once it exists.
         .onChange(of: showsTools) { _, shows in

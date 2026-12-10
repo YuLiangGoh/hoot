@@ -110,6 +110,8 @@ public final class PopoverModel {
     public internal(set) var openCount = 0
     /// Incremented by ⌘F.
     public internal(set) var searchFocusRequests = 0
+    /// Where focus goes when the popover next opens, instead of search (a notification's click).
+    @ObservationIgnored var focusOnOpen: PopoverFocus?
 
     @ObservationIgnored public weak var host: PopoverHost?
     @ObservationIgnored public let launcher: AppLauncher

@@ -16,10 +16,18 @@ public enum SettingsWindow {
         model: PopoverModel,
         settings: AppSettings,
         loginItem: LoginItem,
-        updates: UpdateChecker
+        updates: UpdateChecker,
+        notifications: NotificationPermissions
     ) -> NSWindow {
+        let general = GeneralPane(
+            model: model,
+            settings: settings,
+            loginItem: loginItem,
+            updates: updates,
+            notifications: notifications
+        )
         let tabs = SettingsTabsController(panes: [
-            pane("General", "gearshape", GeneralPane(model: model, settings: settings, loginItem: loginItem, updates: updates)),
+            pane("General", "gearshape", general),
             pane("Appearance", "circle.lefthalf.filled", AppearancePane(settings: settings)),
             pane("Repositories", "folder", RepositoriesPane(model: model, settings: settings), scrolls: true),
             pane("Git & Refresh", "arrow.triangle.2.circlepath", GitRefreshPane(model: model, settings: settings)),

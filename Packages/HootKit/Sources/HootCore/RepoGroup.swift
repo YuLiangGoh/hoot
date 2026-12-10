@@ -36,15 +36,19 @@ public struct GroupSettings: Codable, Sendable, Equatable {
     public var refreshesOnFileChange: Bool?
     /// Bundle identifier of the editor for Open in…; resolved by the app.
     public var editorID: String?
+    /// Notify about new commits on remotes (Phase 17).
+    public var notifiesAboutNewCommits: Bool?
 
     public init(
         autoFetchInterval: AutoFetchInterval? = nil,
         refreshesOnFileChange: Bool? = nil,
-        editorID: String? = nil
+        editorID: String? = nil,
+        notifiesAboutNewCommits: Bool? = nil
     ) {
         self.autoFetchInterval = autoFetchInterval
         self.refreshesOnFileChange = refreshesOnFileChange
         self.editorID = editorID
+        self.notifiesAboutNewCommits = notifiesAboutNewCommits
     }
 
     public var isDefault: Bool {

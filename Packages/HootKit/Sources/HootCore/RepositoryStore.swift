@@ -29,6 +29,10 @@ public final class RepositoryStore {
         }
     }
 
+    /// Called after each round of background fetches (never for one you started) with every
+    /// fetched repository's incoming count before and after, for notifications (Phase 17).
+    @ObservationIgnored public var onBackgroundFetch: (@MainActor ([FetchedBehind]) -> Void)?
+
     public private(set) var isRefreshingAll = false
     /// Set when the repository list couldn't be saved.
     public private(set) var saveError: String?
@@ -301,21 +305,7 @@ public final class RepositoryStore {
         for case let (interval?, ids) in byInterval {
             due += AutoFetchPlanner.due(ids, lastFetched: lastFetched, startedAt: startedAt, now: now(), interval: interval)
         }
-        await fetchLimited(due)
-    }
-
-    /// Fetches `ids`, at most 4 at a time, top of the list first. Failures are recorded on each row.
-    private func fetchLimited(_ ids: [UUID]) async {
-        let rank = Dictionary(uniqueKeysWithValues: displayOrder.enumerated().map { ($1, $0) })
-        let ordered = ids.sorted { rank[$0, default: .max] < rank[$1, default: .max] }
-        await withTaskGroup(of: Void.self) { group in
-            for (index, id) in ordered.enumerated() {
-                if index >= 4 {
-                    await group.next()
-                }
-                group.addTask { try? await self.fetch(id) }
-            }
-        }
+        await fetchInBackground(due)
     }
 
     // MARK: - Helpers

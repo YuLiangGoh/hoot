@@ -3,13 +3,14 @@ import HootCore
 import HootDesign
 import SwiftUI
 
-/// Settings → General (spec 9.1): launch at login, the menu bar item, the shortcut, the editor, and
-/// the version with its update check.
+/// Settings → General (spec 9.1): launch at login, the menu bar item, the shortcut, the editor,
+/// notifications, and the version with its update check.
 struct GeneralPane: View {
     let model: PopoverModel
     @Bindable var settings: AppSettings
     let loginItem: LoginItem
     let updates: UpdateChecker
+    let notifications: NotificationPermissions
     @State private var loginStatus: LoginItemStatus = .disabled
     @State private var loginError: String?
 
@@ -58,6 +59,7 @@ struct GeneralPane: View {
             Section("Open in") {
                 EditorPicker(model: model, settings: settings)
             }
+            NotificationsSection(settings: settings, permissions: notifications)
             UpdatesSection(settings: settings, updates: updates)
         }
         .formStyle(.grouped)
@@ -74,6 +76,53 @@ struct GeneralPane: View {
                 : "macOS didn’t remove Hoot from Login Items: \(error.localizedDescription)"
         }
         loginStatus = loginItem.status
+    }
+}
+
+/// "Notify about new commits on remotes" (Phase 17), off by default. Turning it on asks macOS for
+/// permission; if macOS says no, it turns back off and says where to allow it.
+struct NotificationsSection: View {
+    @Bindable var settings: AppSettings
+    let permissions: NotificationPermissions
+    @State private var isBlocked = false
+
+    var body: some View {
+        Section {
+            Toggle(
+                "Notify about new commits on remotes",
+                isOn: Binding(get: { settings.notifiesAboutNewCommits }, set: { set($0) })
+            )
+            .accessibilityIdentifier("notify-new-commits")
+            if isBlocked {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Notifications for Hoot are off in macOS. Allow them in System Settings, then turn this on.")
+                        .foregroundStyle(HootColor.warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("notifications-blocked")
+                    Spacer()
+                    Button("Open Notification Settings…") { permissions.openSystemSettings() }
+                        .accessibilityIdentifier("open-notification-settings")
+                }
+            }
+        } header: {
+            Text("Notifications")
+        } footer: {
+            Text("""
+            When a background fetch finds commits you haven’t pulled. Not while Hoot is open. A group can \
+            turn this on or off for its repositories in Repositories.
+            """)
+            .foregroundStyle(HootColor.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .task { await check() }
+    }
+
+    private func set(_ isOn: Bool) {
+        Task { isBlocked = await settings.setNotifiesAboutNewCommits(isOn, permissions: permissions) }
+    }
+
+    private func check() async {
+        isBlocked = await settings.notificationsBlocked(permissions: permissions)
     }
 }
 

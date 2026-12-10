@@ -26,6 +26,23 @@
             case groups
         }
 
+        /// For checking notifications by hand (`-HootDemoNewCommits <count>`, Phase 17): teammates push
+        /// one commit each to the first `count` of `mixed`'s web-frontend and mobile-app remotes.
+        public static func pushTeammateCommits(count: Int, runner: GitRunner) async throws {
+            let base = FileManager.default.temporaryDirectory
+                .appendingPathComponent("HootDemo-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
+            let builder = Builder(base: base, runner: runner)
+            let targets = [("web-frontend", "feat/login-redesign"), ("mobile-app", "release/2.4")].prefix(count)
+            for (name, branch) in targets {
+                try await builder.teammateCommit(
+                    name,
+                    branch: branch,
+                    path: "news-\(UUID().uuidString.prefix(6)).txt",
+                    content: "new\n"
+                )
+            }
+        }
+
         /// An empty `HootDemo-<pid>` folder, after removing those of earlier runs.
         private static func freshFolder() throws -> URL {
             removeLeftovers()

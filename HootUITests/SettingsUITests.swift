@@ -210,6 +210,18 @@ final class SettingsUITests: XCTestCase {
         attach(window, "settings-general-updates")
     }
 
+    /// Phase 17: "Notify about new commits on remotes" is in General and off by default. (Turning it
+    /// on asks macOS, so it's covered by `NotificationsTests` with a stand-in and checked by hand.)
+    func testGeneralShowsNotificationsOffByDefault() {
+        launch()
+        openSettings("General")
+        let toggle = element("notify-new-commits")
+        XCTAssertTrue(toggle.waitForExistence(timeout: 3))
+        XCTAssertEqual(toggle.value as? Int, 0)
+        XCTAssertFalse(element("notifications-blocked").exists)
+        attach(window, "settings-general-notifications")
+    }
+
     func testGeneralOptions() {
         launch()
         openSettings("General")
