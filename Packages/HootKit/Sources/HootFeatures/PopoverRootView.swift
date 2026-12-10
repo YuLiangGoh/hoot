@@ -1,3 +1,4 @@
+import AppKit
 import HootCore
 import HootDesign
 import SwiftUI
@@ -67,6 +68,10 @@ public struct PopoverRootView: View {
                 .onChange(of: model.searchText) { proxy.scrollTo(Self.listTop, anchor: .top) }
                 .onChange(of: model.filter) { proxy.scrollTo(Self.listTop, anchor: .top) }
                 .onChange(of: focus) { _, newValue in
+                    // Scrolling the focused row out of the lazy list tears it down, and SwiftUI moves
+                    // focus to a row still on screen. Scrolling to that row would pull the list back
+                    // against the scroll, a few rows at a time.
+                    guard NSApp.currentEvent?.type != .scrollWheel else { return }
                     switch newValue {
                     case let .row(id)?: proxy.scrollTo(id)
                     case let .file(id, path)?: proxy.scrollTo(PopoverFocus.file(id, path))
