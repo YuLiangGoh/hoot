@@ -75,11 +75,10 @@ public struct LaneLayout: Equatable, Sendable {
     ///     the first commit.
     public init(_ commits: [Commit], mainTip: String? = nil, maxColumns: Int = LaneLayout.maxColumns) {
         let maxColumns = max(1, maxColumns)
-        var unfolded = Self.layOut(commits, main: Self.firstParentLine(of: mainTip ?? commits.first?.id, in: commits))
-        let widest = unfolded.reduce(0) { widest, row in
-            row.lines.reduce(max(widest, row.column)) { max($0, $1.from, $1.into) }
-        }
-        let needed = commits.isEmpty ? 0 : widest + 1
+        var builder = Builder(mainTip: mainTip)
+        builder.append(contentsOf: commits)
+        var unfolded = builder.rows
+        let needed = builder.columns
         isFolded = needed > maxColumns
         columns = min(needed, maxColumns)
         if isFolded {
@@ -98,49 +97,51 @@ public struct LaneLayout: Equatable, Sendable {
 
     // MARK: - Layout
 
-    private struct Lane {
-        var hash: String
-        var isMain: Bool
-    }
-
-    /// A line whose end isn't known until the next row's node is placed.
-    private struct OpenLine {
-        var from: Int
-        var lane: Int
-        var startsAtNode: Bool
-        var isMain: Bool
-        var hash: String
-
-        func closed(next id: String?, column: Int) -> Line {
-            let ends = hash == id
-            return Line(from: from, into: ends ? column : lane, startsAtNode: startsAtNode, endsAtNode: ends, isMain: isMain)
+    /// Lays commits out as they arrive, a page at a time, for histories too long to load at once
+    /// (the full graph window). Appending pages gives the same rows as laying the whole list out
+    /// in one go. Nothing is folded: every lane is kept.
+    public struct Builder: Sendable {
+        /// Every row so far. The last row's lines run off the bottom until the next commit arrives.
+        public var rows: [Row] {
+            guard var last = pending else { return complete }
+            last.lines = open.map { $0.closed(next: nil, column: 0) }
+            return complete + [last]
         }
-    }
 
-    /// The commits reached from `tip` by first parents, within the list.
-    private static func firstParentLine(of tip: String?, in commits: [Commit]) -> Set<String> {
-        var parents: [String: String?] = [:]
-        for commit in commits where parents[commit.id] == nil {
-            parents[commit.id] = commit.parents.first
+        /// Lanes needed so far.
+        public private(set) var columns = 0
+
+        private var complete: [Row] = []
+        private var pending: Row?
+        private var lanes: [Lane?] = []
+        private var open: [OpenLine] = []
+        /// The next commit on the checked-out branch's first-parent line; `nil` once it leaves the list.
+        private var nextMain: String?
+        private var waitsForTip: Bool
+
+        /// - Parameter mainTip: The checked-out commit; defaults to the first commit appended.
+        public init(mainTip: String? = nil) {
+            nextMain = mainTip
+            waitsForTip = mainTip == nil
         }
-        var line = Set<String>()
-        var next = tip
-        while let id = next, let parent = parents[id], line.insert(id).inserted {
-            next = parent
+
+        public mutating func append(contentsOf commits: some Sequence<Commit>) {
+            for commit in commits {
+                append(commit)
+            }
         }
-        return line
-    }
 
-    private static func layOut(_ commits: [Commit], main: Set<String>) -> [Row] {
-        var lanes: [Lane?] = []
-        var rows: [Row] = []
-        var open: [OpenLine] = []
-
-        for commit in commits {
+        /// Commits must come newest first, children before parents.
+        public mutating func append(_ commit: Commit) {
+            if waitsForTip {
+                nextMain = commit.id
+                waitsForTip = false
+            }
             let expecting = lanes.indices.filter { lanes[$0]?.hash == commit.id }
-            let column = expecting.first ?? firstFree(in: lanes, from: 0)
-            if let last = rows.indices.last {
-                rows[last].lines = open.map { $0.closed(next: commit.id, column: column) }
+            let column = expecting.first ?? LaneLayout.firstFree(in: lanes, from: 0)
+            if var last = pending {
+                last.lines = open.map { $0.closed(next: commit.id, column: column) }
+                complete.append(last)
             }
             for lane in expecting {
                 lanes[lane] = nil
@@ -154,32 +155,44 @@ public struct LaneLayout: Equatable, Sendable {
                 lanes[index].map { OpenLine(from: index, lane: index, startsAtNode: false, isMain: $0.isMain, hash: $0.hash) }
             }
 
-            let isMain = main.contains(commit.id)
+            let isMain = nextMain == commit.id
             var parents: [String] = []
             for parent in commit.parents where !parents.contains(parent) {
                 parents.append(parent)
             }
+            if isMain {
+                nextMain = parents.first
+            }
             for (position, parent) in parents.enumerated() {
                 let edgeIsMain = isMain && position == 0
-                let lane = place(parent, position: position, below: column, isMain: edgeIsMain, in: &lanes)
+                let lane = LaneLayout.place(parent, position: position, below: column, isMain: edgeIsMain, in: &lanes)
                 open.append(OpenLine(from: column, lane: lane, startsAtNode: true, isMain: edgeIsMain, hash: parent))
             }
             while lanes.last.map({ $0 == nil }) == true {
                 lanes.removeLast()
             }
-            rows.append(Row(
-                id: commit.id,
-                column: column,
-                isMain: isMain,
-                isMerge: parents.count > 1,
-                isFolded: false,
-                lines: []
-            ))
+            columns = open.reduce(max(columns, column + 1)) { max($0, $1.from + 1, $1.lane + 1) }
+            pending = Row(id: commit.id, column: column, isMain: isMain, isMerge: parents.count > 1, isFolded: false, lines: [])
         }
-        if let last = rows.indices.last {
-            rows[last].lines = open.map { $0.closed(next: nil, column: 0) }
+    }
+
+    private struct Lane: Sendable {
+        var hash: String
+        var isMain: Bool
+    }
+
+    /// A line whose end isn't known until the next row's node is placed.
+    private struct OpenLine: Sendable {
+        var from: Int
+        var lane: Int
+        var startsAtNode: Bool
+        var isMain: Bool
+        var hash: String
+
+        func closed(next id: String?, column: Int) -> Line {
+            let ends = hash == id
+            return Line(from: from, into: ends ? column : lane, startsAtNode: startsAtNode, endsAtNode: ends, isMain: isMain)
         }
-        return rows
     }
 
     /// The lane the line from a node at `column` to its parent at `position` runs in.

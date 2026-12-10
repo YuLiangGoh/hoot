@@ -164,6 +164,36 @@ final class LaneLayoutTests: XCTestCase {
         XCTAssertNil(LaneLayout(input).row("zz"))
     }
 
+    /// The full graph window lays out pages as they load; the result must be the same as all at once.
+    func testBuildingInPagesMatchesLayingOutAtOnce() {
+        let cases: [(commits: [LaneLayout.Commit], tip: String?)] = [
+            (commits("m<b f", "f<a", "b<a", "a"), nil),
+            (commits("o<a b c d e f", "f<r", "e<r", "d<r", "c<r", "b<r", "a<r", "r"), nil),
+            (commits("u1<u2", "u2<base", "i1<i2", "i2<base", "base<a", "a"), "u1"),
+            (commits("i1<i2", "i2<head", "head<a", "a"), "head"),
+            (commits("m<b f", "f<f0", "b<a"), nil),
+            (commits("a2<a1", "b2<b1", "a1", "b1"), nil),
+        ]
+        for (input, tip) in cases {
+            let whole = LaneLayout(input, mainTip: tip, maxColumns: .max)
+            for pageSize in 1 ... 3 {
+                var builder = LaneLayout.Builder(mainTip: tip)
+                var partial: [[LaneLayout.Row]] = []
+                for start in stride(from: 0, to: input.count, by: pageSize) {
+                    builder.append(contentsOf: input[start ..< min(start + pageSize, input.count)])
+                    partial.append(builder.rows)
+                }
+                XCTAssertEqual(builder.rows, whole.rows, "\(input.map(\.id)) in pages of \(pageSize)")
+                XCTAssertEqual(builder.columns, whole.columns)
+                // Rows already complete never change when a later page arrives (only the last one does).
+                for (earlier, later) in zip(partial, partial.dropFirst()) {
+                    XCTAssertEqual(Array(earlier.dropLast()), Array(later.prefix(earlier.count - 1)))
+                }
+            }
+        }
+        XCTAssertEqual(LaneLayout.Builder().rows, [])
+    }
+
     func testTwentyCommitsLayOutInUnderAMillisecond() {
         // A busy history: merges every third commit.
         var input: [LaneLayout.Commit] = []
