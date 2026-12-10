@@ -10,5 +10,21 @@ struct HootApp: App {
         Settings {
             EmptyView()
         }
+        .commands {
+            // When a graph window is open Hoot switches to `.regular` and exposes its top menu bar.
+            // Rebind Settings… (⌘,) to our AppKit Settings window and provide File → Close Window (⌘W).
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") {
+                    appDelegate.showSettings()
+                }
+                .keyboardShortcut(",", modifiers: .command)
+            }
+            CommandGroup(replacing: .saveItem) {
+                Button("Close Window") {
+                    NSApp.keyWindow?.performClose(nil)
+                }
+                .keyboardShortcut("w", modifiers: .command)
+            }
+        }
     }
 }

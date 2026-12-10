@@ -86,6 +86,16 @@ struct CommitPanelView: View {
                         InlineFeedback(.error, title: copy.title, message: copy.message, details: error.technicalDetails)
                             .accessibilityIdentifier("revert-error")
                     }
+                    HStack {
+                        Spacer()
+                        Button("Show in Graph") {
+                            model.openGraph(open.repositoryID, selecting: open.hash)
+                        }
+                        .buttonStyle(.plain)
+                        .font(HootType.label.font)
+                        .foregroundStyle(HootColor.accentText)
+                        .accessibilityIdentifier("show-in-graph")
+                    }
                 }
             )
             // Another commit starts at the top.

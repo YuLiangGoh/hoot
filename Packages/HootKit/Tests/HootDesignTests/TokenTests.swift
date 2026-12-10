@@ -46,6 +46,17 @@ final class ContrastTests: XCTestCase {
         }
     }
 
+    func testGraphLaneColoursMeetMarkContrast() {
+        let lanes = [
+            HootPalette.graphLane1, HootPalette.graphLane2, HootPalette.graphLane3,
+            HootPalette.graphLane4, HootPalette.graphLane5, HootPalette.graphLane6,
+        ]
+        for lane in lanes {
+            assertContrast(lane, on: HootPalette.background, atLeast: 3.0)
+            assertContrast(lane, on: HootPalette.surface, atLeast: 3.0)
+        }
+    }
+
     /// The popover is glass: the desktop shows through its tint, so what text sits on depends on
     /// what's behind it. In Light the worst case is a dark window behind the popover; in Dark, a
     /// bright one. The backdrops are the blurred glass as measured on macOS 26 with a dark editor
@@ -189,7 +200,7 @@ final class TokenGenerationTests: XCTestCase {
     }
 
     func testEveryColourTokenIsListed() {
-        XCTAssertEqual(HootPalette.all.count, 36)
+        XCTAssertEqual(HootPalette.all.count, 42)
         XCTAssertEqual(Set(HootPalette.all.map(\.name)).count, HootPalette.all.count)
     }
 }

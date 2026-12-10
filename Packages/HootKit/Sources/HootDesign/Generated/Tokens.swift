@@ -277,6 +277,54 @@ public enum HootPalette {
         highContrastLight: RGBA(42, 102, 201, 0.14),
         highContrastDark: RGBA(122, 169, 245, 0.16)
     )
+    /// Full graph window lane colour 1 (blue). Graphical contrast >= 3:1 on background and surface in both themes.
+    public static let graphLane1 = HootColorToken(
+        name: "graph-lane-1",
+        light: RGBA(42, 102, 201, 1),
+        dark: RGBA(91, 147, 238, 1),
+        highContrastLight: RGBA(42, 102, 201, 1),
+        highContrastDark: RGBA(91, 147, 238, 1)
+    )
+    /// Full graph window lane colour 2 (teal). Graphical contrast >= 3:1 on background and surface in both themes.
+    public static let graphLane2 = HootColorToken(
+        name: "graph-lane-2",
+        light: RGBA(14, 116, 138, 1),
+        dark: RGBA(78, 194, 218, 1),
+        highContrastLight: RGBA(14, 116, 138, 1),
+        highContrastDark: RGBA(78, 194, 218, 1)
+    )
+    /// Full graph window lane colour 3 (green). Graphical contrast >= 3:1 on background and surface in both themes.
+    public static let graphLane3 = HootColorToken(
+        name: "graph-lane-3",
+        light: RGBA(31, 122, 58, 1),
+        dark: RGBA(86, 199, 118, 1),
+        highContrastLight: RGBA(31, 122, 58, 1),
+        highContrastDark: RGBA(86, 199, 118, 1)
+    )
+    /// Full graph window lane colour 4 (amber). Graphical contrast >= 3:1 on background and surface in both themes.
+    public static let graphLane4 = HootColorToken(
+        name: "graph-lane-4",
+        light: RGBA(166, 83, 0, 1),
+        dark: RGBA(235, 161, 56, 1),
+        highContrastLight: RGBA(166, 83, 0, 1),
+        highContrastDark: RGBA(235, 161, 56, 1)
+    )
+    /// Full graph window lane colour 5 (purple). Graphical contrast >= 3:1 on background and surface in both themes.
+    public static let graphLane5 = HootColorToken(
+        name: "graph-lane-5",
+        light: RGBA(120, 67, 184, 1),
+        dark: RGBA(180, 136, 235, 1),
+        highContrastLight: RGBA(120, 67, 184, 1),
+        highContrastDark: RGBA(180, 136, 235, 1)
+    )
+    /// Full graph window lane colour 6 (rose). Graphical contrast >= 3:1 on background and surface in both themes.
+    public static let graphLane6 = HootColorToken(
+        name: "graph-lane-6",
+        light: RGBA(179, 53, 96, 1),
+        dark: RGBA(235, 122, 161, 1),
+        highContrastLight: RGBA(179, 53, 96, 1),
+        highContrastDark: RGBA(235, 122, 161, 1)
+    )
     /// Disabled labels and glyphs (exempt from contrast minimums; never the only cue).
     public static let disabled = HootColorToken(
         name: "disabled",
@@ -328,6 +376,12 @@ public enum HootPalette {
         diffRemovedFill,
         diffGutterText,
         diffHunkFill,
+        graphLane1,
+        graphLane2,
+        graphLane3,
+        graphLane4,
+        graphLane5,
+        graphLane6,
         disabled,
         disabledFill,
     ]
@@ -402,6 +456,18 @@ public extension HootColor {
     static let diffGutterText = HootPalette.diffGutterText.color
     /// The band behind a hunk header, diff-gutter-text on it.
     static let diffHunkFill = HootPalette.diffHunkFill.color
+    /// Full graph window lane colour 1 (blue). Graphical contrast >= 3:1 on background and surface in both themes.
+    static let graphLane1 = HootPalette.graphLane1.color
+    /// Full graph window lane colour 2 (teal). Graphical contrast >= 3:1 on background and surface in both themes.
+    static let graphLane2 = HootPalette.graphLane2.color
+    /// Full graph window lane colour 3 (green). Graphical contrast >= 3:1 on background and surface in both themes.
+    static let graphLane3 = HootPalette.graphLane3.color
+    /// Full graph window lane colour 4 (amber). Graphical contrast >= 3:1 on background and surface in both themes.
+    static let graphLane4 = HootPalette.graphLane4.color
+    /// Full graph window lane colour 5 (purple). Graphical contrast >= 3:1 on background and surface in both themes.
+    static let graphLane5 = HootPalette.graphLane5.color
+    /// Full graph window lane colour 6 (rose). Graphical contrast >= 3:1 on background and surface in both themes.
+    static let graphLane6 = HootPalette.graphLane6.color
     /// Disabled labels and glyphs (exempt from contrast minimums; never the only cue).
     static let disabled = HootPalette.disabled.color
     /// Disabled button fill, including a disabled primary.

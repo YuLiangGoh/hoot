@@ -24,6 +24,8 @@
             case stress
             /// `mixed` in groups (Phase 10): Work, Personal (collapsed), and the rest ungrouped.
             case groups
+            /// Full graph window demo (Phase 19): 20,000 commits, branches, tags, merges and an octopus merge.
+            case graph
         }
 
         /// For checking notifications by hand (`-HootDemoNewCommits <count>`, Phase 17): teammates push
@@ -119,6 +121,8 @@
                 failingFetches = ["billing-service"]
             case .stress:
                 repositories = try await builder.stressRepositories()
+            case .graph:
+                repositories = try await makeGraph(builder: builder)
             }
             try save(repositories, scenario: scenario, to: persistence)
             return (persistence, failingFetches)

@@ -13,6 +13,7 @@ final class PanelMenuBarHost: NSObject {
     private(set) var model: PopoverModel
     private let settings: AppSettings
     private let onOpenSettings: () -> Void
+    private let onOpenGraph: (UUID, String?) -> Void
     private let owlMenu: OwlMenu
     private let statusItem: NSStatusItem
     let panel: PopoverPanel
@@ -30,11 +31,18 @@ final class PanelMenuBarHost: NSObject {
     private var animationTimer: Timer?
     private var animatingActivity: OwlActivity?
 
-    init(model: PopoverModel, settings: AppSettings, updates: UpdateChecker, onOpenSettings: @escaping () -> Void) {
+    init(
+        model: PopoverModel,
+        settings: AppSettings,
+        updates: UpdateChecker,
+        onOpenSettings: @escaping () -> Void,
+        onOpenGraph: @escaping (UUID, String?) -> Void = { _, _ in }
+    ) {
         self.model = model
         self.settings = settings
         owlMenu = OwlMenu(updates: updates, onOpenSettings: onOpenSettings)
         self.onOpenSettings = onOpenSettings
+        self.onOpenGraph = onOpenGraph
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         panel = PopoverPanel()
         super.init()
@@ -244,6 +252,10 @@ final class PanelMenuBarHost: NSObject {
 extension PanelMenuBarHost: PopoverHost {
     func openSettings() {
         onOpenSettings()
+    }
+
+    func openGraph(for repositoryID: UUID, selecting commitHash: String?) {
+        onOpenGraph(repositoryID, commitHash)
     }
 
     func chooseFolder(title: String, prompt: String, message: String) async -> URL? {

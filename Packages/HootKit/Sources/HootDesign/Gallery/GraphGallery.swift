@@ -65,6 +65,8 @@ struct GraphGallery: View {
             ])
             Caption("Diverged: incoming commits in their own lane, meeting at the shared commit")
             DivergedCase()
+            Caption("Full graph window: unfolded coloured lanes and ref badges")
+            FullGraphWindowCase()
         }
     }
 }
@@ -232,5 +234,54 @@ private struct GalleryCommitRow: View {
         .padding(.horizontal, HootSpace.s6)
         .padding(.vertical, HootSpace.s4)
         .background(style == .unpushed ? HootColor.accentFill : .clear, in: RoundedRectangle(cornerRadius: HootRadius.xs))
+    }
+}
+
+/// Preview of the full graph window's unfolded coloured lanes and ref badges (Phase 19).
+private struct FullGraphWindowCase: View {
+    private let commits = [
+        GalleryCommit("o<a b c", "Merge branches ‘docs’, ‘lint’ and ‘ci’", .pushed),
+        GalleryCommit("c<r", "Run tests on Linux too", .pushed),
+        GalleryCommit("b<r", "Enable strict lint", .pushed),
+        GalleryCommit("a<r", "Document the release process", .pushed),
+        GalleryCommit("r<z", "Cut 0.9.0", .pushed),
+    ]
+
+    var body: some View {
+        var builder = LaneLayout.Builder(mainTip: "o")
+        builder.append(contentsOf: commits.map { LaneLayout.Commit(id: $0.id, parents: $0.parents) })
+        let rows = builder.rows
+        let columns = max(builder.columns, 1)
+
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(commits.enumerated()), id: \.element.id) { index, commit in
+                let row = rows[index]
+                let incoming = index > 0 ? rows[index - 1].lines : []
+                HStack(spacing: HootSpace.s6) {
+                    FullGraphLaneCell(
+                        row: row,
+                        incomingLines: incoming,
+                        columns: columns,
+                        isHead: index == 0,
+                        isSelected: index == 0
+                    )
+                    if index == 0 {
+                        GraphRefBadge(name: "main", style: .head)
+                        GraphRefBadge(name: "origin/main", style: .remoteBranch)
+                    } else if index == 4 {
+                        GraphRefBadge(name: "v0.9.0", style: .tag)
+                    }
+                    Text(commit.subject)
+                        .font(HootType.path.font)
+                        .foregroundStyle(HootColor.textPrimary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, HootSpace.s6)
+                .background(index == 0 ? HootColor.accentFill : Color.clear)
+            }
+        }
+        .padding(.vertical, HootSpace.s4)
+        .background(HootColor.background, in: RoundedRectangle(cornerRadius: HootRadius.sm))
     }
 }

@@ -271,6 +271,11 @@ private struct RepoContextMenu: View {
         Button(item.snapshot.ahead > 0 ? "Push \(item.snapshot.ahead)" : "Push", systemImage: "arrow.up") { model.push(id) }
             .disabled(!menu.canPush)
         Divider()
+        Button("Open Full Graph", systemImage: "point.3.filled.connected.trianglepath.dotted") {
+            model.openGraph(id)
+        }
+        .disabled(menu.isUnavailable)
+        Divider()
         ForEach(model.launcher.openInApps(preferring: model.store?.editorID(for: item.id))) { app in
             Button("Open in \(app.name)", systemImage: app.systemImage) { model.open(id, in: app) }
                 .disabled(menu.isUnavailable)

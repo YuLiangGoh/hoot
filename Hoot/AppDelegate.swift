@@ -14,6 +14,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Set while Hoot itself closes Settings to rebuild it, so the popover doesn't come back then.
     private var isReplacingSettings = false
     private var galleryWindow: NSWindow?
+    /// Open full graph windows, one per repository (Phase 19).
+    var graphWindows: [UUID: (window: NSWindow, model: GraphModel)] = [:]
+    var settingsDefaults: UserDefaults = .standard
     private(set) var settings = AppSettings()
     private var loginItem: LoginItem = AppLoginItem()
     let notifier = UserNotifier()
@@ -37,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                let defaults = UserDefaults(suiteName: suite)
             {
                 defaults.removePersistentDomain(forName: suite)
+                settingsDefaults = defaults
                 settings = AppSettings(defaults: defaults)
                 loginItem = InMemoryLoginItem()
             }
@@ -45,7 +49,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let store = GitRunner(preferredPath: settings.gitPath).map { RepositoryStore(runner: $0, persistence: repositoryList()) }
         let model = makeModel(store)
         popoverModel = model
-        let host = PanelMenuBarHost(model: model, settings: settings, updates: updates) { [weak self] in self?.showSettings() }
+        let host = PanelMenuBarHost(
+            model: model,
+            settings: settings,
+            updates: updates,
+            onOpenSettings: { [weak self] in self?.showSettings() },
+            onOpenGraph: { [weak self] id, hash in self?.showGraph(for: id, selecting: hash) }
+        )
         panelHost = host
         model.host = host
         settings.onChange = { [weak self] change in self?.apply(change) }
@@ -97,9 +107,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
     }
 
-    /// Opening Hoot again while it runs (from Finder, Launchpad or Spotlight) shows the popover, or
-    /// brings Settings forward if it's open.
+    /// Opening Hoot again while it runs (from Finder, Launchpad, Spotlight, or the Dock while a graph
+    /// window is open) brings a graph window or Settings forward, or opens the popover.
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        if bringGraphWindowForward() {
+            return false
+        }
         if let settingsWindow, settingsWindow.isVisible {
             NSApp.activate()
             settingsWindow.makeKeyAndOrderFront(nil)
@@ -110,6 +123,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_: Notification) {
+        for entry in graphWindows.values {
+            entry.model.close()
+        }
         popoverModel?.store?.stop()
     }
 
@@ -268,11 +284,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     #endif
 
+    func showSettings() {
+        openSettingsWindow()
+    }
+}
+
+private extension AppDelegate {
     /// Opens Settings as a plain window we own. Closing it shows the popover again.
     ///
     /// Opening the SwiftUI `Settings` scene from AppKit code in a menu-bar-only app is unreliable
     /// (`openSettings` needs a SwiftUI view context), so Hoot owns the window instead.
-    func showSettings() {
+    func openSettingsWindow() {
         panelHost?.close()
         if settingsWindow == nil, let popoverModel {
             let window = SettingsWindow.make(

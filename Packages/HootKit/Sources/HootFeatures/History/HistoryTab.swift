@@ -123,13 +123,24 @@ private struct CommitList: View {
                 }
                 // Lines past the last commit run off the bottom of the commits, not through the note below.
                 .graphLanes(lanes)
-                if history.commits.count >= PopoverModel.historyLimit {
-                    Text("Showing the last \(PopoverModel.historyLimit) commits.")
-                        .font(HootType.meta.font)
-                        .foregroundStyle(HootColor.textTertiary)
-                        .padding(.horizontal, HootSpace.s6)
-                        .padding(.top, HootSpace.s6)
+                HStack(spacing: HootSpace.s6) {
+                    if history.commits.count >= PopoverModel.historyLimit {
+                        Text("Showing the last \(PopoverModel.historyLimit) commits.")
+                            .font(HootType.meta.font)
+                            .foregroundStyle(HootColor.textTertiary)
+                    }
+                    Spacer(minLength: 0)
+                    Button("Open Full Graph") {
+                        model.openGraph(id)
+                    }
+                    .buttonStyle(.plain)
+                    .font(HootType.label.font)
+                    .foregroundStyle(HootColor.accentText)
+                    .help("Open Full Graph (⇧⌘G)")
+                    .accessibilityIdentifier("open-full-graph")
                 }
+                .padding(.horizontal, HootSpace.s6)
+                .padding(.top, HootSpace.s6)
             }
             .padding(.horizontal, -HootSpace.s6)
             .accessibilityElement(children: .contain)

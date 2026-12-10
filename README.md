@@ -20,6 +20,7 @@ A small macOS menu bar app that watches your local Git repositories. See what ch
 - **Commit without leaving what you're doing.** Expand a repository to pick files, write a message, and commit or commit and push. Pull, push, fetch and discard are a click away, and repositories behind their remote list incoming commits above Pull (noting whether Pull will merge or rebase when diverged).
 - **See what changed before you commit.** Click a file, or press Space on it, and its diff opens beside the popover. ↑ and ↓ move it from file to file. Select lines to copy them, or open the file in your editor.
 - **History** of recent commits beside a lane graph of their branches and merges, with incoming commits above the remote marker in a lane of their own and the ones you haven't pushed marked. Click one to see its whole message, who wrote it and the files it changed, each with its diff. Copy its hash, open it on GitHub, GitLab or Bitbucket, or revert it with a new commit.
+- **Full graph window.** Open any repository's complete multi-branch history in a standalone resizable window (from History, the repository's context menu, or **⇧⌘G**). Filter by local branches, remote branches and tags in the sidebar, search by commit message, author or hash (**⌘F**, **⌘G** / **⇧⌘G**), and inspect commit details and file diffs beside the graph.
 - **Branch switcher.** Click the branch in an expanded repository (or press ⌘B) to filter and switch local branches, track remote-only branches, create a new branch, or switch back from a detached HEAD.
 - **Stashes.** Stash tracked and untracked changes from the More menu with an optional message, inspect any stash's diff in the side panel, and Pop, Apply or Drop stashes from Changes.
 - **Stays current by itself.** Hoot refreshes when files change and fetches in the background (every 15 minutes by default).
@@ -63,6 +64,8 @@ To open Hoot every time you log in, turn on **Open Hoot when you log in** in Set
 | ⌥⌘G | Show or hide Hoot, from any app (change it in Settings → General) |
 | ⌘F | Search repositories by name or branch |
 | ⌘B | Open or close the branch switcher |
+| ⇧⌘G | Open the full graph window for the expanded repository |
+| ⌘W | Close the active graph or Settings window |
 | ↑ ↓ | Move between repositories, their files and their commits |
 | Return or Space | Expand or collapse a repository or incoming commits; on a file, show or hide its diff; on a commit, its details |
 | Tab, then ⇧↑ ⇧↓ | From the file whose diff shows: go into its lines and select some (⌘A selects all) |
@@ -106,7 +109,7 @@ make lint     # SwiftLint --strict + SwiftFormat check + generated tokens are cu
 make tokens   # regenerate design tokens from design/tokens.json
 make icon     # redraw the app icon from scripts/gen-app-icon.swift
 make gallery  # open the debug design gallery (every component, Light and Dark)
-make demo     # open the popover with fixture repositories (SCENARIO=mixed|clean|empty|loading|edge|stress|groups)
+make demo     # open the popover with fixture repositories (SCENARIO=mixed|clean|empty|loading|edge|stress|groups|graph)
 make release  # build build/Hoot.zip: universal, ad-hoc signed, as published in Releases
 ```
 

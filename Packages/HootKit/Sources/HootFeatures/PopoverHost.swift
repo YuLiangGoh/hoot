@@ -23,6 +23,8 @@ public protocol PopoverHost: AnyObject {
     func promptStashMessage() async -> String?
     /// Asks before dropping a stash (Phase 15). `true` to drop.
     func confirmDropStash(message: String) async -> Bool
+    /// Opens (or brings forward) the full graph window for `repositoryID` (Phase 19).
+    func openGraph(for repositoryID: UUID, selecting commitHash: String?)
 }
 
 public extension PopoverHost {
@@ -43,4 +45,6 @@ public extension PopoverHost {
     func confirmDropStash(message _: String) async -> Bool {
         false
     }
+
+    func openGraph(for _: UUID, selecting _: String?) {}
 }

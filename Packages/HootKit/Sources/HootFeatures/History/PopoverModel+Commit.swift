@@ -48,6 +48,20 @@ public extension PopoverModel {
         openCommit?.repositoryID == id && openCommit?.hash == hash
     }
 
+    /// Opens the full graph window for `id`, optionally selecting and scrolling to `commitHash`.
+    func openGraph(_ id: UUID, selecting commitHash: String? = nil) {
+        host?.openGraph(for: id, selecting: commitHash)
+    }
+
+    /// ⇧⌘G in the popover: opens the full graph window for the expanded repository (or focused commit).
+    func openGraphFromShortcut() {
+        if let open = openCommit {
+            openGraph(open.repositoryID, selecting: open.hash)
+        } else if let expandedID {
+            openGraph(expandedID, selecting: nil)
+        }
+    }
+
     /// A click on a commit in History, or Space or Return on it: opens its detail, or closes it if it's showing.
     func toggleCommit(_ id: UUID, _ hash: String) {
         if isCommitOpen(id, hash) {

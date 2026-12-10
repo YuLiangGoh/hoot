@@ -135,6 +135,8 @@ public struct PopoverRootView: View {
                     .keyboardShortcut("f", modifiers: .command)
                 Button("Switch Branch") { model.toggleBranchSwitcherFromShortcut() }
                     .keyboardShortcut("b", modifiers: .command)
+                Button("Open Full Graph") { model.openGraphFromShortcut() }
+                    .keyboardShortcut("g", modifiers: [.command, .shift])
                 Button("Quit Hoot") { NSApplication.shared.terminate(nil) }
                     .keyboardShortcut("q", modifiers: .command)
             }
