@@ -191,8 +191,11 @@ public struct RepoRow: View {
         .trackingHover($isHovered)
         .help(model.path ?? model.name)
         .accessibilityElement(children: hasBranchButton ? .contain : .ignore)
-        .accessibilityLabel(model.accessibilityLabel)
-        .accessibilityValue(busyLabel ?? "")
+        // A container (expanded, with the branch button inside) loses its value, so the action in
+        // progress ("Fetching…") goes into the label there.
+        .accessibilityLabel(hasBranchButton ? [model.accessibilityLabel, busyLabel].compactMap(\.self)
+            .joined(separator: ", ") : model.accessibilityLabel)
+        .accessibilityValue(hasBranchButton ? "" : busyLabel ?? "")
         .accessibilityAddTraits(hasBranchButton ? [] : .isButton)
         .accessibilityHint(isExpanded ? "Collapses the repository" : "Expands the repository")
         .accessibilityAction(.default, onToggle)
