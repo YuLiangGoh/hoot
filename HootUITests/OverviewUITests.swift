@@ -41,6 +41,21 @@ final class OverviewUITests: XCTestCase {
         wait(for: [found], timeout: timeout)
     }
 
+    /// Right-clicks a row once the list has stopped reordering. Rows move while the repositories'
+    /// first snapshots arrive; a click then can land on whichever row has just moved under it.
+    private func rightClickWhenSettled(_ element: XCUIElement) {
+        var frame = element.frame
+        var stillFor = 0
+        for _ in 0 ..< 50 where stillFor < 10 {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+            let now = element.frame
+            stillFor = now == frame ? stillFor + 1 : 0
+            frame = now
+        }
+        element.hover()
+        element.rightClick()
+    }
+
     // MARK: - States
 
     func testMixedStatesLight() {
@@ -185,7 +200,8 @@ final class OverviewUITests: XCTestCase {
     func testPullFromContextMenuReportsInFooter() {
         launch("mixed")
         XCTAssertTrue(row("web-frontend").waitForExistence(timeout: 20))
-        row("web-frontend").rightClick()
+        waitForLabel(row("web-frontend"), containing: "3 commits to pull")
+        rightClickWhenSettled(row("web-frontend"))
         XCTAssertTrue(app.menuItems["Fetch"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.menuItems["Reveal in Finder"].exists)
         XCTAssertTrue(app.menuItems["Remove from Hoot…"].exists)
@@ -210,14 +226,14 @@ final class OverviewUITests: XCTestCase {
         XCTAssertLessThan(billing.frame.minY, web.frame.minY)
         attach("pinned-light")
 
-        billing.rightClick()
+        rightClickWhenSettled(billing)
         XCTAssertTrue(app.menuItems["Unpin"].waitForExistence(timeout: 3))
         app.menuItems["Unpin"].click()
         let unpinned = expectation(for: NSPredicate(format: "NOT (label CONTAINS 'pinned')"), evaluatedWith: billing)
         wait(for: [unpinned], timeout: 3)
         XCTAssertGreaterThan(billing.frame.minY, mobile.frame.minY, "unpinned, it's the least recent in its tier")
 
-        mobile.rightClick()
+        rightClickWhenSettled(mobile)
         XCTAssertTrue(app.menuItems["Pin to Top"].waitForExistence(timeout: 3))
         app.menuItems["Pin to Top"].click()
         waitForLabel(mobile, containing: "pinned")
