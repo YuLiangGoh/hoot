@@ -42,4 +42,31 @@ final class StoreRemotesTests: XCTestCase {
         XCTAssertEqual(store.trackedRemotes[id]?.url, "https://git.invalid/acme/https.git", "HTTPS put back")
         XCTAssertNil(store.items.first { $0.id == id }?.snapshot.busyAction)
     }
+
+    /// The popover asks on every open; only repositories it hasn't read yet cost a Git call.
+    func testOpeningThePopoverReadsOnlyNewRepositoriesRemotes() async throws {
+        let first = try await fixture.makeRepo("first")
+        try await fixture.git(["remote", "add", "origin", "https://git.invalid/acme/first.git"], in: first)
+        let store = RepositoryStore(
+            runner: fixture.runner,
+            persistence: RepositoryPersistence(fileURL: fixture.url("support").appendingPathComponent("repositories.json")),
+            conditions: FixedConditions(allowsBackgroundFetch: false)
+        )
+        await store.start()
+        defer { store.stop() }
+        try await store.add(first)
+        await store.loadNewTrackedRemotes()
+        let firstID = try XCTUnwrap(store.items.first?.id)
+        XCTAssertEqual(store.trackedRemotes[firstID]?.url, "https://git.invalid/acme/first.git")
+
+        // Changed outside Hoot: the popover doesn't notice, Settings' full read does.
+        try await fixture.git(["remote", "set-url", "origin", "git@git.invalid:acme/first.git"], in: first)
+        let second = try await fixture.makeRepo("second")
+        try await store.add(second)
+        await store.loadNewTrackedRemotes()
+        XCTAssertEqual(store.trackedRemotes[firstID]?.url, "https://git.invalid/acme/first.git", "read once")
+        XCTAssertEqual(store.remotesRead.count, 2, "the new repository was read, though it has no remote")
+        await store.loadTrackedRemotes()
+        XCTAssertEqual(store.trackedRemotes[firstID]?.url, "git@git.invalid:acme/first.git")
+    }
 }

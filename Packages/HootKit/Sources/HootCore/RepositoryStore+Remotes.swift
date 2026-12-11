@@ -9,10 +9,21 @@ public extension RepositoryStore {
         }
     }
 
+    /// Only the repositories not read yet (added since): what the popover asks for each time it opens,
+    /// so opening it doesn't run Git for every repository. Settings → Accounts re-reads them all.
+    func loadNewTrackedRemotes() async {
+        for id in monitors.keys where !remotesRead.contains(id) {
+            await loadTrackedRemote(id)
+        }
+    }
+
     func loadTrackedRemote(_ id: UUID) async {
         guard let monitor = monitors[id] else { return }
         let remote = try? await monitor.perform { await $0.trackedRemote() }
-        trackedRemotes[id] = remote ?? nil
+        remotesRead.insert(id)
+        if trackedRemotes[id] != remote {
+            trackedRemotes[id] = remote
+        }
     }
 
     /// Repositories whose push and pull remote is on `hostname`, over SSH or HTTPS.

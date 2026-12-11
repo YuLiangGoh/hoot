@@ -42,6 +42,8 @@ public final class RepositoryStore {
     /// Each repository's push and pull remote, read by `loadTrackedRemotes()` (Settings → Accounts,
     /// the row menu's Use SSH…). Not part of a refresh: remotes rarely change.
     public internal(set) var trackedRemotes: [UUID: TrackedRemote] = [:]
+    /// Repositories whose remote has been read, with or without one: the popover reads only the rest.
+    @ObservationIgnored var remotesRead: Set<UUID> = []
 
     /// Rows to show: search and filter applied, sorted (R1, R3, R5).
     public var visibleItems: [RepoItem] {

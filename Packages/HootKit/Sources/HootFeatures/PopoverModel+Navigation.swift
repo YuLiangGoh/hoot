@@ -9,7 +9,7 @@ public extension PopoverModel {
         store?.holdSortOrder()
         refreshPullRequestsOnOpen()
         if let store {
-            Task { await store.loadTrackedRemotes() }
+            Task { await store.loadNewTrackedRemotes() }
         }
     }
 
