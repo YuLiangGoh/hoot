@@ -161,7 +161,7 @@ final class RepositoriesPaneLayoutTests: XCTestCase {
 
         func height(_ selection: RepositoryListSelection?) -> CGFloat {
             // As the Settings window hosts its panes.
-            let view = RepositoriesPane(model: model, settings: settings, selection: selection)
+            let view = RepositoriesPane(model: model, settings: settings, expanded: selection)
                 .scrollDisabled(true)
                 .frame(width: SettingsWindow.width)
                 .fixedSize(horizontal: false, vertical: true)

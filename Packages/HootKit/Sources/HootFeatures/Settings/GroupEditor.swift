@@ -2,7 +2,7 @@ import HootCore
 import HootDesign
 import SwiftUI
 
-/// The selected group in Settings → Repositories: its name, its order, the settings it overrides
+/// A group's options, in its row in Settings → Repositories: its name, its order, the settings it overrides
 /// ("Use default (…)" follows the app-wide setting), and Delete Group….
 struct GroupEditor: View {
     let model: PopoverModel
