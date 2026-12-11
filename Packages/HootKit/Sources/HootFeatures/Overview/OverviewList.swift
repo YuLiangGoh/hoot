@@ -275,6 +275,12 @@ private struct RepoContextMenu: View {
             model.openGraph(id)
         }
         .disabled(menu.isUnavailable)
+        if let action = model.pullRequestMenuAction(id) {
+            Button(action.title, systemImage: action.systemImage) { model.performPullRequestAction(id) }
+        }
+        if model.canUseSSH(id) {
+            Button("Use SSH for Pushing and Pulling…", systemImage: "key") { model.openSSHSetup(id) }
+        }
         Divider()
         ForEach(model.launcher.openInApps(preferring: model.store?.editorID(for: item.id))) { app in
             Button("Open in \(app.name)", systemImage: app.systemImage) { model.open(id, in: app) }

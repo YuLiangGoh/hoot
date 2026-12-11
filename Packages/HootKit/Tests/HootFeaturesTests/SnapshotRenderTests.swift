@@ -2,6 +2,7 @@ import AppKit
 import HootCore
 @testable import HootFeatures
 import HootGit
+import HootTestSupport
 import SwiftUI
 import XCTest
 
@@ -74,7 +75,7 @@ final class SnapshotRenderTests: XCTestCase {
         store.setSettings(GroupSettings(autoFetchInterval: .fiveMinutes), forGroup: work.id)
         for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             try render(model, scheme: scheme, to: dir.appendingPathComponent("groups-\(name).png"))
-            let pane = RepositoriesPane(model: model, settings: settings, selection: .group(work.id))
+            let pane = RepositoriesPane(model: model, settings: settings, expanded: .group(work.id))
             try writePNG(of: pane, scheme: scheme, to: dir.appendingPathComponent("settings-groups-\(name).png"))
         }
     }
@@ -124,6 +125,93 @@ final class SnapshotRenderTests: XCTestCase {
             let view = AppearancePane(settings: settings).frame(width: 520)
             try writePNG(of: view, scheme: scheme, to: dir.appendingPathComponent("settings-appearance-\(name).png"))
         }
+    }
+
+    /// Settings → Accounts with a gitlab.com account open whose host takes no key yet (demo SSH), and Generate Key….
+    func testRenderAccountsSSH() throws {
+        let dir = try XCTUnwrap(ProcessInfo.processInfo.environment["HOOT_SNAPSHOT_DIR"].map { URL(fileURLWithPath: $0) })
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let suite = "io.github.yulianggoh.hoot.tests.snapshot-accounts"
+        UserDefaults().removePersistentDomain(forName: suite)
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let settings = try AppSettings(defaults: XCTUnwrap(UserDefaults(suiteName: suite)))
+        _ = settings.addForgeAccount(.github, host: "github.com")
+        let gitlab = try settings.addForgeAccount(.gitlab, host: "gitlab.com").get()
+        let tokens = ForgeTokenProvider(cli: CLITokenReader(directories: []), store: InMemoryTokenStore(["gitlab.com": "t"]))
+        let store = PullRequestStore(client: DemoForge.Client(), tokens: tokens) { _, _ in nil }
+        store.accounts = settings.forgeAccounts
+        store.ssh = DemoForge.ssh
+        for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            let pane = AccountsPane(settings: settings, pullRequests: store, expanded: gitlab.id)
+            try writePNG(of: pane, scheme: scheme, to: dir.appendingPathComponent("settings-accounts-ssh-\(name).png"))
+            let sheet = GenerateKeySheet(account: gitlab, ssh: store.ssh, hasToken: true) { _ in }
+            try writePNG(of: sheet, scheme: scheme, to: dir.appendingPathComponent("settings-generate-key-\(name).png"))
+            let trust = TrustHostKeySheet(account: gitlab, ssh: store.ssh) {}
+            try writePNG(of: trust, scheme: scheme, to: dir.appendingPathComponent("settings-trust-host-key-\(name).png"))
+        }
+    }
+
+    /// Settings → Accounts → Git over SSH in each state: host key untrusted, no key, some repositories
+    /// on HTTPS (real repositories), all on SSH.
+    func testRenderSSHChecklistStates() async throws {
+        let dir = try XCTUnwrap(ProcessInfo.processInfo.environment["HOOT_SNAPSHOT_DIR"].map { URL(fileURLWithPath: $0) })
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let fixture = try GitFixture()
+        let repos = try await gitLabRepositories(in: fixture)
+
+        let account = ForgeAccount.cloud(.gitlab)
+        let cases: [(String, String)] = [
+            ("host-key", "Host key verification failed."),
+            ("no-key", "git@gitlab.com: Permission denied (publickey)."),
+            ("https", "Welcome to GitLab, @zachary.goh!"),
+        ]
+        for (name, answer) in cases {
+            let tokens = ForgeTokenProvider(cli: CLITokenReader(directories: []), store: InMemoryTokenStore())
+            let store = PullRequestStore(client: DemoForge.Client(), tokens: tokens) { _, _ in nil }
+            store.ssh = SSHSetup(home: fixture.url("home-\(name)")) { _, _, _ in ToolOutput(status: 255, output: answer) }
+            await store.checkSSH(account)
+            for (suffix, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+                let view = AccountSSHSection(account: account, pullRequests: store, hasToken: true, repositories: repos)
+                    .padding(16)
+                    .frame(width: 470)
+                    .background(scheme == .dark ? Color.black : Color.white)
+                try writePNG(of: view, scheme: scheme, to: dir.appendingPathComponent("ssh-checklist-\(name)-\(suffix).png"))
+            }
+            if name == "https" {
+                for item in repos.httpsRepositories(on: "gitlab.com") {
+                    try await fixture.git(
+                        ["remote", "set-url", "origin", "git@gitlab.com:x/\(item.repository.displayName).git"],
+                        in: item.repository.path
+                    )
+                }
+                await repos.loadTrackedRemotes()
+                let view = AccountSSHSection(account: account, pullRequests: store, hasToken: true, repositories: repos)
+                    .padding(16)
+                    .frame(width: 470)
+                    .background(Color.white)
+                try writePNG(of: view, scheme: .light, to: dir.appendingPathComponent("ssh-checklist-all-ssh-light.png"))
+            }
+        }
+    }
+
+    /// Three repositories on gitlab.com over HTTPS and one over SSH, their remotes read.
+    private func gitLabRepositories(in fixture: GitFixture) async throws -> RepositoryStore {
+        var repositories: [Repository] = []
+        for (name, url) in [
+            ("loto", "https://gitlab.com/rsto/loto.git"), ("ilocsv2", "https://gitlab.com/rsto/ilocsv2.git"),
+            ("omc-mobile", "https://gitlab.com/omc/omc-mobile.git"), ("esb", "git@gitlab.com:mes/esb.git"),
+        ] {
+            let repo = try await fixture.makeRepo(name)
+            try await fixture.git(["remote", "add", "origin", url], in: repo)
+            repositories.append(Repository(path: repo))
+        }
+        let persistence = RepositoryPersistence(fileURL: fixture.base.appendingPathComponent("repositories.json"))
+        try persistence.save(repositories)
+        let repos = RepositoryStore(runner: fixture.runner, persistence: persistence, watchesFiles: false)
+        repos.loadSaved()
+        await repos.refreshAll()
+        await repos.loadTrackedRemotes()
+        return repos
     }
 
     private func writePNG(of rootView: some View, scheme: ColorScheme, to url: URL) throws {

@@ -159,6 +159,36 @@ final class SettingsTests: XCTestCase {
         XCTAssertThrowsError(try item.setEnabled(false))
         XCTAssertEqual(item.status, .enabled)
     }
+
+    func testForgeAccountsStartEmptyAndAreSaved() {
+        let settings = AppSettings(defaults: defaults)
+        XCTAssertTrue(settings.forgeAccounts.isEmpty, "nothing is asked of a forge until an account is added")
+        var changes: [AppSettings.Change] = []
+        settings.onChange = { changes.append($0) }
+
+        let added = settings.addForgeAccount(.gitlab, host: "https://Git.Example.com/")
+        XCTAssertEqual(try? added.get().host, "git.example.com")
+        XCTAssertEqual(settings.addForgeAccount(.github, host: "git.example.com").failureValue, .duplicate("git.example.com"))
+        settings.addForgeAccount(.github, host: "github.com")
+        let id = settings.forgeAccounts[0].id
+        settings.updateForgeAccount(id) { $0.isEnabled = false }
+        XCTAssertEqual(changes.count, 3, "a failed add changes nothing")
+
+        let reloaded = AppSettings(defaults: defaults)
+        XCTAssertEqual(reloaded.forgeAccounts, settings.forgeAccounts)
+        XCTAssertEqual(reloaded.forgeAccounts.map(\.isEnabled), [false, true])
+        reloaded.removeForgeAccount(id)
+        XCTAssertEqual(AppSettings(defaults: defaults).forgeAccounts.map(\.host), ["github.com"])
+    }
+
+    func testPlatformsSwitchedOnBeforeAccountsBecomeAccounts() {
+        defaults.set(["gitlab", "github"], forKey: "pullRequestHosts")
+        let settings = AppSettings(defaults: defaults)
+        XCTAssertEqual(settings.forgeAccounts.map(\.host), ["github.com", "gitlab.com"])
+        XCTAssertTrue(settings.forgeAccounts.allSatisfy(\.isEnabled))
+        XCTAssertNil(defaults.object(forKey: "pullRequestHosts"))
+        XCTAssertEqual(AppSettings(defaults: defaults).forgeAccounts, settings.forgeAccounts, "migrated once, same accounts")
+    }
 }
 
 /// Settings → Repositories: what Add… and Remove… report.
@@ -216,5 +246,14 @@ final class RepositorySettingsTests: XCTestCase {
         XCTAssertTrue(model.items.isEmpty)
         XCTAssertNil(model.drafts[id])
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.url("app").path), "the folder stays")
+    }
+}
+
+private extension Result {
+    var failureValue: Failure? {
+        if case let .failure(failure) = self {
+            return failure
+        }
+        return nil
     }
 }

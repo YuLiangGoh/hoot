@@ -28,9 +28,15 @@ public struct RemoteWebURL: Sendable, Equatable {
     /// Reads `git@host:owner/repo.git`, `ssh://git@host:2222/owner/repo.git`, `https://host/owner/repo`
     /// and `git://host/owner/repo`. GitLab's subgroups (`group/subgroup/repo`) keep every level.
     public init?(remoteURL raw: String) {
+        guard let page = Self.page(remoteURL: raw), let name = page.host, let host = Self.host(for: name) else { return nil }
+        self.init(host: host, repository: page)
+    }
+
+    /// The repository's page on whatever host the remote names, known or not (a self-hosted GitLab
+    /// at `git.example.com`, say). Settings → Accounts decides what the host is.
+    public static func page(remoteURL raw: String) -> URL? {
         let remote = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let parts = Self.split(remote), let host = Self.host(for: parts.host.host)
-        else { return nil }
+        guard let parts = split(remote) else { return nil }
         var segments = parts.path.split(separator: "/").map(String.init)
         if let last = segments.last, last.hasSuffix(".git") {
             segments[segments.count - 1] = String(last.dropLast(4))
@@ -43,8 +49,7 @@ public struct RemoteWebURL: Sendable, Equatable {
         components.host = parts.host.web
         components.port = parts.port
         components.path = "/" + segments.joined(separator: "/")
-        guard let url = components.url else { return nil }
-        self.init(host: host, repository: url)
+        return components.url
     }
 
     /// The page of one commit.

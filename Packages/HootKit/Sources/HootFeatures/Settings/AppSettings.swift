@@ -67,6 +67,7 @@ public struct HotKey: Equatable, Sendable, Codable {
 public final class AppSettings {
     public enum Change: Sendable {
         case appearance, transparency, menuBar, autoFetch, fileWatching, gitPath, editor, hotKey, updates, notifications
+        case pullRequests
     }
 
     public var appearance: AppearanceMode {
@@ -125,6 +126,12 @@ public final class AppSettings {
         didSet { save(notifiesAboutNewCommits, Keys.notifications, .notifications) }
     }
 
+    /// Forge accounts whose repositories show pull request status (Phase 20), in Settings → Accounts.
+    /// Empty by default: nothing is asked of a forge until an account is added for its host.
+    public var forgeAccounts: [ForgeAccount] {
+        didSet { save(try? JSONEncoder().encode(forgeAccounts), Keys.forgeAccounts, .pullRequests) }
+    }
+
     /// `nil` when cleared: no shortcut.
     public var hotKey: HotKey? {
         didSet {
@@ -161,6 +168,9 @@ public final class AppSettings {
         static let hotKey = "hotKey"
         static let updates = "checkForUpdates"
         static let notifications = "notifyAboutNewCommits"
+        static let forgeAccounts = "forgeAccounts"
+        /// Before accounts: the platforms switched on, `["github", "gitlab"]`.
+        static let legacyPullRequestHosts = "pullRequestHosts"
     }
 
     public init(defaults: UserDefaults = .standard) {
@@ -178,11 +188,56 @@ public final class AppSettings {
         editorID = defaults.string(forKey: Keys.editor)
         checksForUpdates = defaults.object(forKey: Keys.updates) == nil ? true : defaults.bool(forKey: Keys.updates)
         notifiesAboutNewCommits = defaults.bool(forKey: Keys.notifications)
+        forgeAccounts = Self.loadForgeAccounts(defaults)
         if let data = defaults.data(forKey: Keys.hotKey) {
             // Saved empty when cleared.
             hotKey = data.isEmpty ? nil : (try? JSONDecoder().decode(HotKey.self, from: data)) ?? .standard
         } else {
             hotKey = .standard
+        }
+    }
+
+    /// The saved accounts. Before accounts, each platform switched on became an account on its own
+    /// site; that's saved once so the accounts keep their identity.
+    private static func loadForgeAccounts(_ defaults: UserDefaults) -> [ForgeAccount] {
+        if let data = defaults.data(forKey: Keys.forgeAccounts) {
+            return (try? JSONDecoder().decode([ForgeAccount].self, from: data)) ?? []
+        }
+        guard let legacy = defaults.stringArray(forKey: Keys.legacyPullRequestHosts) else { return [] }
+        let accounts = ForgeKind.allCases.filter { legacy.contains($0.rawValue) }.map { ForgeAccount.cloud($0) }
+        if let data = try? JSONEncoder().encode(accounts) {
+            defaults.set(data, forKey: Keys.forgeAccounts)
+            defaults.removeObject(forKey: Keys.legacyPullRequestHosts)
+        }
+        return accounts
+    }
+
+    // MARK: - Forge accounts
+
+    /// Adds an account for `host` (as typed), on unless it's turned off later. Fails for a host that
+    /// isn't one, or one already in the list.
+    @discardableResult
+    public func addForgeAccount(_ kind: ForgeKind, host text: String) -> Result<ForgeAccount, ForgeAccount.HostProblem> {
+        switch ForgeAccount.validateNewHost(text, among: forgeAccounts) {
+        case let .success(host):
+            let account = ForgeAccount(kind: kind, host: host)
+            forgeAccounts.append(account)
+            return .success(account)
+        case let .failure(problem):
+            return .failure(problem)
+        }
+    }
+
+    public func removeForgeAccount(_ id: UUID) {
+        forgeAccounts.removeAll { $0.id == id }
+    }
+
+    public func updateForgeAccount(_ id: UUID, _ change: (inout ForgeAccount) -> Void) {
+        guard let index = forgeAccounts.firstIndex(where: { $0.id == id }) else { return }
+        var account = forgeAccounts[index]
+        change(&account)
+        if account != forgeAccounts[index] {
+            forgeAccounts[index] = account
         }
     }
 

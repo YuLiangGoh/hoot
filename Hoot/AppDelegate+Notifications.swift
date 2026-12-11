@@ -7,6 +7,10 @@ extension AppDelegate {
 
     /// After a background fetch: tell the user about new commits on remotes, if the policy says so.
     func backgroundFetched(_ results: [FetchedBehind]) {
+        // Pull request status rides on the auto-fetch round (Phase 20), at most once a minute each.
+        if let pullRequests = popoverModel?.pullRequests {
+            Task { await pullRequests.refresh(results.map(\.id)) }
+        }
         let popoverIsOpen = panelHost?.isOpen ?? false
         let rising = results.filter { $0.after > $0.before }.map(\.name)
         UserNotifier.log.debug("""

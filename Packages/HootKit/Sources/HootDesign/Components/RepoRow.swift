@@ -25,6 +25,9 @@ public struct RepoRowModel: Sendable, Equatable {
     /// The remote the last fetch couldn't reach ("origin"), shown as a note after the branch.
     /// Not a problem: the local state is still right.
     public var unreachableRemote: String?
+    /// The current branch's pull request (Phase 20). The row itself only marks failing checks, with
+    /// a glyph when collapsed; expanded, the workspace shows the badge beside its tabs.
+    public var pullRequest: PullRequestBadgeModel?
 
     public init(
         name: String,
@@ -36,7 +39,8 @@ public struct RepoRowModel: Sendable, Equatable {
         hasUpstream: Bool = true,
         path: String? = nil,
         isPinned: Bool = false,
-        unreachableRemote: String? = nil
+        unreachableRemote: String? = nil,
+        pullRequest: PullRequestBadgeModel? = nil
     ) {
         self.name = name
         self.branch = branch
@@ -48,6 +52,7 @@ public struct RepoRowModel: Sendable, Equatable {
         self.path = path
         self.isPinned = isPinned
         self.unreachableRemote = unreachableRemote
+        self.pullRequest = pullRequest
     }
 
     var isSynced: Bool {
@@ -82,6 +87,9 @@ public struct RepoRowModel: Sendable, Equatable {
         }
         if let unreachableRemote {
             parts.append("\(unreachableRemote) not reachable")
+        }
+        if let note = pullRequest?.rowNote {
+            parts.append(note)
         }
         if isPinned {
             parts.append("pinned")
@@ -165,6 +173,9 @@ public struct RepoRow: View {
                             .fixedSize()
                             .help("Pinned")
                             .accessibilityHidden(true)
+                    }
+                    if !isExpanded, let pullRequest = model.pullRequest, pullRequest.checksFailing {
+                        PullRequestChecksGlyph(pullRequest)
                     }
                 }
                 meta

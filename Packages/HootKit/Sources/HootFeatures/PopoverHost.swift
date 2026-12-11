@@ -1,9 +1,20 @@
 import Foundation
 
+/// A pane of the Settings window, for opening it at the right place.
+public enum SettingsPane: String, Sendable {
+    case general = "General"
+    case appearance = "Appearance"
+    case repositories = "Repositories"
+    case gitAndRefresh = "Git & Refresh"
+    case accounts = "Accounts"
+}
+
 /// What the popover asks of the app around it: windows, pickers and confirmations.
 @MainActor
 public protocol PopoverHost: AnyObject {
     func openSettings()
+    /// Opens Settings at `pane` (Settings → Accounts from a pull request badge, Phase 20).
+    func openSettings(showing pane: SettingsPane)
     /// A folder picker. `nil` if cancelled.
     func chooseFolder(title: String, prompt: String, message: String) async -> URL?
     /// Asks before removing a repository from Hoot. `true` to remove.
@@ -28,6 +39,10 @@ public protocol PopoverHost: AnyObject {
 }
 
 public extension PopoverHost {
+    func openSettings(showing _: SettingsPane) {
+        openSettings()
+    }
+
     func setSidePanel(_: SidePanelContent?) {}
     func focusSidePanel(_: Bool) {}
     var isSidePanelFocused: Bool {

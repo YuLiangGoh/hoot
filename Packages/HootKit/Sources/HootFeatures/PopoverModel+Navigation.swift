@@ -7,6 +7,10 @@ public extension PopoverModel {
     func popoverDidOpen() {
         openCount += 1
         store?.holdSortOrder()
+        refreshPullRequestsOnOpen()
+        if let store {
+            Task { await store.loadTrackedRemotes() }
+        }
     }
 
     func popoverDidClose() {

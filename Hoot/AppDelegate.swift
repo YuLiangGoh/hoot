@@ -56,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onOpenSettings: { [weak self] in self?.showSettings() },
             onOpenGraph: { [weak self] id, hash in self?.showGraph(for: id, selecting: hash) }
         )
+        host.onOpenSettingsPane = { [weak self] pane in self?.showSettings(pane) }
         panelHost = host
         model.host = host
         settings.onChange = { [weak self] change in self?.apply(change) }
@@ -135,7 +136,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store?.onBackgroundFetch = { [weak self] results in self?.backgroundFetched(results) }
         var launcher = AppLauncher.system
         launcher.preferredEditorID = { [settings] in settings.editorID }
-        return PopoverModel(store: store, launcher: launcher)
+        let model = PopoverModel(store: store, launcher: launcher)
+        if let store {
+            let pullRequests = makePullRequests(store)
+            store.onPushed = { [weak pullRequests] id in
+                Task { await pullRequests?.refresh([id], force: true) }
+            }
+            model.pullRequests = pullRequests
+        }
+        return model
     }
 
     // MARK: - Settings
@@ -161,6 +170,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             updates.setAutomaticChecks(checksForUpdatesAutomatically)
         case .notifications:
             break // read when a background fetch finishes
+        case .pullRequests:
+            guard let pullRequests = popoverModel?.pullRequests, let store else { break }
+            pullRequests.accounts = settings.forgeAccounts
+            Task { await pullRequests.refresh(store.items.map(\.id)) }
         }
     }
 
@@ -228,6 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         #endif
         await store.start()
+        refreshPullRequestsIfOpen()
         showPendingClick()
     }
 
@@ -246,6 +260,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try? await Task.sleep(for: .seconds(4))
             }
             await demoStore.start()
+            refreshPullRequestsIfOpen()
             for item in demoStore.items where failingFetches.contains(item.repository.displayName) {
                 try? await demoStore.fetch(item.id)
             }

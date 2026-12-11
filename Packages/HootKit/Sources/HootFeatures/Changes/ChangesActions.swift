@@ -114,6 +114,13 @@ struct RepoActionsMenu: View {
                 model.push(id)
             }
             .disabled(!enabled || (item.snapshot.ahead == 0 && item.snapshot.status?.branch.canPublish != true))
+            if let action = model.pullRequestMenuAction(id) {
+                Divider()
+                Button(action.title, systemImage: action.systemImage) { model.performPullRequestAction(id) }
+            }
+            if model.canUseSSH(id) {
+                Button("Use SSH for Pushing and Pulling…", systemImage: "key") { model.openSSHSetup(id) }
+            }
             Divider()
             Button("Stash Changes…", systemImage: "archivebox") {
                 model.stashChanges(id)
@@ -304,15 +311,31 @@ struct FailureFeedback: View {
             nil
         }
         InlineFeedback(.error, title: copy?.title, message: copy?.message, details: details) {
-            HootButton("Retry", size: .small) { model.retry(item.id) }
-                .disabled(!model.canStart(item))
-            // Hoot doesn't resolve conflicts (spec 6.5): it hands them to the editor.
-            let app = Self.recoveryApp(problem, editor: model.editor(for: item.id))
-            HootButton("Open in \(app.name)", systemImage: app.systemImage, kind: .plain, size: .small) {
-                model.open(item.id, in: app)
+            if Self.needsSSHSetup(problem), model.pullRequests != nil {
+                // The recovery first: the host's account in Settings, where the key and host key are.
+                HootButton("Set Up SSH…", size: .small) { model.openSSHSetup(item.id) }
+                    .accessibilityIdentifier("set-up-ssh")
+                HootButton("Retry", kind: .plain, size: .small) { model.retry(item.id) }
+                    .disabled(!model.canStart(item))
+            } else {
+                HootButton("Retry", size: .small) { model.retry(item.id) }
+                    .disabled(!model.canStart(item))
+                // Hoot doesn't resolve conflicts (spec 6.5): it hands them to the editor.
+                let app = Self.recoveryApp(problem, editor: model.editor(for: item.id))
+                HootButton("Open in \(app.name)", systemImage: app.systemImage, kind: .plain, size: .small) {
+                    model.open(item.id, in: app)
+                }
             }
         }
         .accessibilityIdentifier("action-error")
+    }
+
+    /// The server refused the SSH key, or its host key isn't trusted yet.
+    static func needsSSHSetup(_ problem: RepoProblem) -> Bool {
+        if case let .failed(_, error) = problem {
+            return PopoverModel.isSSHProblem(error)
+        }
+        return false
     }
 
     static func recoveryApp(_ problem: RepoProblem, editor: ExternalApp?) -> ExternalApp {

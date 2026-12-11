@@ -21,6 +21,8 @@ A small macOS menu bar app that watches your local Git repositories. See what ch
 - **See what changed before you commit.** Click a file, or press Space on it, and its diff opens beside the popover. ↑ and ↓ move it from file to file. Select lines to copy them, or open the file in your editor.
 - **History** of recent commits beside a lane graph of their branches and merges, with incoming commits above the remote marker in a lane of their own and the ones you haven't pushed marked. Click one to see its whole message, who wrote it and the files it changed, each with its diff. Copy its hash, open it on GitHub, GitLab or Bitbucket, or revert it with a new commit.
 - **Full graph window.** Open any repository's complete multi-branch history in a standalone resizable window (from History, the repository's context menu, or **⇧⌘G**). Filter by local branches, remote branches and tags in the sidebar, search by commit message, author or hash (**⌘F**, **⌘G** / **⇧⌘G**), and inspect commit details and file diffs beside the graph.
+- **Pull request status** (optional, off by default) for github.com, gitlab.com, GitHub Enterprise and self-hosted GitLab: the expanded repository shows its branch's pull or merge request with its checks and reviews ("Checks failing", "Approved", "Merged"), and a row whose checks fail gets a small mark. Open Pull Request, or Create Pull Request… for a pushed branch without one, are in the repository's menus. Turn it on per site in Settings → Accounts; Hoot uses your `gh` or `glab` sign-in, or a read-only token you paste there.
+- **Git over SSH, set up for you.** Settings → Accounts checks whether SSH works for each site and walks through what's missing: trust the site's host key (checked against the fingerprints GitHub and GitLab publish), generate a key, add it to `~/.ssh/config` (backed up first) and to your account on the site, then switch repositories from HTTPS to SSH (checked against the remote, put back if it fails). When a pull or push fails for an SSH reason, Set Up SSH… opens it.
 - **Branch switcher.** Click the branch in an expanded repository (or press ⌘B) to filter and switch local branches, track remote-only branches, create a new branch, or switch back from a detached HEAD.
 - **Stashes.** Stash tracked and untracked changes from the More menu with an optional message, inspect any stash's diff in the side panel, and Pop, Apply or Drop stashes from Changes.
 - **Stays current by itself.** Hoot refreshes when files change and fetches in the background (every 15 minutes by default).
@@ -89,12 +91,13 @@ Hoot checks [Releases](https://github.com/YuLiangGoh/hoot/releases) once a day a
 
 Everything Hoot does happens on your Mac. It has no account, no analytics and no telemetry.
 
-Hoot connects to the network in two ways:
+Hoot connects to the network in these ways:
 
 - **Git**, to your own remotes: background fetches (you can change how often, or turn them off, in Settings → Git & Refresh) and the pulls and pushes you ask for.
 - **The update check**: once a day, it asks GitHub for the latest release of Hoot. Turn it off in Settings → General.
+- **Pull request status**, only if you turn it on for a site in Settings → Accounts: it asks that site about your repositories' current branches when the popover opens (at most once a minute each), after a push, and with each background fetch. It only reads, except when you choose Add Key to a site, which uploads your SSH public key to your account there. It uses the token of your signed-in `gh` or `glab`, or a personal access token you paste, which is kept in your Keychain.
 
-Your repository list and settings are stored in `~/Library/Application Support/Hoot/` and Hoot's preferences. Hoot never sees or stores your Git credentials: Git and your credential helper handle them.
+Your repository list and settings are stored in `~/Library/Application Support/Hoot/` and Hoot's preferences. Hoot never sees or stores your Git credentials: Git and your credential helper handle them. The only token Hoot keeps is a pull request token you choose to paste in Settings → Accounts. SSH setup only changes `~/.ssh` when you click it: a new key, a block added to the end of `~/.ssh/config` (after a backup), or host keys added to `known_hosts`. A key's passphrase goes to the macOS Keychain through `ssh-add`, as Terminal would store it.
 
 ## Development
 

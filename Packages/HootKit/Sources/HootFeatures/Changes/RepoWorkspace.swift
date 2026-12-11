@@ -81,26 +81,15 @@ struct WorkspaceHead: View {
             if let switchError = model.switchErrors[id] {
                 SwitchFailureBanner(model: model, item: item, failure: switchError)
             }
-            HootSegmentedControl(
-                "\(item.repository.displayName) views",
-                selection: Binding(
-                    get: { model.draft(id).tab },
-                    set: { tab in
-                        hasSwitched = true
-                        model.setTab(tab, for: id)
-                    }
-                ),
-                segments: [
-                    HootSegment(
-                        .changes,
-                        title: "Changes",
-                        systemImage: "pencil",
-                        badge: item.snapshot.changedFileCount > 0 ? String(item.snapshot.changedFileCount) : nil
-                    ),
-                    HootSegment(.history, title: "History", systemImage: "clock"),
-                ]
-            )
-            .accessibilityIdentifier("repo-tabs")
+            HStack(spacing: HootSpace.s8) {
+                tabs
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
+                // The branch's pull request (Phase 20), where there's room for its state in words.
+                if let badge = model.pullRequestBadge(id) {
+                    PullRequestBadge(badge) { model.openPullRequest(id) }
+                }
+            }
             switch model.draft(id).tab {
             case .changes:
                 VStack(alignment: .leading, spacing: HootSpace.s10) {
@@ -132,6 +121,34 @@ struct WorkspaceHead: View {
         .task(id: item.snapshot.lastRefreshed) {
             await model.loadStashes(id)
         }
+        // A switched or newly published branch has its own pull request (at most once a minute otherwise).
+        .task(id: [item.snapshot.status?.branch.head, item.snapshot.status?.branch.upstream]) {
+            await model.refreshPullRequest(id)
+        }
+    }
+
+    private var tabs: some View {
+        let id = item.id
+        return HootSegmentedControl(
+            "\(item.repository.displayName) views",
+            selection: Binding(
+                get: { model.draft(id).tab },
+                set: { tab in
+                    hasSwitched = true
+                    model.setTab(tab, for: id)
+                }
+            ),
+            segments: [
+                HootSegment(
+                    .changes,
+                    title: "Changes",
+                    systemImage: "pencil",
+                    badge: item.snapshot.changedFileCount > 0 ? String(item.snapshot.changedFileCount) : nil
+                ),
+                HootSegment(.history, title: "History", systemImage: "clock"),
+            ]
+        )
+        .accessibilityIdentifier("repo-tabs")
     }
 }
 

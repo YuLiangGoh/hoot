@@ -113,6 +113,9 @@ public final class PopoverModel {
     /// Where focus goes when the popover next opens, instead of search (a notification's click).
     @ObservationIgnored var focusOnOpen: PopoverFocus?
 
+    /// Pull request status (Phase 20); `nil` in tests and previews that don't need it.
+    public var pullRequests: PullRequestStore?
+
     @ObservationIgnored public weak var host: PopoverHost?
     @ObservationIgnored public let launcher: AppLauncher
     @ObservationIgnored private var footerTask: Task<Void, Never>?
@@ -203,7 +206,9 @@ public final class PopoverModel {
     }
 
     public func rowModel(for item: RepoItem) -> RepoRowModel {
-        OverviewPresentation.rowModel(item, failure: failures[item.id])
+        var row = OverviewPresentation.rowModel(item, failure: failures[item.id])
+        row.pullRequest = pullRequestBadge(item.id)
+        return row
     }
 
     func item(_ id: UUID) -> RepoItem? {

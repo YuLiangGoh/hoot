@@ -75,13 +75,13 @@ final class SettingsUITests: XCTestCase {
     func testEveryPaneLightAndDark() {
         launch(["-appearance", "light"])
         openSettings()
-        for pane in ["General", "Appearance", "Repositories", "Git & Refresh"] {
+        for pane in ["General", "Appearance", "Repositories", "Git & Refresh", "Accounts"] {
             show(pane)
             attach(window, "settings-\(pane)-light")
         }
         show("Appearance")
         window.radioButtons["Dark"].click()
-        for pane in ["General", "Appearance", "Repositories", "Git & Refresh"] {
+        for pane in ["General", "Appearance", "Repositories", "Git & Refresh", "Accounts"] {
             show(pane)
             attach(window, "settings-\(pane)-dark")
         }
@@ -264,6 +264,55 @@ final class SettingsUITests: XCTestCase {
         attach(window, "git-path-problem")
         window.buttons["Find Git Automatically"].click()
         waitForLabel(status, containing: "Using /")
+    }
+
+    /// Phase 20: pull request status is off for every host; a pasted token is saved and tested. Demo
+    /// runs keep tokens in memory and answer from a demo forge: nothing reaches your Keychain or GitHub.
+    func testAccountsPane() {
+        launch()
+        openSettings("Accounts")
+        XCTAssertTrue(element("accounts-empty").waitForExistence(timeout: 3), "no accounts until one is added")
+
+        // GitHub on github.com: the host left empty. The new account is selected.
+        tap(element("add-account"))
+        tap(element("add-account-confirm"))
+        let github = element("pull-requests-toggle-github.com")
+        XCTAssertTrue(github.waitForExistence(timeout: 3))
+        XCTAssertEqual(github.value as? Int, 1, "on once added")
+        waitForLabel(element("token-source-github.com"), containing: "No token yet")
+        XCTAssertFalse(element("test-connection-github.com").isEnabled, "nothing to test yet")
+
+        let field = element("token-field-github.com")
+        tap(field)
+        field.typeText("ghp_demo\n")
+        waitForLabel(element("token-source-github.com"), containing: "personal access token")
+        waitForLabel(element("connection-result-github.com"), containing: "Connected as hoot-demo")
+
+        // A self-hosted GitLab, then the same host again.
+        tap(element("add-account"))
+        tap(element("add-account-platform"))
+        app.menuItems["GitLab"].click()
+        let host = element("add-account-host")
+        tap(host)
+        host.typeText("https://git.example.com/\n")
+        XCTAssertTrue(element("pull-requests-toggle-git.example.com").waitForExistence(timeout: 3))
+        XCTAssertTrue(element("account-row-github.com").exists, "both are listed")
+        tap(element("add-account"))
+        tap(element("add-account-platform"))
+        app.menuItems["GitLab"].click()
+        tap(host)
+        host.typeText("git.example.com\n")
+        waitForLabel(element("add-account-problem"), containing: "already in the list")
+        app.typeKey(.escape, modifierFlags: [])
+        attach(window, "accounts-two")
+
+        tap(element("account-row-github.com"))
+        tap(element("remove-account-github.com"))
+        let confirm = app.buttons["Remove Account"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "removing asks first")
+        confirm.click()
+        XCTAssertTrue(element("account-row-github.com").waitForNonExistence(timeout: 3))
+        XCTAssertTrue(element("account-row-git.example.com").exists)
     }
 
     private func attach(_ element: XCUIElement, _ name: String) {

@@ -35,6 +35,7 @@ public enum GallerySection: String, CaseIterable, Sendable {
     case incoming = "Incoming"
     case branchSwitcher = "BranchSwitcher"
     case stashes = "Stashes"
+    case pullRequest = "PullRequest"
     case laneGraph = "LaneGraph"
     case inlineFeedback = "InlineFeedback"
     case menuBarIcon = "MenuBarIcon"
@@ -91,6 +92,7 @@ public struct GallerySectionView: View {
         case .incoming: IncomingGallery()
         case .branchSwitcher: BranchSwitcherGallery()
         case .stashes: StashGallery()
+        case .pullRequest: PullRequestGallery()
         case .laneGraph: GraphGallery()
         case .inlineFeedback: FeedbackGallery()
         case .menuBarIcon: MenuBarGallery()

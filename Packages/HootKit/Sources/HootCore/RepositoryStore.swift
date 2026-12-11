@@ -33,9 +33,15 @@ public final class RepositoryStore {
     /// fetched repository's incoming count before and after, for notifications (Phase 17).
     @ObservationIgnored public var onBackgroundFetch: (@MainActor ([FetchedBehind]) -> Void)?
 
+    /// Called after a successful push, so pull request status can catch up (Phase 20).
+    @ObservationIgnored public var onPushed: (@MainActor (UUID) -> Void)?
+
     public private(set) var isRefreshingAll = false
     /// Set when the repository list couldn't be saved.
     public private(set) var saveError: String?
+    /// Each repository's push and pull remote, read by `loadTrackedRemotes()` (Settings → Accounts,
+    /// the row menu's Use SSH…). Not part of a refresh: remotes rarely change.
+    public internal(set) var trackedRemotes: [UUID: TrackedRemote] = [:]
 
     /// Rows to show: search and filter applied, sorted (R1, R3, R5).
     public var visibleItems: [RepoItem] {
@@ -222,6 +228,7 @@ public final class RepositoryStore {
 
     public func push(_ id: UUID) async throws(GitError) {
         try await perform(.push, on: id) { try await $0.push() }
+        onPushed?(id)
     }
 
     /// Commits exactly `paths`. Returns the new commit's hash.

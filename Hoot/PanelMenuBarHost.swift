@@ -13,6 +13,8 @@ final class PanelMenuBarHost: NSObject {
     private(set) var model: PopoverModel
     private let settings: AppSettings
     private let onOpenSettings: () -> Void
+    /// Opens Settings at a pane (a pull request badge opens Accounts).
+    var onOpenSettingsPane: ((SettingsPane) -> Void)?
     private let onOpenGraph: (UUID, String?) -> Void
     private let owlMenu: OwlMenu
     private let statusItem: NSStatusItem
@@ -252,6 +254,14 @@ final class PanelMenuBarHost: NSObject {
 extension PanelMenuBarHost: PopoverHost {
     func openSettings() {
         onOpenSettings()
+    }
+
+    func openSettings(showing pane: SettingsPane) {
+        if let onOpenSettingsPane {
+            onOpenSettingsPane(pane)
+        } else {
+            onOpenSettings()
+        }
     }
 
     func openGraph(for repositoryID: UUID, selecting commitHash: String?) {

@@ -31,6 +31,12 @@ public enum SettingsWindow {
             pane("Appearance", "circle.lefthalf.filled", AppearancePane(settings: settings)),
             pane("Repositories", "folder", RepositoriesPane(model: model, settings: settings), scrolls: true),
             pane("Git & Refresh", "arrow.triangle.2.circlepath", GitRefreshPane(model: model, settings: settings)),
+            pane(
+                "Accounts",
+                "person.crop.circle",
+                AccountsPane(settings: settings, pullRequests: model.pullRequests, repositories: model.store),
+                scrolls: true
+            ),
         ])
 
         let window = NSWindow(contentViewController: tabs)
@@ -62,6 +68,11 @@ public enum SettingsWindow {
         tabs.install(in: window)
         window.center()
         return window
+    }
+
+    /// Switches an open Settings window to `pane`.
+    public static func show(_ pane: SettingsPane, in window: NSWindow) {
+        (window.contentViewController as? SettingsTabsController)?.select(title: pane.rawValue)
     }
 
     /// `scrolls`: whether scrolling stays on inside the pane. The forms fit their pane, so it's off
@@ -147,6 +158,11 @@ private final class SettingsTabsController: NSViewController, NSToolbarDelegate 
     }
 
     // MARK: Switching
+
+    func select(title: String) {
+        guard let index = panes.firstIndex(where: { $0.title == title }) else { return }
+        select(index, animated: view.window?.isVisible == true)
+    }
 
     private func select(_ index: Int, animated: Bool) {
         guard index != selected, let window = view.window else { return }

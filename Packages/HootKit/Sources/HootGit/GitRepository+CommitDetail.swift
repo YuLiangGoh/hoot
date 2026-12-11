@@ -128,7 +128,17 @@ public extension GitRepository {
     /// Where the current branch's commits can be seen on the web: the upstream's remote, or `origin`
     /// (or the only remote) when there's no upstream. `nil` when it isn't on GitHub, GitLab or Bitbucket.
     func webRemote() async -> RemoteWebURL? {
-        guard let remote = await remoteForWeb() else { return nil }
+        await remoteURLCandidates().lazy.compactMap(RemoteWebURL.init(remoteURL:)).first
+    }
+
+    /// The same remote's repository page on any host, for pull request status on hosts added in
+    /// Settings → Accounts (a self-hosted GitLab, GitHub Enterprise).
+    func remotePage() async -> URL? {
+        await remoteURLCandidates().lazy.compactMap(RemoteWebURL.page(remoteURL:)).first
+    }
+
+    private func remoteURLCandidates() async -> [String] {
+        guard let remote = await remoteForWeb() else { return [] }
         // `get-url` applies `insteadOf` rewrites, which can turn a shorthand into a real URL;
         // the configured URL is the fallback when the rewrite points somewhere local.
         var candidates: [String] = []
@@ -140,10 +150,10 @@ public extension GitRepository {
         {
             candidates.append(configured.output.trimmed)
         }
-        return candidates.lazy.compactMap(RemoteWebURL.init(remoteURL:)).first
+        return candidates
     }
 
-    private func remoteForWeb() async -> String? {
+    func remoteForWeb() async -> String? {
         if let head = try? await git(["symbolic-ref", "--quiet", "--short", "HEAD"], allowFailure: true), head.succeeded,
            let remote = try? await git(["config", "--get", "branch.\(head.output.trimmed).remote"], allowFailure: true),
            remote.succeeded, remote.output.trimmed != "."

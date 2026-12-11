@@ -22,6 +22,12 @@ public extension RepositoryStore {
         return try? await monitor.perform { await $0.webRemote() }
     }
 
+    /// The repository's page on the host its remote names, known or not.
+    func remotePage(_ id: UUID) async -> URL? {
+        guard let monitor = monitors[id] else { return nil }
+        return try? await monitor.perform { await $0.remotePage() }
+    }
+
     /// Makes a new commit undoing `hash`, showing the repository as busy meanwhile. Returns the new commit.
     @discardableResult
     func revert(_ id: UUID, hash: String) async throws(GitError) -> String {
