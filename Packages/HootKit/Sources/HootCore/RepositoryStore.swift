@@ -186,6 +186,10 @@ public final class RepositoryStore {
             }
             if error.kind == .pathMissing {
                 watchers.removeValue(forKey: id)?.stop()
+            } else {
+                // Keep watching, so the repository recovers by itself once the cause goes away
+                // (another tool held the index, a branch switch was half done…).
+                await startWatching(id, monitor: monitor)
             }
         }
         update(id) { snapshot in

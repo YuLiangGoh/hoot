@@ -56,6 +56,23 @@ final class StoreSettingsTests: XCTestCase {
         XCTAssertTrue(followed, "watching again")
     }
 
+    func testFailedFirstReadStillWatchesAndRecovers() async throws {
+        let repo = try await fixture.makeRepo()
+        let index = repo.appendingPathComponent(".git/index")
+        try Data("not an index".utf8).write(to: index)
+        let store = makeStore()
+        await store.start()
+        defer { store.stop() }
+        try await store.add(repo)
+        let id = try XCTUnwrap(store.items.first?.id)
+        XCTAssertNotNil(store.items.first?.snapshot.refreshError, "status can't read a broken index")
+        XCTAssertNotNil(store.watchers[id], "watched though the first read failed")
+
+        try FileManager.default.removeItem(at: index)
+        let recovered = await waitUntil(.seconds(5)) { store.items.first?.snapshot.refreshError == nil }
+        XCTAssertTrue(recovered, "the next change re-reads the status, clearing the error")
+    }
+
     func testSwitchingGitReReadsEveryRepository() async throws {
         let repo = try await fixture.makeRepo()
         let store = makeStore()
