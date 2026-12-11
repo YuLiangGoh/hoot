@@ -310,6 +310,7 @@ private extension AppDelegate {
     /// Opening the SwiftUI `Settings` scene from AppKit code in a menu-bar-only app is unreliable
     /// (`openSettings` needs a SwiftUI view context), so Hoot owns the window instead.
     func openSettingsWindow() {
+        let screen = panelHost?.activeScreen
         panelHost?.close()
         if settingsWindow == nil, let popoverModel {
             let window = SettingsWindow.make(
@@ -329,6 +330,12 @@ private extension AppDelegate {
                 }
             }
             settingsWindow = window
+        }
+        // One window for the whole run: open it on the display in use, not where it was last.
+        if let window = settingsWindow, !window.isVisible, let screen,
+           let frame = SettingsPlacement.frame(for: window.frame, in: screen.visibleFrame)
+        {
+            window.setFrame(frame, display: false)
         }
         NSApp.activate()
         settingsWindow?.makeKeyAndOrderFront(nil)

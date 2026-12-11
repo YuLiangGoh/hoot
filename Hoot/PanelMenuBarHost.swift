@@ -166,6 +166,14 @@ final class PanelMenuBarHost: NSObject {
         panel.isVisible
     }
 
+    /// The display in use: the popover's while it's open, else the one with the pointer.
+    var activeScreen: NSScreen? {
+        if isOpen, let screen = panel.screen {
+            return screen
+        }
+        return NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
+    }
+
     func toggle() {
         if isOpen {
             close()
