@@ -127,7 +127,8 @@ final class SnapshotRenderTests: XCTestCase {
         }
     }
 
-    /// Settings → Accounts with a gitlab.com account open whose host takes no key yet (demo SSH), and Generate Key….
+    /// Settings → Accounts with a gitlab.com account open whose host key isn't trusted yet (demo SSH), Generate Key…
+    /// and Trust Host Key….
     func testRenderAccountsSSH() throws {
         let dir = try XCTUnwrap(ProcessInfo.processInfo.environment["HOOT_SNAPSHOT_DIR"].map { URL(fileURLWithPath: $0) })
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

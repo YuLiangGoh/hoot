@@ -307,7 +307,14 @@ final class SettingsUITests: XCTestCase {
         attach(window, "accounts-two")
 
         tap(element("account-row-github.com"))
-        tap(element("remove-account-github.com"))
+        // Below the account's SSH steps: the list scrolls inside its fixed height.
+        let remove = element("remove-account-github.com")
+        let list = window.scrollViews["settings-accounts"].firstMatch
+        for _ in 0 ..< 10 where !list.frame.contains(remove.frame) {
+            list.scroll(byDeltaX: 0, deltaY: list.frame.midY - remove.frame.midY)
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        tap(remove)
         let confirm = app.buttons["Remove Account"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 3), "removing asks first")
         confirm.click()

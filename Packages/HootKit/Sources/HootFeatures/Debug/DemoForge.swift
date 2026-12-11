@@ -101,7 +101,7 @@
         }
 
         /// SSH for demo runs, never `~/.ssh` or the Keychain: keys go to a folder in the temporary directory,
-        /// github.com accepts a key and gitlab.com only once a key was generated there.
+        /// github.com accepts a key; gitlab.com needs its host key trusted, then a key generated there.
         public static var ssh: SSHSetup {
             let home = FileManager.default.temporaryDirectory
                 .appendingPathComponent("HootDemoSSH-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
@@ -125,6 +125,15 @@
                             status: 1,
                             output: "Hi hoot-demo! You've successfully authenticated, but GitHub does not provide shell access."
                         )
+                    }
+                    // gitlab.com starts untrusted, so the checklist begins at its first step.
+                    let hostname = String(host.split(separator: "@").last ?? "")
+                    let knownHosts = (
+                        try? String(contentsOf: home.appendingPathComponent(".ssh/known_hosts"), encoding: .utf8)
+                    ) ??
+                        ""
+                    if !knownHosts.split(separator: "\n").contains(where: { $0.hasPrefix("\(hostname) ") }) {
+                        return ToolOutput(status: 255, output: "Host key verification failed.")
                     }
                     return generated
                         ? ToolOutput(status: 0, output: "Welcome to GitLab, @hoot-demo!")
