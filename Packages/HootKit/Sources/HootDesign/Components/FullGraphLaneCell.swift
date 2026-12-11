@@ -149,6 +149,9 @@ public struct FullGraphLaneCell: View {
 }
 
 /// A compact pill showing a branch, remote branch, or tag on a commit row in the full graph window.
+///
+/// Status colours mean status only (design README), so kinds differ by their symbol, not their
+/// colour: neutral pills, with HEAD marked the way a selection is (`accent-text` on `accent-fill`).
 public struct GraphRefBadge: View {
     public enum Style: Sendable, Equatable {
         case head
@@ -169,7 +172,7 @@ public struct GraphRefBadge: View {
         HStack(spacing: HootSpace.s2) {
             if let symbol {
                 Image(systemName: symbol)
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: 10.5, weight: .semibold))
             }
             Text(name)
                 .hootText(HootType.label)
@@ -188,8 +191,7 @@ public struct GraphRefBadge: View {
 
     private var symbol: String? {
         switch style {
-        case .head: "arrow.triangle.branch"
-        case .localBranch: nil
+        case .head, .localBranch: "arrow.branch"
         case .remoteBranch: "cloud"
         case .tag: "tag"
         }
@@ -197,28 +199,17 @@ public struct GraphRefBadge: View {
 
     private var foreground: Color {
         switch style {
-        case .head: HootColor.onAccent
-        case .localBranch: HootColor.accentText
-        case .remoteBranch: HootColor.info
-        case .tag: HootColor.warning
+        case .head: HootColor.accentText
+        case .localBranch: HootColor.textPrimary
+        case .remoteBranch, .tag: HootColor.textSecondary
         }
     }
 
     private var background: Color {
-        switch style {
-        case .head: HootColor.accent
-        case .localBranch: HootColor.accentFill
-        case .remoteBranch: HootColor.infoFill
-        case .tag: HootColor.warningFill
-        }
+        style == .head ? HootColor.accentFill : HootColor.surfaceSecondary
     }
 
     private var border: Color {
-        switch style {
-        case .head: Color.clear
-        case .localBranch: HootColor.accentText.opacity(0.25)
-        case .remoteBranch: HootColor.info.opacity(0.25)
-        case .tag: HootColor.warning.opacity(0.25)
-        }
+        style == .head ? HootColor.accentText : HootColor.separator
     }
 }

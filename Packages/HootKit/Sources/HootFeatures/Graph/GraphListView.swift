@@ -46,7 +46,8 @@ struct GraphListView: View {
                 commitList
             }
         }
-        .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+        .frame(minWidth: 420, idealWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
+        .layoutPriority(1)
         .background(HootColor.background)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("graph-list")
@@ -136,6 +137,13 @@ private struct GraphCommitRow: View {
                 if refs.count > 4 {
                     GraphRefBadge(name: "+\(refs.count - 4)", style: .localBranch)
                 }
+                if isSearchMatch {
+                    // A symbol as well as the tint: colour alone never carries state.
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(HootColor.textSecondary)
+                        .accessibilityHidden(true)
+                }
                 Text(commit.subject)
                     .font(HootType.path.font.weight(isHead ? .semibold : .regular))
                     .foregroundStyle(HootColor.textPrimary)
@@ -154,7 +162,8 @@ private struct GraphCommitRow: View {
                 .font(HootType.meta.font)
                 .foregroundStyle(HootColor.textSecondary)
                 .lineLimit(1)
-                .frame(width: 44, alignment: .trailing)
+                // Room for "29 Nov" as well as "now" and "3h".
+                .frame(width: 56, alignment: .trailing)
 
             Text(commit.shortHash)
                 .font(HootType.mono.font)
@@ -169,7 +178,7 @@ private struct GraphCommitRow: View {
         .onTapGesture(perform: onSelect)
         .onHover { isHovered = $0 }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityLabel)
+        .accessibilityLabel(isSearchMatch ? accessibilityLabel + ", search match" : accessibilityLabel)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("graph-commit-\(commit.shortHash)")
     }
@@ -198,7 +207,7 @@ private struct GraphCommitRow: View {
             return HootColor.accentFill
         }
         if isSearchMatch {
-            return HootColor.warningFill
+            return HootColor.fillPressed
         }
         if isHovered {
             return HootColor.fillHover

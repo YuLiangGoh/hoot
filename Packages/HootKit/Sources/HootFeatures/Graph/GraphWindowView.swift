@@ -109,7 +109,7 @@ public struct GraphWindowView: View {
             if let status = model.statusMessage {
                 Text(status)
                     .font(HootType.meta.font)
-                    .foregroundStyle(HootColor.accentText)
+                    .foregroundStyle(HootColor.textSecondary)
                     .transition(.opacity)
             }
 
@@ -216,10 +216,8 @@ public struct GraphWindowView: View {
         .background(HootColor.surface, in: RoundedRectangle(cornerRadius: HootRadius.sm, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: HootRadius.sm, style: .continuous)
-                .strokeBorder(
-                    isSearchFocused ? HootColor.focusRing : HootColor.controlBorder,
-                    lineWidth: isSearchFocused ? 1.5 : 0.5
-                )
+                .strokeBorder(isSearchFocused ? Color.clear : HootColor.controlBorder, lineWidth: 0.5)
         )
+        .hootFocusRing(isSearchFocused, cornerRadius: HootRadius.sm, inset: 0)
     }
 }

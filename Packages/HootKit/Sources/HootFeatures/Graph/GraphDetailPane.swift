@@ -15,7 +15,7 @@ struct GraphDetailPane: View {
                 commitDetailView
             }
         }
-        .frame(minWidth: 300, idealWidth: 380, maxWidth: 560, maxHeight: .infinity, alignment: .top)
+        .frame(minWidth: 280, idealWidth: 340, maxWidth: 420, maxHeight: .infinity, alignment: .top)
         .background(HootColor.surface)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("graph-detail-pane")

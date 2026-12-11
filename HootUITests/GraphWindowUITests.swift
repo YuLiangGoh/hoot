@@ -44,6 +44,7 @@ final class GraphWindowUITests: XCTestCase {
         tap(searchField)
         searchField.typeText("search")
         XCTAssertTrue(element("graph-search-count").waitForExistence(timeout: 5))
+        attach("graph-window-search-light")
 
         // Clear search with Esc
         app.typeKey(.escape, modifierFlags: [])

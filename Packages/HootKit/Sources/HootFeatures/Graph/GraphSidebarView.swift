@@ -14,12 +14,9 @@ struct GraphSidebarView: View {
                     .foregroundStyle(HootColor.textSecondary)
                 Spacer()
                 if !model.isShowingAllRefs {
-                    Button("Show All") {
+                    HootButton("Show All", kind: .plain, size: .small) {
                         model.showAllRefs()
                     }
-                    .buttonStyle(.plain)
-                    .font(HootType.label.font)
-                    .foregroundStyle(HootColor.accentText)
                     .accessibilityIdentifier("graph-show-all-refs")
                 }
             }
@@ -53,7 +50,7 @@ struct GraphSidebarView: View {
             }
         }
         .frame(minWidth: 160, idealWidth: 200, maxWidth: 300, maxHeight: .infinity)
-        .background(HootColor.surfaceSecondary.opacity(0.45))
+        .background(HootColor.surface)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("graph-sidebar")
     }
@@ -96,11 +93,15 @@ private struct GraphSidebarRefRow: View {
 
     var body: some View {
         HStack(spacing: HootSpace.s6) {
+            Toggle(isOn: Binding(get: { isChecked }, set: { _ in onToggle() })) {
+                Text(displayName)
+            }
+            .toggleStyle(HootCheckboxStyle())
+            .frame(width: 16)
+            .accessibilityLabel("\(displayName), \(isChecked ? "shown" : "hidden")")
+            .accessibilityIdentifier("graph-ref-\(ref.fullName)")
             Button(action: onToggle) {
                 HStack(spacing: HootSpace.s6) {
-                    Image(systemName: isChecked ? "checkmark.square.fill" : "square")
-                        .font(.system(size: 12))
-                        .foregroundStyle(isChecked ? HootColor.accent : HootColor.textTertiary)
                     Text(displayName)
                         .font(ref.isHead ? HootType.path.font.weight(.semibold) : HootType.path.font)
                         .foregroundStyle(isChecked ? HootColor.textPrimary : HootColor.textSecondary)
@@ -109,15 +110,15 @@ private struct GraphSidebarRefRow: View {
                     if ref.isHead {
                         Text("HEAD")
                             .font(HootType.mono.font)
-                            .foregroundStyle(HootColor.accentText)
+                            .foregroundStyle(HootColor.textSecondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(displayName), \(isChecked ? "shown" : "hidden")")
-            .accessibilityIdentifier("graph-ref-\(ref.fullName)")
+            // The checkbox is the control VoiceOver uses; the name is a bigger target for the pointer.
+            .accessibilityHidden(true)
         }
         .padding(.horizontal, HootSpace.s12)
         .padding(.vertical, HootSpace.s4)
