@@ -58,7 +58,7 @@ final class GraphModelTests: XCTestCase {
 
         // Hide feat/side -> only main's 2 commits remain
         model.toggleRef("refs/heads/feat/side")
-        try await Task.sleep(for: .milliseconds(250))
+        await model.waitForPendingLoad()
         XCTAssertFalse(model.isShowingAllRefs)
         XCTAssertFalse(model.commits.contains { $0.hash == sideHash })
         XCTAssertEqual(model.commits.count, 2)
@@ -70,7 +70,7 @@ final class GraphModelTests: XCTestCase {
 
         // Show all restores feat/side
         model.showAllRefs()
-        try await Task.sleep(for: .milliseconds(250))
+        await model.waitForPendingLoad()
         XCTAssertTrue(model.isShowingAllRefs)
         XCTAssertEqual(model.commits.count, 3)
     }

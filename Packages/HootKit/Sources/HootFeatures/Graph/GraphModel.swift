@@ -246,6 +246,11 @@ public final class GraphModel {
         }
     }
 
+    /// Waits for a reload started by a filter change or a snapshot update to finish (for tests).
+    func waitForPendingLoad() async {
+        await loadTask?.value
+    }
+
     func reloadForFilterChange() {
         loadTask?.cancel()
         loadTask = Task { [weak self] in

@@ -74,6 +74,20 @@ final class GitRunnerTests: XCTestCase {
         XCTAssertLessThan(ContinuousClock.now - start, .seconds(3), "returned without waiting for the children")
     }
 
+    /// Git exits, but a child it left in the background (like auto-maintenance after a commit) still
+    /// holds stdout and stderr: the result comes back with what git wrote, not when the child ends.
+    func testReturnsWhenGitExitsWhileABackgroundChildHoldsThePipes() async throws {
+        let start = ContinuousClock.now
+        let result = try await runner.run(
+            ["-c", "alias.leave=!echo done; sleep 30 &", "leave"],
+            in: tempDir,
+            timeout: .seconds(20)
+        )
+        XCTAssertEqual(result.exitCode, 0)
+        XCTAssertEqual(String(decoding: result.stdout, as: UTF8.self), "done\n")
+        XCTAssertLessThan(ContinuousClock.now - start, .seconds(6), "didn't wait for the background child")
+    }
+
     func testCancellationTerminatesGit() async throws {
         let runner = runner
         let dir = tempDir
