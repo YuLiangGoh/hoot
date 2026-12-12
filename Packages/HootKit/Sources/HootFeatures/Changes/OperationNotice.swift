@@ -11,22 +11,39 @@ struct OperationNotice: View {
     let operation: RepoOperation
 
     var body: some View {
-        let copy = Self.copy(operation)
+        let copy = Self.copy(operation, conflicts: item.snapshot.status?.changes.count(where: { $0.kind == .conflicted }) ?? 0)
         InlineFeedback(.info, title: copy.title, message: copy.message) {
-            HootButton("Open in Terminal", systemImage: "terminal", kind: .plain, size: .small) {
-                model.open(item.id, in: .terminal)
+            if operation == .merge {
+                // Phase 22: Hoot aborts merges itself.
+                HootButton(
+                    "Abort Merge…",
+                    kind: .plain,
+                    size: .small,
+                    loadingTitle: model.pending[item.id] == .action(.abortMerge) ? "Aborting merge…" : nil
+                ) {
+                    model.abortMerge(item.id)
+                }
+                .disabled(!model.canStart(item))
+                .help("Cancel the merge and go back to how the branch was before it")
+                .accessibilityIdentifier("abort-merge-button")
+            } else {
+                HootButton("Open in Terminal", systemImage: "terminal", kind: .plain, size: .small) {
+                    model.open(item.id, in: .terminal)
+                }
             }
         }
         .accessibilityIdentifier("operation-notice")
     }
 
-    static func copy(_ operation: RepoOperation) -> (title: String, message: String) {
+    static func copy(_ operation: RepoOperation, conflicts: Int = 0) -> (title: String, message: String) {
         switch operation {
         case .merge:
             (
                 "Merge in progress",
-                "Resolve any conflicts, then commit every file to finish the merge. "
-                    + "To cancel it, run `git merge --abort` in Terminal."
+                conflicts > 0
+                    ? "Resolve the \(conflicts == 1 ? "conflicted file" : "\(conflicts) conflicted files") below: keep a side, "
+                    + "or edit in your editor and mark it resolved. Then commit every file to finish the merge."
+                    : "Commit every file to finish the merge, or abort it to go back."
             )
         case .cherryPick:
             (

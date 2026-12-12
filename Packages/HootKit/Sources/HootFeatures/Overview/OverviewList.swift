@@ -149,7 +149,8 @@ private struct OverviewRow: View {
         let problem = model.problem(for: item)
         let showsWorkspace = showsWell && !ExpandedWell.replacesWorkspace(problem)
         let showsSwitcher = showsWorkspace && model.isBranchSwitcherOpen(item.id)
-        let showsWorkspaceItems = showsWorkspace && !showsSwitcher
+        let mergeSheet = showsWorkspace ? model.mergeSheet.flatMap { $0.repositoryID == item.id ? $0 : nil } : nil
+        let showsWorkspaceItems = showsWorkspace && !showsSwitcher && mergeSheet == nil
         let busy = OverviewPresentation.busyLabel(item.snapshot)
         let branchStatus = item.snapshot.status
         VStack(spacing: 0) {
@@ -173,6 +174,9 @@ private struct OverviewRow: View {
             .accessibilityIdentifier("repo-row-\(item.repository.displayName)")
             if showsSwitcher {
                 BranchSwitcherView(model: model, item: item, focus: focus)
+                    .transition(.opacity)
+            } else if let mergeSheet {
+                PopoverMergeSheet(model: model, sheet: mergeSheet, id: item.id, focus: focus)
                     .transition(.opacity)
             } else if showsWorkspace {
                 WorkspaceHead(model: model, item: item, failure: problem, focus: focus, hasSwitched: $hasSwitchedTab)

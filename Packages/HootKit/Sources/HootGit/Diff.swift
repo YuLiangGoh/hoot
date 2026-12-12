@@ -11,6 +11,8 @@ public struct FileDiff: Sendable, Equatable {
     public var oldMode: String?
     public var newMode: String?
     public var content: DiffContent
+    /// For a file both sides of a merge changed: `content` compares ours (old) with theirs (new).
+    public var conflictSides: ConflictSides?
 
     public var isNew: Bool {
         oldMode == nil && newMode != nil
@@ -29,8 +31,10 @@ public struct FileDiff: Sendable, Equatable {
         oldPath: String? = nil,
         oldMode: String? = nil,
         newMode: String? = nil,
-        content: DiffContent
+        content: DiffContent,
+        conflictSides: ConflictSides? = nil
     ) {
+        self.conflictSides = conflictSides
         self.path = path
         self.oldPath = oldPath
         self.oldMode = oldMode
@@ -46,7 +50,7 @@ public enum DiffContent: Sendable, Equatable {
     case binary(oldSize: Int?, newSize: Int?)
     /// The submodule points at another commit, or has changes of its own (`isDirty`).
     case submodule(oldCommit: String?, newCommit: String?, isDirty: Bool)
-    /// Unmerged: resolved in the editor, not shown as a diff.
+    /// Unmerged, with only one side to show (deleted on the other): resolved in the editor or by keeping a side.
     case conflicted
     /// Over `GitRepository.diffLineLimit` lines or `diffByteLimit` bytes.
     case tooLarge

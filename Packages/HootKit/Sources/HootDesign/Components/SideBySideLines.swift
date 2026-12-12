@@ -14,6 +14,8 @@ public struct SideBySideLines: View {
     let selectedSide: SideBySideRows.Side?
     let onSelect: ((Int, SideBySideRows.Side, Bool) -> Void)?
     let onCopy: ((Int, SideBySideRows.Side) -> Void)?
+    /// Over the columns instead of "Before" and "After": a conflict's "Ours · main" and "Theirs · feature".
+    let columnTitles: (left: String, right: String)?
 
     static let dividerWidth: CGFloat = 1
 
@@ -23,8 +25,10 @@ public struct SideBySideLines: View {
         selection: DiffSelection? = nil,
         selectedSide: SideBySideRows.Side? = nil,
         onSelect: ((Int, SideBySideRows.Side, Bool) -> Void)? = nil,
-        onCopy: ((Int, SideBySideRows.Side) -> Void)? = nil
+        onCopy: ((Int, SideBySideRows.Side) -> Void)? = nil,
+        columnTitles: (left: String, right: String)? = nil
     ) {
+        self.columnTitles = columnTitles
         self.rows = rows
         self.minWidth = minWidth
         self.selection = selection
@@ -77,9 +81,15 @@ public struct SideBySideLines: View {
     /// "Before" and "After" over the columns, saying when a side is empty because the file is new or deleted.
     private var header: some View {
         HStack(spacing: 0) {
-            columnTitle(hasOld ? "Before" : "Before · New file")
-            divider
-            columnTitle(hasNew ? "After" : "After · Deleted")
+            if let columnTitles {
+                columnTitle(columnTitles.left)
+                divider
+                columnTitle(columnTitles.right)
+            } else {
+                columnTitle(hasOld ? "Before" : "Before · New file")
+                divider
+                columnTitle(hasNew ? "After" : "After · Deleted")
+            }
         }
         .frame(height: DiffLines.rowHeight + HootSpace.s6)
         .background(HootColor.surfaceSecondary)

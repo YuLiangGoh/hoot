@@ -28,6 +28,8 @@ public enum PopoverFocus: Hashable, Sendable {
     case branch(UUID, String)
     case newBranch(UUID)
     case newBranchName(UUID)
+    /// The merge sheet's message field (Phase 22).
+    case mergeMessage(UUID)
 }
 
 /// A brief message in the footer (R6), replacing the status line for a few seconds.
@@ -56,6 +58,9 @@ public final class PopoverModel {
                 }
                 if openBranchSwitcherID != nil, openBranchSwitcherID != expandedID {
                     closeBranchSwitcher(returningFocus: false)
+                }
+                if let mergeSheet, mergeSheet.repositoryID != expandedID {
+                    self.mergeSheet = nil
                 }
             }
         }
@@ -88,6 +93,9 @@ public final class PopoverModel {
     public internal(set) var createBranchError: GitError?
     /// A failed branch switch, shown inline at the top of the workspace without marking the row as broken.
     public internal(set) var switchErrors: [UUID: SwitchFailure] = [:]
+    /// Merge Into Current Branch…, shown in place of the branch switcher (Phase 22).
+    public internal(set) var mergeSheet: MergeSheetModel?
+    public internal(set) var mergeFocusRequests = 0
     public internal(set) var branchSearchFocusRequests = 0
     public internal(set) var newBranchFocusRequests = 0
     /// The file whose diff the side panel shows, if any.

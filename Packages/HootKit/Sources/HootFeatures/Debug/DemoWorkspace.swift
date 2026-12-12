@@ -26,6 +26,8 @@
             case groups
             /// Full graph window demo (Phase 19): 20,000 commits, branches, tags, merges and an octopus merge.
             case graph
+            /// Merge Into Current Branch… (Phase 22): one branch merges cleanly, one conflicts, one fast-forwards, one is remote.
+            case merge
         }
 
         /// For checking notifications by hand (`-HootDemoNewCommits <count>`, Phase 17): teammates push
@@ -121,8 +123,8 @@
                 failingFetches = ["billing-service"]
             case .stress:
                 repositories = try await builder.stressRepositories()
-            case .graph:
-                repositories = try await makeGraph(builder: builder)
+            case .graph, .merge:
+                repositories = try await scenario == .graph ? makeGraph(builder: builder) : builder.mergeRepositories()
             }
             try save(repositories, scenario: scenario, to: persistence)
             return (persistence, failingFetches)

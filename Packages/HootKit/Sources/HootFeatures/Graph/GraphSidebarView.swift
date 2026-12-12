@@ -67,8 +67,10 @@ struct GraphSidebarView: View {
                 GraphSidebarRefRow(
                     ref: ref,
                     isChecked: model.isRefVisible(ref.fullName),
+                    mergeTitle: model.mergeMenuTitle(for: ref),
                     onToggle: { model.toggleRef(ref.fullName) },
-                    onShowOnly: { model.showOnlyRef(ref.fullName) }
+                    onShowOnly: { model.showOnlyRef(ref.fullName) },
+                    onMerge: { model.openMerge(ref) }
                 )
             }
         }
@@ -78,8 +80,10 @@ struct GraphSidebarView: View {
 private struct GraphSidebarRefRow: View {
     let ref: GraphRef
     let isChecked: Bool
+    let mergeTitle: String?
     let onToggle: () -> Void
     let onShowOnly: () -> Void
+    let onMerge: () -> Void
     @State private var isHovered = false
 
     private var displayName: String {
@@ -126,6 +130,10 @@ private struct GraphSidebarRefRow: View {
         .onHover { isHovered = $0 }
         .contextMenu {
             Button("Show Only \(displayName)") { onShowOnly() }
+            if let mergeTitle {
+                Divider()
+                Button(mergeTitle, systemImage: "arrow.triangle.merge") { onMerge() }
+            }
         }
     }
 }

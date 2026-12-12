@@ -13,7 +13,11 @@ final class SidePanelUITests: XCTestCase {
 
     /// Launches on the demo and expands track-api, whose files are then in view.
     private func launch() {
-        app.launchArguments = ["-HootDemo", "mixed", "-HootOpenPopoverOnLaunch"]
+        // Settings of its own: a diff layout saved as side by side would change the lines' labels.
+        app.launchArguments = [
+            "-HootDemo", "mixed", "-HootOpenPopoverOnLaunch",
+            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests.side-panel.\(UUID().uuidString)",
+        ]
         app.launch()
         XCTAssertTrue(search.waitForExistence(timeout: 20))
         let trackAPI = element("repo-row-track-api")

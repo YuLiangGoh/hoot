@@ -28,6 +28,9 @@ public extension PopoverModel {
             guard !isCollapsed(section) else { return header }
             return header + section.items.flatMap { item -> [PopoverFocus] in
                 guard item.id == expandedID, !item.snapshot.isChecking else { return [.row(item.id)] }
+                if mergeSheet?.repositoryID == item.id {
+                    return [.row(item.id), .mergeMessage(item.id)]
+                }
                 if openBranchSwitcherID == item.id {
                     return [.row(item.id)] + BranchSwitcherModel.focusStops(self, item: item)
                 }

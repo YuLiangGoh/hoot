@@ -36,6 +36,9 @@ public struct ErrorCopy: Equatable, Sendable {
         case .popStash: return "Couldn’t pop stash"
         case .applyStash: return "Couldn’t apply stash"
         case .dropStash: return "Couldn’t drop stash"
+        case .merge: return "Couldn’t merge"
+        case .abortMerge: return "Couldn’t abort the merge"
+        case .resolveConflict: return "Couldn’t resolve the conflict"
         case nil:
             if error.kind == .notARepository {
                 return "Not a Git repository"
@@ -83,6 +86,9 @@ public struct ErrorCopy: Equatable, Sendable {
             case .applyStash:
                 "Applying the stash stopped with conflicts\(inFiles(paths)). "
                     + "Resolve them in your editor."
+            case .merge:
+                "The merge stopped with conflicts\(inFiles(paths)). Resolve them in Changes or your editor, "
+                    + "then commit every file to finish it."
             default:
                 "The pull stopped with conflicts\(inFiles(paths)). Resolve them in your editor, then commit."
             }
@@ -127,6 +133,12 @@ public struct ErrorCopy: Equatable, Sendable {
             "There are no local changes to stash."
         case .stashNotFound:
             "That stash no longer exists. Refresh the list and try again."
+        case .notFastForward:
+            "Both branches have new commits, so this can’t be a fast-forward. Choose a merge commit instead."
+        case .noMergeInProgress:
+            "There’s no merge in progress any more. Refresh to see the current state."
+        case .notConflicted:
+            "That file isn’t conflicted any more. Refresh to see the current state."
         case .timedOut:
             "Git took too long to respond. Check your connection, then try again."
         case .cancelled:
@@ -160,10 +172,15 @@ public struct ErrorCopy: Equatable, Sendable {
             }
             return "\(target) would be overwritten by switching. Commit or stash them first."
         }
+        if action == .merge {
+            return "Merging would overwrite your uncommitted changes\(inFiles(paths)). "
+                + "Commit them first, or stash them for the merge and put them back after."
+        }
         let verb = switch action {
         case .revert: "Reverting"
         case .popStash: "Popping this stash"
         case .applyStash: "Applying this stash"
+        case .merge: "Merging"
         default: "Pulling"
         }
         return "\(verb) would overwrite your uncommitted changes\(inFiles(paths)). "

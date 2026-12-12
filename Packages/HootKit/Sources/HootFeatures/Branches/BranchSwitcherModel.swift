@@ -223,7 +223,7 @@ enum BranchSwitcherModel {
             parts.append("remote branch")
         }
         if !spokenAge.isEmpty {
-            parts.append("updated \(spokenAge) ago")
+            parts.append("updated \(spokenAge)")
         }
         let tooltip: String = if branch.isRemote {
             "\(branch.name) (creates local branch \(branch.localName))"

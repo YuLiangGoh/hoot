@@ -5,6 +5,7 @@ import HootGit
 public enum RepoAction: String, Sendable, Equatable {
     case fetch, pull, push, commit, discard, revert, switchBranch, createBranch
     case stash, popStash, applyStash, dropStash
+    case merge, abortMerge, resolveConflict
 }
 
 /// The live state of one repository, as the UI shows it.

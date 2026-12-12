@@ -358,6 +358,20 @@ extension PanelMenuBarHost: PopoverHost {
         }
     }
 
+    func confirmAbortMerge(branch: String) async -> Bool {
+        presentModal {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Abort the merge?"
+            alert.informativeText = "\(branch) goes back to how it was before the merge. "
+                + "Conflicts you’ve resolved so far are lost; other uncommitted changes are kept."
+            alert.addButton(withTitle: "Abort Merge")
+            alert.addButton(withTitle: "Cancel")
+            alert.buttons.first?.hasDestructiveAction = true
+            return alert.runModal() == .alertFirstButtonReturn
+        }
+    }
+
     func confirmDropStash(message: String) async -> Bool {
         presentModal {
             let alert = NSAlert()

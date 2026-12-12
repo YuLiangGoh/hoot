@@ -35,6 +35,8 @@ public struct DiffPanelView: View {
     public var body: some View {
         VStack(spacing: 0) {
             if let open = model.openDiff, let change = model.openDiffChange {
+                // A conflict is always ours beside theirs (Phase 22), so the layout switch doesn't apply.
+                let isConflict = model.openDiffConflictSides != nil
                 DiffHeader(
                     path: change.path,
                     oldPath: change.originalPath,
@@ -44,7 +46,7 @@ public struct DiffPanelView: View {
                     openTargets: change.kind == .deleted ? [] : model.fileTargets(for: open.repositoryID),
                     onOpen: { model.openFile(open.repositoryID, change, at: $0) },
                     onClose: { model.closeDiff() },
-                    layout: settings?.diffLayout,
+                    layout: isConflict ? nil : settings?.diffLayout,
                     onToggleLayout: { settings?.toggleDiffLayout() }
                 )
                 Rectangle()
@@ -82,8 +84,9 @@ public struct DiffPanelView: View {
             } else {
                 DiffView(
                     open.rows,
-                    layout: settings?.diffLayout ?? .inline,
+                    layout: diff.conflictSides == nil ? settings?.diffLayout ?? .inline : .sideBySide,
                     focusRequests: model.diffFocusRequests,
+                    columnTitles: diff.conflictSides.map(DiffPresentation.conflictTitles),
                     onLeave: { model.leaveDiff() }
                 )
                 // Another file starts with nothing selected.

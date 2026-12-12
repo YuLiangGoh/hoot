@@ -38,7 +38,7 @@ icon:               ## Redraw the app icon (Hoot/Assets.xcassets/AppIcon.appicon
 gallery: build      ## Open the debug design gallery (every component, Light and Dark)
 	open build/Build/Products/Debug/Hoot.app --args -HootDesignGallery
 
-demo: build         ## Open the popover with fixture repositories (SCENARIO=mixed|clean|empty|loading|edge|stress|groups)
+demo: build         ## Open the popover with fixture repositories (SCENARIO=mixed|clean|empty|loading|edge|stress|groups|graph|merge)
 	open build/Build/Products/Debug/Hoot.app --args -HootDemo $(or $(SCENARIO),mixed) -HootOpenPopoverOnLaunch
 
 design-previews:    ## Render the design's HTML previews to build/design-previews (needs Chrome)

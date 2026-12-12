@@ -49,6 +49,11 @@ extension PanelMenuBarHost {
         movingFocus { (focused ? sidePanel : panel).makeKey() }
     }
 
+    /// A conflict's diff opened or closed: it's always side by side, so the panel's width follows.
+    func sidePanelWidthChanged() {
+        placeSidePanel()
+    }
+
     /// Keeps the side panel beside the popover's glass as the popover changes height.
     func placeSidePanel() {
         guard sidePanel.isVisible else { return }
@@ -58,7 +63,8 @@ extension PanelMenuBarHost {
     private func sidePanelFrame() -> NSRect {
         let glass = panel.glassFrame
         let screen = panel.screen ?? NSScreen.screens.first { $0.frame.intersects(glass) } ?? NSScreen.main
-        let width = settings.diffLayout == .sideBySide ? SidePanelPlacement.sideBySideWidth : SidePanelPlacement.preferredWidth
+        let wide = settings.diffLayout == .sideBySide || model.openDiffConflictSides != nil
+        let width = wide ? SidePanelPlacement.sideBySideWidth : SidePanelPlacement.preferredWidth
         return SidePanelPlacement.frame(beside: glass, visibleFrame: screen?.visibleFrame ?? glass, preferredWidth: width)
     }
 

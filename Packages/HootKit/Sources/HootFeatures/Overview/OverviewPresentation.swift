@@ -56,7 +56,9 @@ public enum OverviewPresentation {
         case .pull: snapshot.behind > 0
         case .commit, .discard: snapshot.changedFileCount > 0
         // Shown inline (side panel for revert, workspace banner for branch switch/stash), not on the row.
-        case .revert, .switchBranch, .createBranch, .stash, .popStash, .applyStash, .dropStash: false
+        case .revert, .switchBranch, .createBranch, .stash, .popStash, .applyStash, .dropStash, .merge: false
+        // Shown in Changes while the merge is still there to finish.
+        case .abortMerge, .resolveConflict: snapshot.status?.operationInProgress == .merge
         case .fetch: true
         }
     }
@@ -250,6 +252,8 @@ public enum OverviewPresentation {
             "Applied stash."
         case .dropStash:
             "Dropped stash."
+        case .abortMerge:
+            "Aborted the merge on \(branch)."
         default:
             "Done."
         }
@@ -282,6 +286,9 @@ extension RepoAction {
         case .popStash: "Popping stash…"
         case .applyStash: "Applying stash…"
         case .dropStash: "Dropping stash…"
+        case .merge: "Merging…"
+        case .abortMerge: "Aborting merge…"
+        case .resolveConflict: "Resolving…"
         }
     }
 }
@@ -308,7 +315,8 @@ extension RepoAction {
         case .commit: .commit
         case .discard: .discard
         case .revert: .commit
-        case .switchBranch, .createBranch, .stash, .popStash, .applyStash, .dropStash: .working
+        case .switchBranch, .createBranch, .stash, .popStash, .applyStash, .dropStash, .abortMerge, .resolveConflict: .working
+        case .merge: .pull
         }
     }
 }

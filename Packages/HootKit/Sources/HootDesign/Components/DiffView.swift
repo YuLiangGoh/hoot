@@ -75,6 +75,7 @@ public struct DiffView: View {
     let pairs: [SideBySideRow]
     let focusRequests: Int
     let onLeave: () -> Void
+    let columnTitles: (left: String, right: String)?
     @State private var selection: DiffSelection?
     @State private var side: SideBySideRows.Side = .right
     @State private var width: CGFloat = 0
@@ -88,9 +89,11 @@ public struct DiffView: View {
         _ rows: [DiffRow],
         layout: DiffLayout = .inline,
         focusRequests: Int = 0,
+        columnTitles: (left: String, right: String)? = nil,
         onLeave: @escaping () -> Void = {}
     ) {
         self.rows = rows
+        self.columnTitles = columnTitles
         self.layout = layout
         pairs = layout == .sideBySide ? SideBySideRows.make(rows) : []
         self.focusRequests = focusRequests
@@ -128,7 +131,8 @@ public struct DiffView: View {
                                     self.side = side
                                     select(id, extending: extending)
                                 },
-                                onCopy: { id, side in copy(id, in: SideBySideRows.lines(pairs, on: side)) }
+                                onCopy: { id, side in copy(id, in: SideBySideRows.lines(pairs, on: side)) },
+                                columnTitles: columnTitles
                             )
                         } else {
                             DiffLines(rows, minWidth: proxy.size.width, selection: selection, onSelect: select) {

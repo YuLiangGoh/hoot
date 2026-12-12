@@ -169,14 +169,21 @@ public struct BranchButton: View {
 public struct BranchRow: View {
     let model: BranchRowModel
     let onSelect: () -> Void
+    /// "Merge “x” into main…" (Phase 22): the context menu, ⌥-click and ⌥↩. `nil` for the current branch.
+    let merge: (title: String, action: () -> Void)?
 
     @Environment(\.hootForcedInteraction) private var forced
     @FocusState private var isFocused: Bool
     @State private var isHovered = false
     @State private var focusedByPointer = false
 
-    public init(_ model: BranchRowModel, onSelect: @escaping () -> Void = {}) {
+    public init(
+        _ model: BranchRowModel,
+        merge: (title: String, action: () -> Void)? = nil,
+        onSelect: @escaping () -> Void = {}
+    ) {
         self.model = model
+        self.merge = merge
         self.onSelect = onSelect
     }
 
@@ -228,7 +235,11 @@ public struct BranchRow: View {
         .onTapGesture {
             focusedByPointer = true
             isFocused = true
-            onSelect()
+            if let merge, NSEvent.modifierFlags.contains(.option) {
+                merge.action()
+            } else {
+                onSelect()
+            }
         }
         .onChange(of: isFocused) { _, focused in
             if !focused {
@@ -236,16 +247,42 @@ public struct BranchRow: View {
             }
         }
         .trackingHover($isHovered)
-        .help(model.tooltip)
+        .help(merge.map { "\(model.tooltip)\n⌥-click: \($0.title)" } ?? model.tooltip)
+        .contextMenu {
+            if let merge {
+                Button(merge.title, systemImage: "arrow.triangle.merge", action: merge.action)
+            }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(model.accessibilityLabel)
         .accessibilityAddTraits(model.isCurrent ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default, onSelect)
+        .modifier(MergeAccessibilityAction(merge: merge))
         .focusable()
         .focused($isFocused)
         .focusEffectDisabled()
-        .onKeyPress(.return) { onSelect(); return .handled }
+        .onKeyPress(.return, phases: .down) { press in
+            if let merge, press.modifiers.contains(.option) {
+                merge.action()
+            } else {
+                onSelect()
+            }
+            return .handled
+        }
         .onKeyPress(.space) { onSelect(); return .handled }
+    }
+
+    /// VoiceOver's actions menu offers the merge too.
+    private struct MergeAccessibilityAction: ViewModifier {
+        let merge: (title: String, action: () -> Void)?
+
+        func body(content: Content) -> some View {
+            if let merge {
+                content.accessibilityAction(named: Text(merge.title), merge.action)
+            } else {
+                content
+            }
+        }
     }
 
     private var iconName: String {

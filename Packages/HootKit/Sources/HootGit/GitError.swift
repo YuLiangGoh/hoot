@@ -63,6 +63,12 @@ public struct GitError: Error, Sendable, Equatable {
         case nothingToStash
         /// The target stash ref no longer exists.
         case stashNotFound
+        /// `git merge --ff-only` when both branches have new commits (Phase 22).
+        case notFastForward
+        /// Abort Merge… when no merge is in progress.
+        case noMergeInProgress
+        /// Keep Ours, Keep Theirs or Mark Resolved on a file that isn't conflicted (any more).
+        case notConflicted
         case timedOut
         case cancelled
         case unknown

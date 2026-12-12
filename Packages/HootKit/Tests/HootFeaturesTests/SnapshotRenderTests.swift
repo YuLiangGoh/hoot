@@ -80,7 +80,7 @@ final class SnapshotRenderTests: XCTestCase {
         }
     }
 
-    private func render(_ model: PopoverModel, scheme: ColorScheme, to url: URL) throws {
+    func render(_ model: PopoverModel, scheme: ColorScheme, to url: URL) throws {
         let wallpaper = ZStack {
             Color(red: 0.87, green: 0.89, blue: 0.93)
             RadialGradient(
@@ -215,7 +215,7 @@ final class SnapshotRenderTests: XCTestCase {
         return repos
     }
 
-    private func writePNG(of rootView: some View, scheme: ColorScheme, to url: URL) throws {
+    func writePNG(of rootView: some View, scheme: ColorScheme, to url: URL) throws {
         let view = rootView.environment(\.colorScheme, scheme)
         // A window that's never ordered in: `ImageRenderer` leaves scroll views and text fields blank.
         let hosting = NSHostingView(rootView: view)

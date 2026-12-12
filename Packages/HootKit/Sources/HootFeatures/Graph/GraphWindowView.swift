@@ -35,6 +35,15 @@ public struct GraphWindowView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(HootColor.background)
+        .sheet(isPresented: Binding(get: { model.mergeSheet != nil }, set: {
+            if !$0 {
+                model.closeMerge()
+            }
+        })) {
+            if let sheet = model.mergeSheet {
+                GraphMergeSheet(model: model, sheet: sheet)
+            }
+        }
         .onChange(of: currentSnapshot) { _, newValue in
             if let newValue {
                 model.snapshotDidChange(newValue)

@@ -120,6 +120,7 @@ public struct PopoverRootView: View {
         .onChange(of: panelHeight) { scrollIfSettled() }
         .animation(HootMotion.animation(HootMotion.expand, reduceMotion: reduceMotion), value: model.expandedID)
         .animation(HootMotion.animation(HootMotion.expand, reduceMotion: reduceMotion), value: model.openBranchSwitcherID)
+        .animation(HootMotion.animation(HootMotion.expand, reduceMotion: reduceMotion), value: model.mergeSheet?.repositoryID)
         .onKeyPress(.downArrow) { moveFocus(by: 1) }
         .onKeyPress(.upArrow) { moveFocus(by: -1) }
         // ←/→ collapse and expand the focused group (from its header or one of its rows).
@@ -223,6 +224,9 @@ public struct PopoverRootView: View {
             return .ignored
         }
         if case .newBranchName = focus {
+            return .ignored
+        }
+        if case .mergeMessage = focus {
             return .ignored
         }
         model.moveFocus(by: offset)

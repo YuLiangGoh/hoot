@@ -96,7 +96,9 @@ struct WorkspaceHead: View {
                     if let operation = item.snapshot.status?.operationInProgress {
                         OperationNotice(model: model, item: item, operation: operation)
                     }
-                    if changes.isEmpty {
+                    if changes.isEmpty, item.snapshot.status?.operationInProgress == .merge {
+                        MergeReadyNote(branch: item.snapshot.status?.branch.head)
+                    } else if changes.isEmpty {
                         NoChanges(model: model, item: item, focus: focus)
                     } else {
                         SelectAll(model: model, item: item, changes: changes)
@@ -160,11 +162,18 @@ struct WorkspaceFile: View {
     let focus: FocusState<PopoverFocus?>.Binding
 
     var body: some View {
-        // The rows' own padding lines their text up with the content above.
-        FileLine(model: model, id: id, change: change)
-            .focused(focus, equals: .file(id, change.path))
-            .id(PopoverFocus.file(id, change.path))
-            .padding(.horizontal, Workspace.inset - HootSpace.s6)
+        VStack(alignment: .leading, spacing: 0) {
+            // The rows' own padding lines their text up with the content above.
+            FileLine(model: model, id: id, change: change)
+                .focused(focus, equals: .file(id, change.path))
+                .id(PopoverFocus.file(id, change.path))
+            if model.showsConflictActions(id, change) {
+                ConflictActions(model: model, id: id, change: change)
+                    .padding(.leading, HootSpace.s6 + 16 + HootSpace.s8)
+                    .padding(.bottom, HootSpace.s4)
+            }
+        }
+        .padding(.horizontal, Workspace.inset - HootSpace.s6)
     }
 }
 
@@ -178,7 +187,9 @@ struct WorkspaceTail: View {
 
     var body: some View {
         let changes = item.snapshot.status?.changes ?? []
-        let listsFiles = model.draft(item.id).tab == .changes && !changes.isEmpty
+        let onChanges = model.draft(item.id).tab == .changes
+        // A merge with nothing left changed still shows the message and Commit, to finish it.
+        let listsFiles = onChanges && (!changes.isEmpty || item.snapshot.status?.operationInProgress == .merge)
         VStack(alignment: .leading, spacing: HootSpace.s10) {
             if listsFiles {
                 VStack(alignment: .leading, spacing: HootSpace.s10) {
@@ -274,7 +285,8 @@ private struct FileLine: View {
                 status: FileStatus(rawValue: change.kind.rawValue) ?? .modified,
                 additions: change.submodule == nil ? change.additions : nil,
                 deletions: change.submodule == nil ? change.deletions : nil,
-                note: change.submodule.map(Self.submoduleNote) ?? (change.isPartlyStaged ? "partly staged" : nil)
+                note: change.submodule.map(Self.submoduleNote) ?? change.conflictNote
+                    ?? (change.isPartlyStaged ? "partly staged" : nil)
             ),
             isIncluded: Binding(
                 get: { model.isIncluded(change, in: id) },
@@ -294,6 +306,7 @@ private struct FileLine: View {
             Button(model.isDiffOpen(id, change) ? "Hide Diff" : "Show Diff", systemImage: "text.alignleft") {
                 model.toggleDiff(id, change)
             }
+            ConflictMenuItems(model: model, id: id, change: change)
             Button("Reveal in Finder", systemImage: "folder") { model.revealFile(id, change) }
             Button("Copy Path", systemImage: "doc.on.doc") { model.copyFilePath(id, change) }
             if canDiscard {

@@ -32,6 +32,10 @@ public extension PopoverModel {
             focus = first
             return true
         }
+        if let mergeSheet {
+            closeMerge(returningFocus: true, id: mergeSheet.repositoryID)
+            return true
+        }
         if let switcherID = openBranchSwitcherID {
             if isCreatingBranch {
                 cancelNewBranch()
@@ -68,7 +72,7 @@ public extension PopoverModel {
     func moveFocus(by offset: Int) {
         let order = focusOrder
         switch focus {
-        case .commitMessage, .newBranchName:
+        case .commitMessage, .newBranchName, .mergeMessage:
             return
         case .search, nil:
             if offset > 0, let first = order.first {

@@ -79,7 +79,9 @@ struct GraphListView: View {
                                     isSearchMatch: model.searchMatchHashes.contains(commit.hash),
                                     now: context.date,
                                     accessibilityLabel: model.accessibilityLabel(for: commit, now: context.date),
-                                    onSelect: { model.selectCommit(commit.hash) }
+                                    mergeTitle: { model.mergeMenuTitle(for: $0) },
+                                    onSelect: { model.selectCommit(commit.hash) },
+                                    onMerge: { model.openMerge($0) }
                                 )
                                 .id(commit.hash)
                                 .onAppear {
@@ -123,9 +125,17 @@ private struct GraphCommitRow: View {
     let isSearchMatch: Bool
     let now: Date
     let accessibilityLabel: String
+    /// "Merge “x” into main…" for a badge's branch, `nil` when it can't be merged (Phase 22).
+    let mergeTitle: (GraphRef) -> String?
     let onSelect: () -> Void
+    let onMerge: (GraphRef) -> Void
 
     @State private var isHovered = false
+
+    /// The refs on this commit that can be merged, with their menu titles.
+    private var mergeable: [(ref: GraphRef, title: String)] {
+        refs.compactMap { ref in mergeTitle(ref).map { (ref, $0) } }
+    }
 
     var body: some View {
         HStack(spacing: HootSpace.s8) {
@@ -133,6 +143,11 @@ private struct GraphCommitRow: View {
             HStack(spacing: HootSpace.s6) {
                 ForEach(refs.prefix(4)) { ref in
                     GraphRefBadge(name: ref.name, style: badgeStyle(for: ref))
+                        .contextMenu {
+                            if let title = mergeTitle(ref) {
+                                Button(title, systemImage: "arrow.triangle.merge") { onMerge(ref) }
+                            }
+                        }
                 }
                 if refs.count > 4 {
                     GraphRefBadge(name: "+\(refs.count - 4)", style: .localBranch)
@@ -180,6 +195,11 @@ private struct GraphCommitRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isSearchMatch ? accessibilityLabel + ", search match" : accessibilityLabel)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityActions {
+            ForEach(mergeable, id: \.ref.id) { item in
+                Button(item.title) { onMerge(item.ref) }
+            }
+        }
         .accessibilityIdentifier("graph-commit-\(commit.shortHash)")
     }
 

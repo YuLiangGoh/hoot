@@ -170,7 +170,13 @@ struct BranchSwitcherView: View {
     }
 
     private func branchItemRow(id: UUID, branch: Branch, now: Date) -> some View {
-        BranchRow(BranchSwitcherModel.rowModel(branch, now: now)) {
+        let current = item.snapshot.status?.branch.head
+        let canMerge = !branch.isCurrent && item.snapshot.status?.operationInProgress == nil
+        return BranchRow(
+            BranchSwitcherModel.rowModel(branch, now: now),
+            merge: canMerge ? (MergePresentation.menuTitle(branch.name, into: current), { model.openMerge(id, branch: branch) }) :
+                nil
+        ) {
             model.switchBranch(id, to: branch)
         }
         .focused(focus, equals: .branch(id, branch.id))

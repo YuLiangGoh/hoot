@@ -24,6 +24,7 @@ A small macOS menu bar app that watches your local Git repositories. See what ch
 - **Pull request status** (optional, off by default) for github.com, gitlab.com, GitHub Enterprise and self-hosted GitLab: the expanded repository shows its branch's pull or merge request with its checks and reviews ("Checks failing", "Approved", "Merged"), and a row whose checks fail gets a small mark. Open Pull Request, or Create Pull Request… for a pushed branch without one, are in the repository's menus. Turn it on per site in Settings → Accounts; Hoot uses your `gh` or `glab` sign-in, or a read-only token you paste there.
 - **Git over SSH, set up for you.** Settings → Accounts checks whether SSH works for each site and walks through what's missing: trust the site's host key (checked against the fingerprints GitHub and GitLab publish), generate a key, add it to `~/.ssh/config` (backed up first) and to your account on the site, then switch repositories from HTTPS to SSH (checked against the remote, put back if it fails). When a pull or push fails for an SSH reason, Set Up SSH… opens it.
 - **Branch switcher.** Click the branch in an expanded repository (or press ⌘B) to filter and switch local branches, track remote-only branches, create a new branch, or switch back from a detached HEAD.
+- **Merge into the current branch.** In the branch switcher, right-click a branch (or ⌥-click it) for **Merge "feature/login" into main…**, also on branches in the full graph window. See the commits it brings in, choose fast-forward when possible, always a merge commit, or fast-forward only (your `merge.ff` setting comes first), and edit the message. Nothing is pushed. If uncommitted changes are in the way, Stash and Merge puts them back after. When a merge stops on conflicts, Changes lists the conflicted files first, shows ours beside theirs, and offers Keep Ours, Keep Theirs, Mark Resolved (once the conflict markers are gone) and Abort Merge…; Commit finishes it. Conflicts are edited in your editor: Hoot has no merge editor.
 - **Stashes.** Stash tracked and untracked changes from the More menu with an optional message, inspect any stash's diff in the side panel, and Pop, Apply or Drop stashes from Changes.
 - **Stays current by itself.** Hoot refreshes when files change and fetches in the background (every 15 minutes by default).
 - **Notifications about new commits** (optional, off by default): when a background fetch finds commits you haven't pulled, Hoot says so, one repository or a summary of several. Click it to see them. Groups can turn it on or off for their repositories.
@@ -66,6 +67,7 @@ To open Hoot every time you log in, turn on **Open Hoot when you log in** in Set
 | ⌥⌘G | Show or hide Hoot, from any app (change it in Settings → General) |
 | ⌘F | Search repositories by name or branch |
 | ⌘B | Open or close the branch switcher |
+| ⌥-click or ⌥↩ on a branch | Merge it into the current branch |
 | ⇧⌘G | Open the full graph window for the expanded repository |
 | ⌘W | Close the active graph or Settings window |
 | ↑ ↓ | Move between repositories, their files and their commits |
@@ -112,7 +114,7 @@ make lint     # SwiftLint --strict + SwiftFormat check + generated tokens are cu
 make tokens   # regenerate design tokens from design/tokens.json
 make icon     # redraw the app icon from scripts/gen-app-icon.swift
 make gallery  # open the debug design gallery (every component, Light and Dark)
-make demo     # open the popover with fixture repositories (SCENARIO=mixed|clean|empty|loading|edge|stress|groups|graph)
+make demo     # open the popover with fixture repositories (SCENARIO=mixed|clean|empty|loading|edge|stress|groups|graph|merge)
 make release  # build build/Hoot.zip: universal, ad-hoc signed, as published in Releases
 ```
 

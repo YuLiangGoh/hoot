@@ -102,7 +102,9 @@ public extension PopoverModel {
             return .rebaseInProgress
         }
         let selected = selectedChanges(item)
-        if selected.isEmpty {
+        // A merge whose conflicts all went the current branch's way changes no file but still needs its commit.
+        let finishesMergeWithNoChanges = operation == .merge && item.snapshot.changedFileCount == 0
+        if selected.isEmpty, !finishesMergeWithNoChanges {
             return .noFilesSelected
         }
         if let operation, operation != .bisect, selected.count < item.snapshot.changedFileCount {

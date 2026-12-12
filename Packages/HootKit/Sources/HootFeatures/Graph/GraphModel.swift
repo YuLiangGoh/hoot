@@ -58,6 +58,8 @@ public final class GraphModel {
     public internal(set) var revertError: GitError?
     public internal(set) var isReverting = false
     public internal(set) var statusMessage: String?
+    /// Merge Into Current Branch…, shown as a sheet (Phase 22).
+    public internal(set) var mergeSheet: MergeSheetModel?
 
     // Search
     public var searchQuery = ""

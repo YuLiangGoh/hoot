@@ -36,6 +36,10 @@ public protocol PopoverHost: AnyObject {
     func confirmDropStash(message: String) async -> Bool
     /// Opens (or brings forward) the full graph window for `repositoryID` (Phase 19).
     func openGraph(for repositoryID: UUID, selecting commitHash: String?)
+    /// The side panel's content wants another width: a conflict's diff is always side by side (Phase 22).
+    func sidePanelWidthChanged()
+    /// Asks before Abort Merge… (Phase 22): it drops the resolutions made so far. `true` to abort.
+    func confirmAbortMerge(branch: String) async -> Bool
 }
 
 public extension PopoverHost {
@@ -62,4 +66,10 @@ public extension PopoverHost {
     }
 
     func openGraph(for _: UUID, selecting _: String?) {}
+
+    func sidePanelWidthChanged() {}
+
+    func confirmAbortMerge(branch _: String) async -> Bool {
+        false
+    }
 }

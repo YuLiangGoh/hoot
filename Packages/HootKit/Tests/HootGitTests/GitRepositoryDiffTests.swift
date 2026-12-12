@@ -221,7 +221,8 @@ final class GitRepositoryDiffTests: XCTestCase {
         XCTAssertEqual(diff.content, .submodule(oldCommit: old, newCommit: new, isDirty: false))
     }
 
-    func testConflictedFileIsNotDiffed() async throws {
+    /// Phase 22: a file both sides changed compares ours with theirs (before Phase 22 it wasn't diffed).
+    func testConflictedFileComparesOursWithTheirs() async throws {
         let dir = try await fixture.makeRepo()
         try fixture.write("base\n", to: "shared.txt", in: dir)
         try await fixture.commitAll("Base", in: dir)
@@ -235,7 +236,11 @@ final class GitRepositoryDiffTests: XCTestCase {
 
         let (change, diff) = try await diff(dir)
         XCTAssertEqual(change.kind, .conflicted)
-        XCTAssertEqual(diff.content, .conflicted)
+        XCTAssertEqual(diff.conflictSides, ConflictSides(ours: "main", theirs: "theirs"))
+        XCTAssertEqual(diff.content, .text([DiffHunk(oldStart: 1, oldCount: 1, newStart: 1, newCount: 1, lines: [
+            DiffLine(kind: .removed, text: "ours", oldNumber: 1),
+            DiffLine(kind: .added, text: "theirs", newNumber: 1),
+        ])]))
     }
 
     func testBeforeTheFirstCommit() async throws {

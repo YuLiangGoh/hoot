@@ -22,7 +22,7 @@ extension GitRepository {
     private func rawDiff(for change: FileChange) async throws -> FileDiff {
         let notShown = FileDiff(path: change.path, content: .tooLarge)
         if change.kind == .conflicted {
-            return FileDiff(path: change.path, content: .conflicted)
+            return try await conflictDiff(for: change)
         }
         // Status already counted the lines: don't run a diff that would only be thrown away.
         let counted = (change.additions ?? 0) + (change.deletions ?? 0)
@@ -47,6 +47,20 @@ extension GitRepository {
         // A rename can come back as a deletion and an addition when the file changed too much to match:
         // the addition is the side the user sees.
         return files.first { $0.path == change.path } ?? files.first ?? FileDiff(path: change.path, content: .text([]))
+    }
+
+    /// A file both sides changed: ours (stage 2) on the old side, theirs (stage 3) on the new (Phase 22).
+    private func conflictDiff(for change: FileChange) async throws -> FileDiff {
+        guard change.conflict?.hasBothSides == true else { return FileDiff(path: change.path, content: .conflicted) }
+        let result = try await git(Self.diffOptions(noIndex: false) + [":2:\(change.path)", ":3:\(change.path)"])
+        if result.stdout.count > Self.diffByteLimit {
+            return FileDiff(path: change.path, content: .tooLarge)
+        }
+        var diff = DiffParser.parse(result.stdout, lineLimit: Self.diffLineLimit).first
+            ?? FileDiff(path: change.path, content: .text([]))
+        diff.path = change.path
+        diff.conflictSides = await conflictSides()
+        return diff
     }
 
     /// The same output whatever the user's diff settings: no colour, no external diff or textconv

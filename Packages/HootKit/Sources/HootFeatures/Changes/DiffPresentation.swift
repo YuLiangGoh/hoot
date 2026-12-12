@@ -41,6 +41,11 @@ enum DiffPresentation {
         return rows
     }
 
+    /// Over a conflict's columns: the current branch's version on the left, the merged branch's on the right.
+    static func conflictTitles(_ sides: ConflictSides) -> (left: String, right: String) {
+        ("Ours · \(sides.ours)", "Theirs · \(sides.theirs)")
+    }
+
     /// `nil` when there are lines to show.
     static func notice(_ diff: FileDiff, _ change: FileChange) -> Notice? {
         switch diff.content {
@@ -56,14 +61,42 @@ enum DiffPresentation {
                 offersOpen: change.kind != .deleted
             )
         case .conflicted:
+            conflictNotice(change)
+        case let .submodule(oldCommit, newCommit, isDirty):
+            Notice(systemImage: "shippingbox", title: "Submodule", detail: submodule(oldCommit, newCommit, isDirty))
+        }
+    }
+
+    /// A conflict with one side deleted: there's only one version, so nothing to compare.
+    private static func conflictNotice(_ change: FileChange) -> Notice {
+        switch change.conflict {
+        case .deletedByUs?, .addedByThem?:
+            Notice(
+                systemImage: "exclamationmark.triangle",
+                title: "Deleted on the current branch, changed on the other",
+                detail: "Keep Theirs to keep the file, or Keep Ours to delete it.",
+                offersOpen: true
+            )
+        case .deletedByThem?, .addedByUs?:
+            Notice(
+                systemImage: "exclamationmark.triangle",
+                title: "Deleted on the merged branch, changed on this one",
+                detail: "Keep Ours to keep the file, or Keep Theirs to delete it.",
+                offersOpen: true
+            )
+        case .bothDeleted?:
+            Notice(
+                systemImage: "exclamationmark.triangle",
+                title: "Deleted on both sides",
+                detail: "Mark it resolved to delete it."
+            )
+        default:
             Notice(
                 systemImage: "exclamationmark.triangle",
                 title: "Resolve the conflict in your editor",
                 detail: "Then come back to commit it.",
                 offersOpen: true
             )
-        case let .submodule(oldCommit, newCommit, isDirty):
-            Notice(systemImage: "shippingbox", title: "Submodule", detail: submodule(oldCommit, newCommit, isDirty))
         }
     }
 

@@ -47,7 +47,8 @@ public struct GitRepository: Sendable {
     public func status() async throws -> RepoStatus {
         let result = try await git(["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"])
         let (branch, parsedChanges) = StatusParser.parse(result.stdout)
-        var changes = parsedChanges
+        // Conflicted files first: they're what needs doing before anything else (Phase 22).
+        var changes = parsedChanges.filter { $0.kind == .conflicted } + parsedChanges.filter { $0.kind != .conflicted }
         if !changes.isEmpty {
             changes = try await addingLineCounts(to: changes, isInitial: branch.isInitial)
         }
@@ -107,8 +108,11 @@ public struct GitRepository: Sendable {
     @discardableResult
     public func commit(message: String, paths: [String]) async throws -> String {
         guard !message.trimmed.isEmpty else { throw GitError(kind: .emptyMessage, command: ["commit"]) }
-        guard !paths.isEmpty else { throw GitError(kind: .nothingToCommit, command: ["commit"]) }
-        switch operationInProgress() {
+        let operation = operationInProgress()
+        // A merge whose conflicts were all resolved to the current branch's side changes no file, but
+        // still needs its commit. Cherry-picks and reverts that change nothing have nothing to commit.
+        guard !paths.isEmpty || operation == .merge else { throw GitError(kind: .nothingToCommit, command: ["commit"]) }
+        switch operation {
         case .rebase:
             throw GitError(kind: .operationInProgress(.rebase), command: ["commit"])
         case let operation? where operation != .bisect:

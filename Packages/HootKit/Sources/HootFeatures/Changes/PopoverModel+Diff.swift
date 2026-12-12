@@ -28,6 +28,15 @@ public extension PopoverModel {
         return item(openDiff.repositoryID)?.snapshot.status?.changes.first { $0.path == openDiff.path }
     }
 
+    /// The two sides when the open diff is of a conflicted file (Phase 22): it then shows side by side,
+    /// and the side panel widens for it.
+    var openDiffConflictSides: ConflictSides? {
+        if case let .loaded(diff)? = openDiff?.state {
+            return diff.conflictSides
+        }
+        return nil
+    }
+
     func isDiffOpen(_ id: UUID, _ change: FileChange) -> Bool {
         openDiff?.repositoryID == id && openDiff?.path == change.path
     }
@@ -115,8 +124,12 @@ public extension PopoverModel {
             }
             guard !Task.isCancelled, self.openDiff?.repositoryID == openDiff.repositoryID,
                   self.openDiff?.path == openDiff.path else { return }
+            let wasConflict = self.openDiffConflictSides != nil
             self.openDiff?.state = state
             self.openDiff?.rows = rows
+            if (self.openDiffConflictSides != nil) != wasConflict {
+                host?.sidePanelWidthChanged()
+            }
         }
     }
 }
