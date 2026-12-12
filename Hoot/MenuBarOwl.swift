@@ -12,10 +12,15 @@ final class MenuBarOwl {
     private var frameRate: Double = 0
     /// Waits for the next idle movement, only while the owl holds still.
     private var idle: Timer?
+    /// Moves the z's of a sleeping owl, one step at a time.
+    private var doze: Timer?
 
     /// Seconds between idle movements. Each new image costs about 7 ms, because macOS redraws its copies
     /// of the menu bar item, so these are rare and have fewer frames than the acts.
     private static let idleDelay: ClosedRange<TimeInterval> = 40 ... 80
+
+    /// Seconds between two steps of the z's, for the same reason.
+    private static let dozeStep: TimeInterval = 2
 
     init(button: NSStatusBarButton?) {
         self.button = button
@@ -43,10 +48,11 @@ final class MenuBarOwl {
     private func draw() {
         guard let stage else { return }
         button?.image = OwlIcon.menuBarImage(stage, at: now)
+        updateDoze(stage.isDozing)
         if stage.isMoving {
             idle?.invalidate()
             idle = nil
-            let rate: Double = stage.isFidgeting ? 12 : 20
+            let rate: Double = stage.isFidgeting ? 12 : 30
             guard frames == nil || rate != frameRate else { return }
             frames?.invalidate()
             frameRate = rate
@@ -58,20 +64,42 @@ final class MenuBarOwl {
             frames?.invalidate()
             frames = nil
             guard idle == nil else { return }
-            idle = timer(every: .random(in: Self.idleDelay), repeats: false) { $0.fidget() }
+            // The z's of a sleeping owl move already, so it does the rest half as often.
+            let delay = Double.random(in: Self.idleDelay) * (stage.isDozing ? 2 : 1)
+            idle = timer(every: delay, repeats: false) { $0.fidget() }
             idle?.tolerance = 5
         }
     }
 
     private func fidget() {
         idle = nil
-        let isWatched = CGDisplayIsAsleep(CGMainDisplayID()) == 0
-        if isWatched, !ProcessInfo.processInfo.isLowPowerModeEnabled,
-           !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        {
+        if mayMoveWhileIdle {
             stage?.fidget(at: now)
         }
         draw()
+    }
+
+    private func updateDoze(_ isDozing: Bool) {
+        guard isDozing else {
+            doze?.invalidate()
+            doze = nil
+            return
+        }
+        guard doze == nil else { return }
+        doze = timer(every: Self.dozeStep, repeats: true) { owl in
+            guard owl.mayMoveWhileIdle else { return }
+            owl.stage?.driftZs()
+            owl.draw()
+        }
+        doze?.tolerance = 0.3
+    }
+
+    /// Nobody's watching while the display sleeps or a full-screen app hides the menu bar.
+    private var mayMoveWhileIdle: Bool {
+        button?.window?.occlusionState.contains(.visible) == true
+            && CGDisplayIsAsleep(CGMainDisplayID()) == 0
+            && !ProcessInfo.processInfo.isLowPowerModeEnabled
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
     private func stop() {
@@ -79,6 +107,7 @@ final class MenuBarOwl {
         frames = nil
         idle?.invalidate()
         idle = nil
+        updateDoze(false)
     }
 
     private func timer(

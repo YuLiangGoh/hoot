@@ -137,6 +137,40 @@ final class OwlStageTests: XCTestCase {
         }
     }
 
+    func testZsKeepFloatingWhileItSleeps() {
+        var stage = OwlStage(.asleep)
+        XCTAssertTrue(stage.isDozing)
+        func zs() -> [CGFloat] {
+            OwlDrawing.scene(stage.pose(at: 0), height: 20).branch.dropFirst().map(\.path.boundingRect.midY)
+        }
+        var seen: [[CGFloat]] = [zs()]
+        for _ in 0 ..< 2 {
+            stage.driftZs()
+            XCTAssertFalse(seen.contains(zs()), "each step moves them")
+            seen.append(zs())
+        }
+        // Other movements start and end where the z's are.
+        stage.play(.breathe, at: 1)
+        XCTAssertFalse(stage.isDozing)
+        stage.advance(to: 1 + OwlGesture.breathe.duration)
+        XCTAssertFalse(stage.isMoving)
+        stage.show(.awake, activity: nil, at: 10)
+        stage.advance(to: 11)
+        stage.driftZs()
+        XCTAssertEqual(stage.pose(at: 12), OwlState.awake.pose)
+    }
+
+    /// Under a raised wing there's belly, not a dark shape that looks like a second wing.
+    func testARaisedWingShowsTheBelly() {
+        let side = CGPoint(x: 380, y: 600)
+        func isBelly(_ pose: OwlPose) -> Bool {
+            OwlDrawing.scene(pose, height: 60).bird.last { $0.path.contains(side) }?.ink == .face
+        }
+        XCTAssertFalse(isBelly(OwlPose()), "the folded wing covers it")
+        XCTAssertTrue(isBelly(OwlPose(wing: 60)))
+        XCTAssertTrue(isBelly(OwlState.push.pose))
+    }
+
     func testIdleMovementsNeverInterrupt() {
         var stage = OwlStage(.awake)
         stage.show(.awake, activity: .push, at: 0)

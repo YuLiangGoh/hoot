@@ -111,8 +111,31 @@ enum OwlDrawing {
         .parse("M250 660L198 815C190 855 245 852 282 825C320 845 365 805 430 660Z")
     private static let body = SVGPath
         .parse("M380 310C270 380 212 530 205 655L214 688H590C700 660 757 570 750 440L690 350Z")
-    private static let belly = SVGPath
-        .parse("M490 345C512 395 525 425 525 465C525 550 470 635 384 688H580C660 630 712 540 704 430Z")
+    /// The belly. A raised wing uncovers the side under it: then the belly reaches the back, so the dark
+    /// body isn't taken for a second, folded wing. `open` runs from 0 to 1. On its perch the branch closes
+    /// the belly off; in the air `rim` leaves that much of the body below it.
+    private static func belly(open: CGFloat, rim: CGFloat) -> Path {
+        func mix(_ folded: CGPoint, _ raised: CGPoint) -> CGPoint {
+            CGPoint(x: folded.x + (raised.x - folded.x) * open, y: folded.y + (raised.y - folded.y) * open)
+        }
+        var path = Path()
+        path.move(to: CGPoint(x: 490, y: 345))
+        path.addCurve(
+            to: mix(CGPoint(x: 525, y: 465), CGPoint(x: 345, y: 465)),
+            control1: mix(CGPoint(x: 512, y: 395), CGPoint(x: 430, y: 365)),
+            control2: mix(CGPoint(x: 525, y: 425), CGPoint(x: 378, y: 405))
+        )
+        path.addCurve(
+            to: mix(CGPoint(x: 384, y: 688 - rim), CGPoint(x: 268, y: 688 - rim)),
+            control1: mix(CGPoint(x: 525, y: 550), CGPoint(x: 305, y: 538)),
+            control2: mix(CGPoint(x: 470, y: 635), CGPoint(x: 276, y: 615))
+        )
+        path.addLine(to: CGPoint(x: 580, y: 688 - rim))
+        path.addCurve(to: CGPoint(x: 704, y: 430), control1: CGPoint(x: 660, y: 630), control2: CGPoint(x: 712, y: 540))
+        path.closeSubpath()
+        return path
+    }
+
     private static let featherLine = SVGPath
         .parse("M234 664C315 660 405 610 450 520C435 606 345 672 234 674Z")
     private static let wing = SVGPath
@@ -191,13 +214,18 @@ enum OwlDrawing {
 
     private static func bird(_ pose: OwlPose, isDetailed: Bool) -> [Part] {
         let raised = turned(pose.wing, about: shoulder)
+        let open = min(max(pose.wing / 40, 0), 1)
         var parts: [Part] = []
         if pose.isFlying {
             let mirrored = CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 1140, ty: 80)
             parts.append(Part(path: wing.applying(raised).applying(mirrored), ink: .ink))
         }
-        parts += [Part(path: tail, ink: .ink), Part(path: body, ink: .ink), Part(path: belly, ink: .face)]
-        if isDetailed {
+        parts += [
+            Part(path: tail, ink: .ink),
+            Part(path: body, ink: .ink),
+            Part(path: belly(open: open, rim: min(max(-pose.lift.y, 0) / 2, 40)), ink: .face),
+        ]
+        if isDetailed, open < 0.2 {
             parts.append(Part(path: featherLine, ink: .face))
         }
         parts.append(Part(path: wing.applying(raised), ink: .ink))

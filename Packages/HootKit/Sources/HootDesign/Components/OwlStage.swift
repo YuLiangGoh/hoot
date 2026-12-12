@@ -21,6 +21,8 @@ public struct OwlStage: Equatable, Sendable {
     private var end: TimeInterval?
     private var running: OwlActivity?
     private var queue: [OwlActivity] = []
+    /// How far the z's have floated while the owl sleeps.
+    private var drift: CGFloat = 0
 
     /// How long the owl takes to settle into a new state.
     static let settleDuration: TimeInterval = 0.35
@@ -93,7 +95,26 @@ public struct OwlStage: Equatable, Sendable {
     public mutating func play(_ gesture: OwlGesture, at now: TimeInterval) {
         advance(to: now)
         guard act == nil else { return }
-        begin(.gesture(gesture, base: state.pose), at: now)
+        begin(.gesture(gesture, base: restingPose), at: now)
+    }
+
+    /// The pose the owl holds when nothing else happens.
+    private var restingPose: OwlPose {
+        var pose = state.pose
+        pose.dozeDrift = pose.doze > 0 ? drift : 0
+        return pose
+    }
+
+    /// Whether it's asleep and nothing else happens: then its z's keep floating.
+    public var isDozing: Bool {
+        act == nil && state == .asleep
+    }
+
+    /// Lets the z's of a sleeping owl float up one step.
+    public mutating func driftZs() {
+        guard isDozing else { return }
+        // After two, every z has taken the next one's place twice: the picture is the same again.
+        drift = (drift + 1.0 / 3).truncatingRemainder(dividingBy: 2)
     }
 
     /// Plays something the owl does now and then in this state, unless it's busy.
@@ -114,11 +135,11 @@ public struct OwlStage: Equatable, Sendable {
                 } else {
                     begin(.settle(from: pose(at: end)), at: now)
                 }
-            case let .gesture(_, base) where base != state.pose:
+            case let .gesture(_, base) where base != restingPose:
                 begin(.settle(from: base), at: now)
             case .settle where state == .asleep:
                 // Dozing off.
-                begin(.gesture(.breathe, base: state.pose), at: now)
+                begin(.gesture(.breathe, base: restingPose), at: now)
             case .gesture, .settle:
                 act = nil
             }
@@ -128,12 +149,12 @@ public struct OwlStage: Equatable, Sendable {
     func pose(at now: TimeInterval) -> OwlPose {
         let elapsed = max(0, now - start)
         switch act {
-        case nil: return state.pose
+        case nil: return restingPose
         case let .activity(activity): return OwlPose.at(elapsed, for: activity)
         case let .gesture(gesture, base): return gesture.pose(at: elapsed, on: base)
         case let .settle(old):
             let progress = min(elapsed / Self.settleDuration, 1)
-            return old.blended(with: state.pose, amount: 1 - pow(1 - progress, 3))
+            return old.blended(with: restingPose, amount: 1 - pow(1 - progress, 3))
         }
     }
 
