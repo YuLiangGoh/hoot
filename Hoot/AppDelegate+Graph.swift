@@ -83,7 +83,7 @@ extension AppDelegate {
     }
 
     private func confirmRevertForGraph(subject: String) async -> Bool {
-        let alert = NSAlert()
+        let alert = NSAlert.hoot()
         alert.messageText = "Revert this commit?"
         alert.informativeText = "Revert creates a new commit that undoes “\(subject)”. Nothing is pushed."
         alert.addButton(withTitle: "Revert")

@@ -135,6 +135,8 @@ final class ChangesUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Discard changes to “README.md”?"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Cancel"].exists)
+        let dialog = app.dialogs.containing(.button, identifier: "Discard Changes").firstMatch
+        attach("discard-dialog", of: dialog)
         tap(app.buttons["Discard Changes"])
         waitForLabel(element("footer"), containing: "Discarded changes to README.md.")
         XCTAssertFalse(file.exists)
@@ -212,8 +214,8 @@ final class ChangesUITests: XCTestCase {
         waitForLabel(top, containing: "Teammate change 3")
     }
 
-    private func attach(_ name: String) {
-        let attachment = XCTAttachment(screenshot: popover.screenshot())
+    private func attach(_ name: String, of element: XCUIElement? = nil) {
+        let attachment = XCTAttachment(screenshot: (element ?? popover).screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)

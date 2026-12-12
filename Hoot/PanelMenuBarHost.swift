@@ -263,7 +263,7 @@ extension PanelMenuBarHost: PopoverHost {
 
     func confirmRemove(name: String) async -> Bool {
         presentModal {
-            let alert = NSAlert()
+            let alert = NSAlert.hoot()
             alert.messageText = "Remove “\(name)” from Hoot?"
             alert.informativeText = "Hoot stops watching it. The folder and its Git data stay on your Mac, untouched."
             alert.addButton(withTitle: "Remove")
@@ -276,7 +276,7 @@ extension PanelMenuBarHost: PopoverHost {
     func confirmDiscard(path: String, movesToTrash: Bool) async -> Bool {
         presentModal {
             let name = (path as NSString).lastPathComponent
-            let alert = NSAlert()
+            let alert = NSAlert.hoot()
             alert.alertStyle = .warning
             alert.messageText = "Discard changes to “\(name)”?"
             alert.informativeText = movesToTrash
@@ -304,7 +304,7 @@ extension PanelMenuBarHost: PopoverHost {
 
     func confirmRevert(subject: String) async -> Bool {
         presentModal {
-            let alert = NSAlert()
+            let alert = NSAlert.hoot()
             alert.messageText = "Revert this commit?"
             alert.informativeText = "Revert creates a new commit that undoes “\(subject)”. Nothing is pushed."
             alert.addButton(withTitle: "Revert")
@@ -315,7 +315,7 @@ extension PanelMenuBarHost: PopoverHost {
 
     func promptStashMessage() async -> String? {
         presentModal {
-            let alert = NSAlert()
+            let alert = NSAlert.hoot()
             alert.messageText = "Stash changes?"
             alert.informativeText = "Tracked and untracked changes are saved to the stash list and your working tree is cleaned."
             let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
@@ -331,7 +331,7 @@ extension PanelMenuBarHost: PopoverHost {
 
     func confirmAbortMerge(branch: String) async -> Bool {
         presentModal {
-            let alert = NSAlert()
+            let alert = NSAlert.hoot()
             alert.alertStyle = .warning
             alert.messageText = "Abort the merge?"
             alert.informativeText = "\(branch) goes back to how it was before the merge. "
@@ -345,7 +345,7 @@ extension PanelMenuBarHost: PopoverHost {
 
     func confirmDropStash(message: String) async -> Bool {
         presentModal {
-            let alert = NSAlert()
+            let alert = NSAlert.hoot()
             alert.alertStyle = .warning
             alert.messageText = "Drop this stash?"
             alert.informativeText = "“\(message)” is permanently removed and can’t be recovered."
