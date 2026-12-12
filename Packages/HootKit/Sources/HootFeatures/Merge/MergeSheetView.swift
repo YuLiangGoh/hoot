@@ -193,7 +193,7 @@ struct MergeSheetView<Focus: Hashable>: View {
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("merge-cancel-button")
                 Spacer(minLength: 0)
-                HootButton("Merge", kind: .primary, loadingTitle: sheet.isMerging ? "Merging…" : nil, loadingActivity: .pull) {
+                HootButton("Merge", kind: .primary, loadingTitle: sheet.isMerging ? "Merging…" : nil, loadingActivity: .merge) {
                     onMerge(false)
                 }
                 .disabled(!sheet.canMerge && !sheet.isMerging)

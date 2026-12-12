@@ -258,7 +258,10 @@ final class ComponentModelTests: XCTestCase {
         XCTAssertEqual(bounds.maxX, 5.3, accuracy: 0.01)
         XCTAssertEqual(bounds.minY, -1.4, accuracy: 0.01)
         for state in OwlState.allCases {
-            XCTAssertFalse(OwlDrawing.parts(for: state).contains { $0.path.isEmpty }, "\(state)")
+            for height in [18, 128] as [CGFloat] {
+                let scene = OwlDrawing.scene(state.pose, height: height)
+                XCTAssertFalse((scene.branch + scene.bird).contains { $0.path.isEmpty }, "\(state) at \(height)")
+            }
         }
     }
 

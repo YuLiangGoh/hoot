@@ -138,6 +138,8 @@ final class OverviewPresentationTests: XCTestCase {
         XCTAssertEqual(OverviewPresentation.menuBarActivity([.fetch, .commit]), .commit)
         XCTAssertEqual(OverviewPresentation.menuBarActivity([.discard, .pull, .commit]), .pull)
         XCTAssertEqual(OverviewPresentation.menuBarActivity([.pull, .push]), .push)
+        XCTAssertEqual(OverviewPresentation.menuBarActivity([.fetch, .createBranch]), .switchBranch)
+        XCTAssertEqual(OverviewPresentation.menuBarActivity([.popStash]), .stash)
     }
 
     func testOwl() {

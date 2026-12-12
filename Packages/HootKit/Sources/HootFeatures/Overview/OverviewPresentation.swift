@@ -144,7 +144,11 @@ public enum OverviewPresentation {
     /// The action the menu bar owl acts out, most visible first. Fetches are left out: background
     /// fetches run every few minutes, and the owl shouldn't fidget for them.
     public static func menuBarActivity(_ running: [RepoAction]) -> OwlActivity? {
-        [RepoAction.push, .pull, .commit, .discard].first(where: running.contains)?.owlActivity
+        let shown: [RepoAction] = [
+            .push, .pull, .merge, .commit, .revert, .switchBranch, .createBranch, .stash, .popStash, .applyStash, .discard,
+            .dropStash,
+        ]
+        return shown.first(where: running.contains)?.owlActivity
     }
 
     /// The menu bar owl (R8). While the first statuses load, the owl is awake; with no repositories it sleeps.
@@ -313,10 +317,12 @@ extension RepoAction {
         case .pull: .pull
         case .push: .push
         case .commit: .commit
-        case .discard: .discard
+        case .discard, .dropStash: .discard
         case .revert: .commit
-        case .switchBranch, .createBranch, .stash, .popStash, .applyStash, .dropStash, .abortMerge, .resolveConflict: .working
-        case .merge: .pull
+        case .switchBranch, .createBranch: .switchBranch
+        case .stash, .popStash, .applyStash: .stash
+        case .merge: .merge
+        case .abortMerge, .resolveConflict: .working
         }
     }
 }

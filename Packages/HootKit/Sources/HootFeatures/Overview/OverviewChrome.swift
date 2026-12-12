@@ -12,9 +12,9 @@ struct OverviewHeader: View {
 
     var body: some View {
         HStack(spacing: HootSpace.s10) {
-            OwlIcon(.awake, height: 26)
+            LiveOwl(activity: model.menuBarActivity, openCount: model.openCount, height: 26)
                 .foregroundStyle(HootColor.textPrimary)
-                .frame(width: 30, height: 32)
+                .frame(width: 34, height: 32)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Hoot")

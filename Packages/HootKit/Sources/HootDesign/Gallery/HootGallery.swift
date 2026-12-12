@@ -39,6 +39,7 @@ public enum GallerySection: String, CaseIterable, Sendable {
     case laneGraph = "LaneGraph"
     case inlineFeedback = "InlineFeedback"
     case menuBarIcon = "MenuBarIcon"
+    case owl = "Owl"
 }
 
 /// One section, the same width as the design's preview cards (840 px), Light | Dark.
@@ -96,6 +97,7 @@ public struct GallerySectionView: View {
         case .laneGraph: GraphGallery()
         case .inlineFeedback: FeedbackGallery()
         case .menuBarIcon: MenuBarGallery()
+        case .owl: OwlGallery()
         }
     }
 }

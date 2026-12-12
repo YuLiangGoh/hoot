@@ -29,9 +29,7 @@ final class PanelMenuBarHost: NSObject {
     /// Clicking the owl while the popover is open first takes key status from the panel, which closes
     /// it, and then delivers the click. Without this, that click would open it again at once.
     private var closedOnResignAt: Date?
-    /// Redraws the owl about 15 times a second while an action runs.
-    private var animationTimer: Timer?
-    private var animatingActivity: OwlActivity?
+    private lazy var owl = MenuBarOwl(button: statusItem.button)
 
     init(
         model: PopoverModel,
@@ -108,7 +106,7 @@ final class PanelMenuBarHost: NSObject {
 
     // MARK: - Menu bar icon
 
-    /// Redraws the owl whenever the aggregate state, the count or the Settings choice changes (R8).
+    /// Updates the item whenever the aggregate state, the count or the Settings choice changes (R8).
     private func observeMenuBarState() {
         let model = model
         let settings = settings
@@ -121,38 +119,11 @@ final class PanelMenuBarHost: NSObject {
             }
         }
         updateStatusItem(owl: state.0, count: state.1, showsCount: state.2)
-        animate(state.3)
-    }
-
-    /// While a pull, push, commit or discard runs, the owl acts it out in the menu bar; then it goes
-    /// back to showing the state. Under Reduce Motion it holds the activity's still pose.
-    private func animate(_ activity: OwlActivity?) {
-        animationTimer?.invalidate()
-        animationTimer = nil
-        animatingActivity = activity
-        guard activity != nil else { return } // updateStatusItem has drawn the state
-        drawAnimationFrame()
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        let timer = Timer(timeInterval: 1.0 / 15, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.drawAnimationFrame() }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        animationTimer = timer
-    }
-
-    private func drawAnimationFrame() {
-        guard let activity = animatingActivity else { return }
-        statusItem.button?.image = OwlIcon.menuBarImage(
-            activity, at: Date.timeIntervalSinceReferenceDate,
-            animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        )
+        owl.show(state.0, activity: state.3)
     }
 
     private func updateStatusItem(owl: OwlState, count: Int, showsCount: Bool) {
         guard let button = statusItem.button else { return }
-        let image = OwlIcon.menuBarImage(owl)
-        image.isTemplate = owl != .error
-        button.image = image
         button.title = showsCount && count > 0 ? String(count) : ""
         button.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium)
         button.setAccessibilityLabel(OverviewPresentation.menuBarLabel(

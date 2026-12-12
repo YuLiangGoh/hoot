@@ -32,8 +32,10 @@ lint:               ## Lint, check formatting, check generated tokens are curren
 tokens:             ## Regenerate HootDesign tokens from design/tokens.json
 	swift scripts/gen-tokens.swift
 
-icon:               ## Redraw the app icon (Hoot/Assets.xcassets/AppIcon.appiconset) from scripts/gen-app-icon.swift
-	swift scripts/gen-app-icon.swift
+icon:               ## Redraw the app icon (Hoot/Assets.xcassets/AppIcon.appiconset) from the app's own owl
+	mkdir -p build
+	xcrun swiftc -o build/gen-app-icon scripts/app-icon/main.swift $(addprefix Packages/HootKit/Sources/HootDesign/Components/,OwlDrawing.swift SVGPath.swift)
+	build/gen-app-icon
 
 gallery: build      ## Open the debug design gallery (every component, Light and Dark)
 	open build/Build/Products/Debug/Hoot.app --args -HootDesignGallery

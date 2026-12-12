@@ -124,7 +124,10 @@ public struct RepoRow: View {
 
     @Environment(\.hootForcedInteraction) private var forced
     @FocusState private var isFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
+    /// The owl finishes its act beside the new counts when Git was quicker.
+    @State private var owl = OwlStage(.awake)
     /// A click focuses the row too, but the ring is for keyboard focus only (like `:focus-visible`).
     @State private var focusedByPointer = false
 
@@ -181,8 +184,19 @@ public struct RepoRow: View {
                 meta
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            aside
-                .fixedSize()
+            HStack(spacing: HootSpace.s6) {
+                if runningActivity != nil || (owl.activity != nil && model.problem == nil) {
+                    owlView
+                        .foregroundStyle(HootColor.textSecondary)
+                }
+                aside
+            }
+            .fixedSize()
+            .onChange(of: runningActivity, initial: true) {
+                guard !reduceMotion else { return }
+                owl.show(.awake, activity: runningActivity, at: Date.timeIntervalSinceReferenceDate)
+            }
+            .advancing($owl)
         }
         .padding(.horizontal, HootSpace.s10)
         .padding(.vertical, 9)
@@ -220,6 +234,19 @@ public struct RepoRow: View {
         .focusEffectDisabled()
         .onKeyPress(.return) { onToggle(); return .handled }
         .onKeyPress(.space) { onToggle(); return .handled }
+    }
+
+    private var runningActivity: OwlActivity? {
+        busyLabel == nil ? nil : busyActivity
+    }
+
+    @ViewBuilder private var owlView: some View {
+        if owl.activity != nil {
+            OwlStageView(stage: owl, height: 14)
+                .accessibilityHidden(true)
+        } else {
+            HootSpinner(busyActivity)
+        }
     }
 
     private var hasBranchButton: Bool {
@@ -316,12 +343,9 @@ public struct RepoRow: View {
 
     @ViewBuilder private var aside: some View {
         if let busyLabel {
-            HStack(spacing: HootSpace.s6) {
-                HootSpinner(busyActivity)
-                Text(busyLabel)
-            }
-            .font(HootType.meta.font)
-            .foregroundStyle(HootColor.textSecondary)
+            Text(busyLabel)
+                .font(HootType.meta.font)
+                .foregroundStyle(HootColor.textSecondary)
         } else if case .error = model.problem {
             HootButton("Retry", size: .small, action: onRetry)
         } else if model.problem == .unavailable {

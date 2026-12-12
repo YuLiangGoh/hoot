@@ -210,7 +210,7 @@ struct BranchSwitcherView: View {
     private func newBranchForm(id: UUID) -> some View {
         let source = OverviewPresentation.expandedBranchLabel(item.snapshot.status)
         let trimmed = model.newBranchName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let isBusy = model.pending[id] == .action(.createBranch)
+        let loading = model.pending[id] == .action(.createBranch) ? "Creating branch…" : nil
         return VStack(alignment: .leading, spacing: HootSpace.s8) {
             Text("New branch from \(source)")
                 .font(HootType.meta.font.weight(.medium))
@@ -230,10 +230,10 @@ struct BranchSwitcherView: View {
                 HootButton("Cancel", kind: .secondary) { model.cancelNewBranch() }
                     .accessibilityIdentifier("cancel-new-branch-button")
                 Spacer(minLength: 0)
-                HootButton("Create Branch", kind: .primary, loadingTitle: isBusy ? "Creating branch…" : nil) {
+                HootButton("Create Branch", kind: .primary, loadingTitle: loading, loadingActivity: .switchBranch) {
                     model.createBranch(id)
                 }
-                .disabled(trimmed.isEmpty || (!model.canStart(item) && !isBusy))
+                .disabled(trimmed.isEmpty || (!model.canStart(item) && loading == nil))
                 .accessibilityIdentifier("create-branch-button")
             }
         }
