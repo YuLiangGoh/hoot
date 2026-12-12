@@ -18,6 +18,7 @@ Package.resolved.bak
 # Secrets
 .env
 *.p12
+*.p8
 *.mobileprovision
 
 # Internal documents: plans, specs, design system (kept local, never committed)

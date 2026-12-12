@@ -1,4 +1,4 @@
-.PHONY: project build release test uitest lint format run clean tokens icon banner gallery design-previews demo
+.PHONY: project build release test uitest lint format run clean tokens icon banner dmg-background gallery design-previews demo
 
 project:            ## Generate Hoot.xcodeproj from project.yml
 	xcodegen generate
@@ -12,10 +12,10 @@ build: project      ## Build the app (Debug, ad-hoc signed)
 
 RELEASE_APP = build/Release/Build/Products/Release/Hoot.app
 
-release: project    ## Build build/Hoot.zip for a GitHub release (universal; ad-hoc signed unless SIGN_IDENTITY is set, see scripts/package-release.sh)
+release: project    ## Build build/Hoot.dmg for a GitHub release (universal; ad-hoc signed unless SIGN_IDENTITY is set, see scripts/package-release.sh)
 	xcodebuild -project Hoot.xcodeproj -scheme Hoot -configuration Release -destination 'platform=macOS' \
 		-derivedDataPath build/Release ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO clean build
-	scripts/package-release.sh $(RELEASE_APP) build/Hoot.zip
+	scripts/package-release.sh $(RELEASE_APP) build/Hoot.dmg
 
 test:               ## Run package unit tests
 	swift test --package-path Packages/HootKit
@@ -37,6 +37,11 @@ banner:             ## Redraw the README banners and the social preview (screens
 	mkdir -p build
 	xcrun swiftc -o build/gen-banner scripts/banner/main.swift $(addprefix Packages/HootKit/Sources/HootDesign/Components/,OwlDrawing.swift SVGPath.swift)
 	build/gen-banner
+
+dmg-background:     ## Redraw the background of the download's window (scripts/dmg) from the app's own owl
+	mkdir -p build
+	xcrun swiftc -o build/gen-dmg-background scripts/dmg/main.swift $(addprefix Packages/HootKit/Sources/HootDesign/Components/,OwlDrawing.swift SVGPath.swift)
+	build/gen-dmg-background
 
 gallery: build      ## Open the debug design gallery (every component, Light and Dark)
 	open build/Build/Products/Debug/Hoot.app --args -HootDesignGallery

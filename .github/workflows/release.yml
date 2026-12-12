@@ -1,8 +1,8 @@
 name: Release
 
-# Pushing a tag like v0.1.3 builds Hoot.zip (make release: universal) and attaches it
+# Pushing a tag like v0.1.3 builds Hoot.dmg (make release: universal) and attaches it
 # to a draft GitHub release for that tag. Write the notes and publish the draft: Hoot's update check
-# only sees published releases. Run it by hand (Actions → Release → Run workflow) to build the zip
+# only sees published releases. Run it by hand (Actions → Release → Run workflow) to build it
 # as a workflow artifact without releasing anything.
 #
 # With these repository secrets the app is signed with a Developer ID and notarized. With none of them
@@ -66,7 +66,7 @@ jobs:
           identity=$(scripts/ci-signing-keychain.sh create "$RUNNER_TEMP/signing.keychain-db")
           echo "identity=$identity" >> "$GITHUB_OUTPUT"
           echo "key-path=$RUNNER_TEMP/notary.p8" >> "$GITHUB_OUTPUT"
-      - name: Build Hoot.zip
+      - name: Build Hoot.dmg
         env:
           SIGN_IDENTITY: ${{ steps.signing.outputs.identity }}
           NOTARY_KEY_PATH: ${{ steps.signing.outputs.key-path }}
@@ -88,22 +88,25 @@ jobs:
       - name: Check that macOS will open the download
         if: steps.signing.outputs.identity
         run: |
-          ditto -x -k build/Hoot.zip "$RUNNER_TEMP/download"
+          xcrun stapler validate build/Hoot.dmg
+          spctl -a -t open --context context:primary-signature -vv build/Hoot.dmg
+          hdiutil attach build/Hoot.dmg -nobrowse -readonly -mountpoint "$RUNNER_TEMP/download"
           xcrun stapler validate "$RUNNER_TEMP/download/Hoot.app"
           spctl -a -vv "$RUNNER_TEMP/download/Hoot.app"
-      - name: Keep the zip
+          hdiutil detach "$RUNNER_TEMP/download"
+      - name: Keep the disk image
         uses: actions/upload-artifact@v4
         with:
           name: Hoot
-          path: build/Hoot.zip
+          path: build/Hoot.dmg
       - name: Attach to a draft release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" build/Hoot.zip --clobber
+            gh release upload "$GITHUB_REF_NAME" build/Hoot.dmg --clobber
           else
-            gh release create "$GITHUB_REF_NAME" build/Hoot.zip --draft --verify-tag \
+            gh release create "$GITHUB_REF_NAME" build/Hoot.dmg --draft --verify-tag \
               --title "Hoot ${GITHUB_REF_NAME#v}" --notes "Release notes to come."
           fi
