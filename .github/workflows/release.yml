@@ -1,9 +1,17 @@
 name: Release
 
-# Pushing a tag like v0.1.3 builds Hoot.zip (make release: universal, ad-hoc signed) and attaches it
+# Pushing a tag like v0.1.3 builds Hoot.zip (make release: universal) and attaches it
 # to a draft GitHub release for that tag. Write the notes and publish the draft: Hoot's update check
 # only sees published releases. Run it by hand (Actions → Release → Run workflow) to build the zip
 # as a workflow artifact without releasing anything.
+#
+# With these repository secrets the app is signed with a Developer ID and notarized. With none of them
+# it's ad-hoc signed; with only some of them the run fails.
+#   DEVELOPER_ID_P12           the Developer ID Application certificate and its key, exported as .p12, in base64
+#   DEVELOPER_ID_P12_PASSWORD  the password chosen when exporting it
+#   NOTARY_KEY                 the App Store Connect API key: the text of AuthKey_XXXX.p8
+#   NOTARY_KEY_ID              its key ID
+#   NOTARY_ISSUER_ID           its issuer ID
 
 on:
   push:
@@ -33,14 +41,56 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME doesn't match MARKETING_VERSION $version in project.yml"
             exit 1
           fi
+      - name: Signing certificate
+        id: signing
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          missing=()
+          names=(DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID)
+          for name in "${names[@]}"; do
+            if [ -z "${!name}" ]; then missing+=("$name"); fi
+          done
+          if [ ${#missing[@]} -eq ${#names[@]} ]; then
+            echo "::warning::No signing secrets, so this build is ad-hoc signed and macOS will block it at first"
+            exit 0
+          elif [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing signing secrets: ${missing[*]}"
+            exit 1
+          fi
+          (umask 077 && printf '%s\n' "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8")
+          identity=$(scripts/ci-signing-keychain.sh create "$RUNNER_TEMP/signing.keychain-db")
+          echo "identity=$identity" >> "$GITHUB_OUTPUT"
+          echo "key-path=$RUNNER_TEMP/notary.p8" >> "$GITHUB_OUTPUT"
       - name: Build Hoot.zip
+        env:
+          SIGN_IDENTITY: ${{ steps.signing.outputs.identity }}
+          NOTARY_KEY_PATH: ${{ steps.signing.outputs.key-path }}
+          # Only with a certificate: package-release.sh refuses half a setup.
+          NOTARY_KEY_ID: ${{ steps.signing.outputs.identity && secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ steps.signing.outputs.identity && secrets.NOTARY_ISSUER_ID }}
         run: make release
+      - name: Remove the signing certificate
+        if: always()
+        run: |
+          scripts/ci-signing-keychain.sh delete "$RUNNER_TEMP/signing.keychain-db"
+          rm -f "$RUNNER_TEMP/notary.p8"
       - name: Check the app
         run: |
           app=build/Release/Build/Products/Release/Hoot.app
           lipo -archs "$app/Contents/MacOS/Hoot"
           codesign --verify --deep --strict "$app"
           /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist"
+      - name: Check that macOS will open the download
+        if: steps.signing.outputs.identity
+        run: |
+          ditto -x -k build/Hoot.zip "$RUNNER_TEMP/download"
+          xcrun stapler validate "$RUNNER_TEMP/download/Hoot.app"
+          spctl -a -vv "$RUNNER_TEMP/download/Hoot.app"
       - name: Keep the zip
         uses: actions/upload-artifact@v4
         with:

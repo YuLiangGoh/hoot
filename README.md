@@ -160,7 +160,7 @@ make banner   # redraw the README banners from the app's own owl (scripts/banner
 make icon     # redraw the app icon from the app's own owl (scripts/app-icon)
 make gallery  # open the debug design gallery (every component, Light and Dark)
 make demo     # open the popover with fixture repositories (SCENARIO=mixed|clean|empty|loading|edge|stress|groups|graph|merge)
-make release  # build build/Hoot.zip: universal, ad-hoc signed, as published in Releases
+make release  # build build/Hoot.zip: universal, ad-hoc signed unless you set SIGN_IDENTITY (scripts/package-release.sh)
 ```
 
 The pictures of the app in `screenshots/` come from `ScreenshotUITests`, attached to its test results. They're taken over a plain backdrop, so nothing else on your Mac shows. `owl.gif` is written by `OwlActivityTests` when `HOOT_SNAPSHOT_DIR` is set.
