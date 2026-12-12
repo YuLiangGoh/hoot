@@ -6,11 +6,13 @@ import SwiftUI
 public struct GraphWindowView: View {
     @Bindable var model: GraphModel
     let store: RepositoryStore
+    let settings: AppSettings?
     @FocusState private var isSearchFocused: Bool
 
-    public init(model: GraphModel, store: RepositoryStore) {
+    public init(model: GraphModel, store: RepositoryStore, settings: AppSettings? = nil) {
         self.model = model
         self.store = store
+        self.settings = settings
     }
 
     private var currentSnapshot: RepoSnapshot? {
@@ -28,7 +30,7 @@ public struct GraphWindowView: View {
                     GraphSidebarView(model: model)
                 }
                 GraphListView(model: model)
-                GraphDetailPane(model: model)
+                GraphDetailPane(model: model, settings: settings)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

@@ -2,6 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import Foundation
 import HootCore
+import HootDesign
 import Observation
 
 /// System / Light / Dark (spec 4.1). The menu bar owl is a template image and always follows macOS.
@@ -68,6 +69,7 @@ public final class AppSettings {
     public enum Change: Sendable {
         case appearance, transparency, menuBar, autoFetch, fileWatching, gitPath, editor, hotKey, updates, notifications
         case pullRequests
+        case diffLayout
     }
 
     public var appearance: AppearanceMode {
@@ -128,6 +130,16 @@ public final class AppSettings {
 
     /// Forge accounts whose repositories show pull request status (Phase 20), in Settings → Accounts.
     /// Empty by default: nothing is asked of a forge until an account is added for its host.
+    /// Diffs inline or side by side (Phase 21), everywhere at once; switched from any diff's header.
+    public var diffLayout: DiffLayout {
+        didSet { save(diffLayout.rawValue, Keys.diffLayout, .diffLayout) }
+    }
+
+    /// ⇧⌘D, or the button in a diff's header.
+    public func toggleDiffLayout() {
+        diffLayout = diffLayout.toggled
+    }
+
     public var forgeAccounts: [ForgeAccount] {
         didSet { save(try? JSONEncoder().encode(forgeAccounts), Keys.forgeAccounts, .pullRequests) }
     }
@@ -169,6 +181,7 @@ public final class AppSettings {
         static let updates = "checkForUpdates"
         static let notifications = "notifyAboutNewCommits"
         static let forgeAccounts = "forgeAccounts"
+        static let diffLayout = "diffLayout"
         /// Before accounts: the platforms switched on, `["github", "gitlab"]`.
         static let legacyPullRequestHosts = "pullRequestHosts"
     }
@@ -189,6 +202,7 @@ public final class AppSettings {
         checksForUpdates = defaults.object(forKey: Keys.updates) == nil ? true : defaults.bool(forKey: Keys.updates)
         notifiesAboutNewCommits = defaults.bool(forKey: Keys.notifications)
         forgeAccounts = Self.loadForgeAccounts(defaults)
+        diffLayout = defaults.string(forKey: Keys.diffLayout).flatMap(DiffLayout.init(rawValue:)) ?? .inline
         if let data = defaults.data(forKey: Keys.hotKey) {
             // Saved empty when cleared.
             hotKey = data.isEmpty ? nil : (try? JSONDecoder().decode(HotKey.self, from: data)) ?? .standard

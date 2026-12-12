@@ -116,7 +116,9 @@ struct CommitPanelView: View {
             openTargets: [],
             onOpen: { _ in },
             onClose: { model.closeCommit() },
-            back: (label: "Back to Commit \(shortHash)", action: { model.closeCommitFile() })
+            back: (label: "Back to Commit \(shortHash)", action: { model.closeCommitFile() }),
+            layout: settings?.diffLayout,
+            onToggleLayout: { settings?.toggleDiffLayout() }
         )
         separator
         Group {
@@ -129,10 +131,15 @@ struct CommitPanelView: View {
                 if let notice = DiffPresentation.notice(diff, CommitPresentation.change(file.file)) {
                     DiffNotice(systemImage: notice.systemImage, title: notice.title, detail: notice.detail)
                 } else {
-                    DiffView(file.rows, focusRequests: model.diffFocusRequests, onLeave: { model.leaveDiff() })
-                        .id(file.file.path)
-                        .padding(.vertical, HootSpace.s4)
-                        .accessibilityIdentifier("diff-lines")
+                    DiffView(
+                        file.rows,
+                        layout: settings?.diffLayout ?? .inline,
+                        focusRequests: model.diffFocusRequests,
+                        onLeave: { model.leaveDiff() }
+                    )
+                    .id(file.file.path)
+                    .padding(.vertical, HootSpace.s4)
+                    .accessibilityIdentifier("diff-lines")
                 }
             }
         }

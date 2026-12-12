@@ -148,6 +148,15 @@ final class ContrastTests: XCTestCase {
                     check(text, on: base, "over \(row.fill.name)")
                 }
             }
+            // Side by side (Phase 21): changed characters get a stronger tint over the line's fill.
+            for (fill, emphasis) in [
+                (HootPalette.diffAddedFill, HootPalette.diffAddedEmphasis),
+                (HootPalette.diffRemovedFill, HootPalette.diffRemovedEmphasis),
+            ] {
+                let line = fill.value(for: appearance).composited(over: ground.color)
+                let base = emphasis.value(for: appearance).composited(over: line)
+                check(HootPalette.textPrimary, on: base, "over \(emphasis.name)")
+            }
         }
     }
 
@@ -200,7 +209,7 @@ final class TokenGenerationTests: XCTestCase {
     }
 
     func testEveryColourTokenIsListed() {
-        XCTAssertEqual(HootPalette.all.count, 42)
+        XCTAssertEqual(HootPalette.all.count, 44)
         XCTAssertEqual(Set(HootPalette.all.map(\.name)).count, HootPalette.all.count)
     }
 }

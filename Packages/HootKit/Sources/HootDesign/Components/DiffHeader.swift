@@ -13,6 +13,9 @@ public struct DiffHeader: View {
     let onClose: () -> Void
     /// A commit's file: back to the commit (Phase 12). `nil` for none.
     let back: (label: String, action: () -> Void)?
+    /// Inline or side by side (Phase 21), and what switches it. `nil` for no switch.
+    let layout: DiffLayout?
+    let onToggleLayout: () -> Void
 
     /// - Parameter back: Shows a back button first, labelled for VoiceOver and its tooltip ("Back to Commit a1b2c3d").
     public init(
@@ -24,7 +27,9 @@ public struct DiffHeader: View {
         openTargets: [OpenTarget],
         onOpen: @escaping (OpenTarget) -> Void,
         onClose: @escaping () -> Void,
-        back: (label: String, action: () -> Void)? = nil
+        back: (label: String, action: () -> Void)? = nil,
+        layout: DiffLayout? = nil,
+        onToggleLayout: @escaping () -> Void = {}
     ) {
         self.path = path
         self.oldPath = oldPath
@@ -35,6 +40,8 @@ public struct DiffHeader: View {
         self.onOpen = onOpen
         self.onClose = onClose
         self.back = back
+        self.layout = layout
+        self.onToggleLayout = onToggleLayout
     }
 
     private var file: String {
@@ -83,6 +90,9 @@ public struct DiffHeader: View {
             .accessibilityLabel(countsDescription)
             .accessibilityAddTraits(.isStaticText)
             .accessibilityHidden(countsDescription.isEmpty)
+            if let layout {
+                DiffLayoutButton(layout, action: onToggleLayout)
+            }
             OpenMenuButton(openTargets, onOpen: onOpen)
             HootButton(systemImage: "xmark", label: back == nil ? "Close Diff" : "Close Commit", action: onClose)
         }
@@ -149,5 +159,24 @@ public struct DiffNotice: View {
         .padding(HootSpace.s16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// Switches a diff between inline and side by side (⇧⌘D). Its symbol and name say what it switches to.
+public struct DiffLayoutButton: View {
+    let layout: DiffLayout
+    let action: () -> Void
+
+    public init(_ layout: DiffLayout, action: @escaping () -> Void) {
+        self.layout = layout
+        self.action = action
+    }
+
+    public var body: some View {
+        let label = layout == .inline ? "Show Side by Side" : "Show Inline"
+        HootButton(systemImage: layout == .inline ? "rectangle.split.2x1" : "rectangle", label: label, action: action)
+            .keyboardShortcut("d", modifiers: [.command, .shift])
+            .help("\(label) (⇧⌘D)")
+            .accessibilityIdentifier("diff-layout")
     }
 }

@@ -66,42 +66,98 @@ public extension DiffRow {
 ///
 /// Whole lines can be selected and copied: click a line, ⇧-click or ⇧↑/⇧↓ to extend, ⌘A for all,
 /// ⌘C or the context menu to copy. ⇧Tab gives focus back (`onLeave`).
+///
+/// Side by side (Phase 21), the same works within the column last clicked (the new file's at first).
+/// Narrower than `SideBySideLines.minimumWidth`, it stays inline and says why.
 public struct DiffView: View {
     let rows: [DiffRow]
+    let layout: DiffLayout
+    let pairs: [SideBySideRow]
     let focusRequests: Int
     let onLeave: () -> Void
     @State private var selection: DiffSelection?
+    @State private var side: SideBySideRows.Side = .right
+    @State private var width: CGFloat = 0
     @FocusState private var isFocused: Bool
 
     /// - Parameters:
     ///   - focusRequests: Each change focuses the lines and selects the first one if none is (Tab from
     ///     the file in the popover).
     ///   - onLeave: ⇧Tab: focus goes back to where it came from.
-    public init(_ rows: [DiffRow], focusRequests: Int = 0, onLeave: @escaping () -> Void = {}) {
+    public init(
+        _ rows: [DiffRow],
+        layout: DiffLayout = .inline,
+        focusRequests: Int = 0,
+        onLeave: @escaping () -> Void = {}
+    ) {
         self.rows = rows
+        self.layout = layout
+        pairs = layout == .sideBySide ? SideBySideRows.make(rows) : []
         self.focusRequests = focusRequests
         self.onLeave = onLeave
     }
 
+    /// Side by side only once there's room for it.
+    private var showsSideBySide: Bool {
+        layout == .sideBySide && width >= SideBySideLines.minimumWidth
+    }
+
+    /// The lines ↑, ↓, ⌘A and Copy work on: all of them inline, the selected column's side by side.
+    private var selectableRows: [DiffRow] {
+        showsSideBySide ? SideBySideRows.lines(pairs, on: side) : rows
+    }
+
     public var body: some View {
-        GeometryReader { proxy in
-            ScrollViewReader { scroller in
-                ScrollView([.vertical, .horizontal]) {
-                    DiffLines(rows, minWidth: proxy.size.width, selection: selection, onSelect: select, onCopy: copy)
-                }
-                .onChange(of: selection?.head) { _, head in
-                    if let head {
-                        scroller.scrollTo(head)
+        VStack(spacing: 0) {
+            if layout == .sideBySide, width > 0, !showsSideBySide {
+                Label("Side by side needs a wider window. Showing the diff inline.", systemImage: "rectangle.split.2x1")
+                    .font(HootType.meta.font)
+                    .foregroundStyle(HootColor.textSecondary)
+                    .padding(.horizontal, HootSpace.s12)
+                    .padding(.vertical, HootSpace.s6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("diff-too-narrow")
+            }
+            GeometryReader { proxy in
+                ScrollViewReader { scroller in
+                    ScrollView([.vertical, .horizontal]) {
+                        if showsSideBySide {
+                            SideBySideLines(
+                                pairs, minWidth: proxy.size.width, selection: selection, selectedSide: side,
+                                onSelect: { id, side, extending in
+                                    self.side = side
+                                    select(id, extending: extending)
+                                },
+                                onCopy: { id, side in copy(id, in: SideBySideRows.lines(pairs, on: side)) }
+                            )
+                        } else {
+                            DiffLines(rows, minWidth: proxy.size.width, selection: selection, onSelect: select) {
+                                copy($0, in: rows)
+                            }
+                        }
+                    }
+                    .onChange(of: selection?.head) { _, head in
+                        guard let head else { return }
+                        // Side by side, rows are pairs: scroll to the pair holding the line.
+                        if showsSideBySide {
+                            if let pair = pairs.first(where: { $0.left?.id == head || $0.right?.id == head }) {
+                                scroller.scrollTo(pair.id)
+                            }
+                        } else {
+                            scroller.scrollTo(head)
+                        }
                     }
                 }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .focusable()
         .focusEffectDisabled()
         .focused($isFocused)
         .onKeyPress(keys: [.upArrow, .downArrow]) { press in
             selection = DiffSelection.moved(
-                selection, by: press.key == .upArrow ? -1 : 1, extending: press.modifiers.contains(.shift), in: rows
+                selection, by: press.key == .upArrow ? -1 : 1, extending: press.modifiers.contains(.shift),
+                in: selectableRows
             )
             return .handled
         }
@@ -114,17 +170,17 @@ public struct DiffView: View {
         .onChange(of: focusRequests) {
             isFocused = true
             if selection == nil {
-                selection = DiffSelection.moved(nil, by: 1, extending: false, in: rows)
+                selection = DiffSelection.moved(nil, by: 1, extending: false, in: selectableRows)
             }
         }
         .background {
             // The panel doesn't make Hoot the active app, so there's no Edit menu to carry these.
             Group {
-                Button("Copy") { selection.map { DiffSelection.copy($0.text(in: rows)) } }
+                Button("Copy") { selection.map { DiffSelection.copy($0.text(in: selectableRows)) } }
                     .keyboardShortcut("c", modifiers: .command)
                     .disabled(selection == nil)
                 Button("Select All") {
-                    selection = DiffSelection.all(rows)
+                    selection = DiffSelection.all(selectableRows)
                     isFocused = true
                 }
                 .keyboardShortcut("a", modifiers: .command)
@@ -147,9 +203,9 @@ public struct DiffView: View {
     }
 
     /// The context menu's Copy: the selection when the line is in it, otherwise that line alone.
-    private func copy(_ id: Int) {
+    private func copy(_ id: Int, in lines: [DiffRow]) {
         let copied = selection.flatMap { $0.contains(id) ? $0 : nil } ?? DiffSelection(id)
-        DiffSelection.copy(copied.text(in: rows))
+        DiffSelection.copy(copied.text(in: lines))
     }
 }
 

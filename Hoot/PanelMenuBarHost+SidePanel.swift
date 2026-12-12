@@ -58,7 +58,8 @@ extension PanelMenuBarHost {
     private func sidePanelFrame() -> NSRect {
         let glass = panel.glassFrame
         let screen = panel.screen ?? NSScreen.screens.first { $0.frame.intersects(glass) } ?? NSScreen.main
-        return SidePanelPlacement.frame(beside: glass, visibleFrame: screen?.visibleFrame ?? glass)
+        let width = settings.diffLayout == .sideBySide ? SidePanelPlacement.sideBySideWidth : SidePanelPlacement.preferredWidth
+        return SidePanelPlacement.frame(beside: glass, visibleFrame: screen?.visibleFrame ?? glass, preferredWidth: width)
     }
 
     /// Whether `window` (the popover or the side panel) lost key status to the other one: a click in

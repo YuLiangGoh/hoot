@@ -6,6 +6,12 @@ import SwiftUI
 /// Reuses `CommitHeader`, `CommitDetailView`, `DiffHeader`, and `DiffView` from Phases 11–12.
 struct GraphDetailPane: View {
     let model: GraphModel
+    var settings: AppSettings?
+
+    /// A file side by side needs room for two columns; drag the divider to make the pane wider.
+    private var isWide: Bool {
+        model.openFile != nil && settings?.diffLayout == .sideBySide
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -15,7 +21,14 @@ struct GraphDetailPane: View {
                 commitDetailView
             }
         }
-        .frame(minWidth: 280, idealWidth: 340, maxWidth: 420, maxHeight: .infinity, alignment: .top)
+        // The split view keeps a pane's width once laid out, so side by side raises the minimum.
+        .frame(
+            minWidth: isWide ? SideBySideLines.minimumWidth : 280,
+            idealWidth: isWide ? 680 : 340,
+            maxWidth: isWide ? 1000 : 420,
+            maxHeight: .infinity,
+            alignment: .top
+        )
         .background(HootColor.surface)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("graph-detail-pane")
@@ -88,7 +101,9 @@ struct GraphDetailPane: View {
             openTargets: [],
             onOpen: { _ in },
             onClose: { model.closeCommitFile() },
-            back: (label: "Back to Commit \(shortHash)", action: { model.closeCommitFile() })
+            back: (label: "Back to Commit \(shortHash)", action: { model.closeCommitFile() }),
+            layout: settings?.diffLayout,
+            onToggleLayout: { settings?.toggleDiffLayout() }
         )
         separator
         Group {
@@ -101,7 +116,7 @@ struct GraphDetailPane: View {
                 if let notice = DiffPresentation.notice(diff, CommitPresentation.change(file.file)) {
                     DiffNotice(systemImage: notice.systemImage, title: notice.title, detail: notice.detail)
                 } else {
-                    DiffView(file.rows, focusRequests: 0, onLeave: { model.closeCommitFile() })
+                    DiffView(file.rows, layout: settings?.diffLayout ?? .inline, onLeave: { model.closeCommitFile() })
                         .id(file.file.path)
                         .padding(.vertical, HootSpace.s4)
                         .accessibilityIdentifier("graph-diff-lines")

@@ -2,6 +2,8 @@ import SwiftUI
 
 /// The side panel's diff: header, lines of every kind, and the notices shown instead of lines.
 struct DiffGallery: View {
+    /// The card's width, for the side-by-side columns: they wrap, so they size their own height.
+    @State private var sideBySideWidth: CGFloat = 0
     static let rows: [DiffRow] = {
         var rows: [DiffRow] = []
         func add(_ kind: DiffRow.Kind, _ old: Int?, _ new: Int?, _ text: String, showsCR: Bool = false) {
@@ -56,6 +58,24 @@ struct DiffGallery: View {
                     }
                 }
                 .frame(height: lines.contentHeight)
+                .padding(.vertical, HootSpace.s4)
+            }
+            .hootGlass(.raised, cornerRadius: HootRadius.md)
+            Caption(
+                "Side by side (⇧⌘D): before and after, a blank facing extra lines, changed characters tinted "
+                    + "and underlined, a line selected in the new file's column"
+            )
+            VStack(spacing: 0) {
+                DiffHeader(
+                    path: "src/routes/user.ts", status: .modified, additions: 3, deletions: 2,
+                    openTargets: Self.targets, onOpen: { _ in }, onClose: {}, layout: .sideBySide
+                )
+                Divider().overlay(HootColor.separator)
+                SideBySideLines(
+                    SideBySideRows.make(Self.rows), minWidth: sideBySideWidth, selection: DiffSelection(4), selectedSide: .right
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { sideBySideWidth = $0 }
                 .padding(.vertical, HootSpace.s4)
             }
             .hootGlass(.raised, cornerRadius: HootRadius.md)

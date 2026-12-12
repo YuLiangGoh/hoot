@@ -59,6 +59,19 @@ final class SettingsTests: XCTestCase {
         XCTAssertNil(AppSettings(defaults: defaults).gitPath)
     }
 
+    func testDiffLayoutIsSavedAndReported() {
+        let settings = AppSettings(defaults: defaults)
+        XCTAssertEqual(settings.diffLayout, .inline, "inline until switched")
+        var changes: [AppSettings.Change] = []
+        settings.onChange = { changes.append($0) }
+        settings.toggleDiffLayout()
+        XCTAssertEqual(settings.diffLayout, .sideBySide)
+        XCTAssertEqual(changes.count, 1)
+        XCTAssertEqual(AppSettings(defaults: defaults).diffLayout, .sideBySide, "remembered")
+        settings.toggleDiffLayout()
+        XCTAssertEqual(AppSettings(defaults: defaults).diffLayout, .inline)
+    }
+
     func testTransparencyIsSavedReportedAndKeptInRange() {
         let settings = AppSettings(defaults: defaults)
         var changes: [AppSettings.Change] = []

@@ -43,7 +43,9 @@ public struct DiffPanelView: View {
                     deletions: change.submodule == nil ? change.deletions : nil,
                     openTargets: change.kind == .deleted ? [] : model.fileTargets(for: open.repositoryID),
                     onOpen: { model.openFile(open.repositoryID, change, at: $0) },
-                    onClose: { model.closeDiff() }
+                    onClose: { model.closeDiff() },
+                    layout: settings?.diffLayout,
+                    onToggleLayout: { settings?.toggleDiffLayout() }
                 )
                 Rectangle()
                     .fill(HootColor.separator)
@@ -78,11 +80,16 @@ public struct DiffPanelView: View {
                     onOpen: { model.openFile(open.repositoryID, change, at: $0) }
                 )
             } else {
-                DiffView(open.rows, focusRequests: model.diffFocusRequests, onLeave: { model.leaveDiff() })
-                    // Another file starts with nothing selected.
-                    .id(open.path)
-                    .padding(.vertical, HootSpace.s4)
-                    .accessibilityIdentifier("diff-lines")
+                DiffView(
+                    open.rows,
+                    layout: settings?.diffLayout ?? .inline,
+                    focusRequests: model.diffFocusRequests,
+                    onLeave: { model.leaveDiff() }
+                )
+                // Another file starts with nothing selected.
+                .id(open.path)
+                .padding(.vertical, HootSpace.s4)
+                .accessibilityIdentifier("diff-lines")
             }
         }
     }

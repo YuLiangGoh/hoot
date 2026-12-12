@@ -171,9 +171,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .notifications:
             break // read when a background fetch finishes
         case .pullRequests:
-            guard let pullRequests = popoverModel?.pullRequests, let store else { break }
-            pullRequests.accounts = settings.forgeAccounts
-            Task { await pullRequests.refresh(store.items.map(\.id)) }
+            accountsChanged()
+        case .diffLayout:
+            // Side by side wants a wider side panel.
+            panelHost?.placeSidePanel()
         }
     }
 

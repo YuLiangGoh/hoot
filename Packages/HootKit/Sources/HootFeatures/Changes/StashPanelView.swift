@@ -19,7 +19,9 @@ struct StashPanelView: View {
                     onPop: { model.popStash(open.repositoryID, open.stash) },
                     onApply: { model.applyStash(open.repositoryID, open.stash) },
                     onDrop: { model.dropStash(open.repositoryID, open.stash) },
-                    onClose: { model.closeStash() }
+                    onClose: { model.closeStash() },
+                    layout: settings?.diffLayout,
+                    onToggleLayout: { settings?.toggleDiffLayout() }
                 )
                 Rectangle()
                     .fill(HootColor.separator)
@@ -50,7 +52,7 @@ struct StashPanelView: View {
                     detail: "It has more than 5,000 lines or is larger than 1 MB."
                 )
             } else if let diffModel = open.model, !diffModel.files.isEmpty {
-                StashDiffView(diffModel)
+                StashDiffView(diffModel, layout: settings?.diffLayout ?? .inline)
                     .id(open.stash.hash)
                     .accessibilityIdentifier("stash-diff-content")
             } else {

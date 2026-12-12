@@ -8,6 +8,8 @@ public struct StashHeader: View {
     let onApply: () -> Void
     let onDrop: () -> Void
     let onClose: () -> Void
+    let layout: DiffLayout?
+    let onToggleLayout: () -> Void
 
     public init(
         ref: String,
@@ -15,7 +17,9 @@ public struct StashHeader: View {
         onPop: @escaping () -> Void = {},
         onApply: @escaping () -> Void = {},
         onDrop: @escaping () -> Void = {},
-        onClose: @escaping () -> Void = {}
+        onClose: @escaping () -> Void = {},
+        layout: DiffLayout? = nil,
+        onToggleLayout: @escaping () -> Void = {}
     ) {
         self.ref = ref
         self.isDisabled = isDisabled
@@ -23,6 +27,8 @@ public struct StashHeader: View {
         self.onApply = onApply
         self.onDrop = onDrop
         self.onClose = onClose
+        self.layout = layout
+        self.onToggleLayout = onToggleLayout
     }
 
     public var body: some View {
@@ -49,6 +55,9 @@ public struct StashHeader: View {
             HootButton("Drop…", kind: .danger, size: .small, action: onDrop)
                 .disabled(isDisabled)
                 .accessibilityIdentifier("stash-panel-drop")
+            if let layout {
+                DiffLayoutButton(layout, action: onToggleLayout)
+            }
             HootButton(systemImage: "xmark", label: "Close", action: onClose)
                 .help("Close (Esc)")
                 .accessibilityIdentifier("stash-panel-close")
@@ -122,9 +131,11 @@ public struct StashDiffModel: Equatable, Sendable {
 /// Multi-file diff view for a stash in the side panel (Phase 15).
 public struct StashDiffView: View {
     let model: StashDiffModel
+    let layout: DiffLayout
 
-    public init(_ model: StashDiffModel) {
+    public init(_ model: StashDiffModel, layout: DiffLayout = .inline) {
         self.model = model
+        self.layout = layout
     }
 
     public var body: some View {
@@ -174,6 +185,8 @@ public struct StashDiffView: View {
                                     .foregroundStyle(HootColor.textSecondary)
                                     .padding(.horizontal, HootSpace.s12)
                                     .padding(.vertical, HootSpace.s8)
+                            } else if layout == .sideBySide, proxy.size.width >= SideBySideLines.minimumWidth {
+                                SideBySideLines(SideBySideRows.make(file.rows), minWidth: proxy.size.width)
                             } else {
                                 DiffLines(file.rows, minWidth: proxy.size.width)
                             }

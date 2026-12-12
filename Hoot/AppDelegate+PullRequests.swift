@@ -31,6 +31,13 @@ extension AppDelegate {
         Task { await pullRequests.refresh(model.items.map(\.id)) }
     }
 
+    /// Settings → Accounts changed: ask again for every repository with the new accounts.
+    func accountsChanged() {
+        guard let pullRequests = popoverModel?.pullRequests, let store = popoverModel?.store else { return }
+        pullRequests.accounts = settings.forgeAccounts
+        Task { await pullRequests.refresh(store.items.map(\.id)) }
+    }
+
     func showSettings(_ pane: SettingsPane) {
         showSettings()
         if let settingsWindow {

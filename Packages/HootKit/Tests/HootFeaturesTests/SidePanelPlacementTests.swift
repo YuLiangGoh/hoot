@@ -22,6 +22,28 @@ final class SidePanelPlacementTests: XCTestCase {
         XCTAssertEqual(frame, CGRect(x: 100 + 380 + 8, y: popover.minY, width: 560, height: 600))
     }
 
+    /// Side by side (Phase 21) asks for 900 points, and takes what there is beside the popover.
+    func testSideBySideIsWiderWhereThereIsRoom() {
+        let popover = popover(x: 1300)
+        let wide = SidePanelPlacement.frame(
+            beside: popover,
+            visibleFrame: visible,
+            preferredWidth: SidePanelPlacement.sideBySideWidth
+        )
+        XCTAssertEqual(wide, CGRect(x: 1300 - 8 - 900, y: popover.minY, width: 900, height: 600))
+        let laptop = CGRect(x: 0, y: 0, width: 1512, height: 944)
+        let narrower = SidePanelPlacement.frame(
+            beside: CGRect(x: 1100, y: 300, width: 380, height: 600), visibleFrame: laptop,
+            preferredWidth: SidePanelPlacement.sideBySideWidth
+        )
+        XCTAssertEqual(narrower.width, 900, "1,100 points to the left: room for all of it")
+        let crowded = SidePanelPlacement.frame(
+            beside: CGRect(x: 700, y: 300, width: 380, height: 600), visibleFrame: laptop,
+            preferredWidth: SidePanelPlacement.sideBySideWidth
+        )
+        XCTAssertEqual(crowded.width, 700 - 8 - 8, "only the room to the left, so the diff may fall back inline")
+    }
+
     func testTopEdgesLevelAndSameHeight() {
         let short = popover(x: 1300, height: 283)
         let frame = SidePanelPlacement.frame(beside: short, visibleFrame: visible)

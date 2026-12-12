@@ -38,7 +38,7 @@ extension AppDelegate {
                 await self?.confirmRevertForGraph(subject: subject) ?? false
             }
         )
-        let window = GraphWindow.make(model: model, store: store)
+        let window = GraphWindow.make(model: model, store: store, settings: settings)
         graphWindows[repositoryID] = (window, model)
 
         NotificationCenter.default.addObserver(

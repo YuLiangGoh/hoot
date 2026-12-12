@@ -261,6 +261,22 @@ public enum HootPalette {
         highContrastLight: RGBA(200, 40, 48, 0.18),
         highContrastDark: RGBA(255, 107, 99, 0.26)
     )
+    /// Over diff-added-fill, behind the characters that changed within a paired line in a side-by-side diff, with an underline so colour isn't the only cue. Code text (text-primary) on it: >= 4.5:1.
+    public static let diffAddedEmphasis = HootColorToken(
+        name: "diff-added-emphasis",
+        light: RGBA(26, 140, 60, 0.2),
+        dark: RGBA(76, 196, 110, 0.18),
+        highContrastLight: RGBA(26, 140, 60, 0.4),
+        highContrastDark: RGBA(76, 196, 110, 0.36)
+    )
+    /// Over diff-removed-fill, behind the characters that changed within a paired line in a side-by-side diff, with an underline. Code text (text-primary) on it: >= 4.5:1.
+    public static let diffRemovedEmphasis = HootColorToken(
+        name: "diff-removed-emphasis",
+        light: RGBA(200, 40, 48, 0.17),
+        dark: RGBA(255, 107, 99, 0.18),
+        highContrastLight: RGBA(200, 40, 48, 0.34),
+        highContrastDark: RGBA(255, 107, 99, 0.36)
+    )
     /// Line numbers in a diff's gutter and the hunk header's text (@@ … @@ and its function), on the glass and on every diff fill, Increase Contrast included (>= 4.7:1).
     public static let diffGutterText = HootColorToken(
         name: "diff-gutter-text",
@@ -374,6 +390,8 @@ public enum HootPalette {
         neutralFill,
         diffAddedFill,
         diffRemovedFill,
+        diffAddedEmphasis,
+        diffRemovedEmphasis,
         diffGutterText,
         diffHunkFill,
         graphLane1,
@@ -452,6 +470,10 @@ public extension HootColor {
     static let diffAddedFill = HootPalette.diffAddedFill.color
     /// Behind a removed line in a diff, with a − in the gutter. Code text (text-primary) on it on the glass: >= 4.5:1.
     static let diffRemovedFill = HootPalette.diffRemovedFill.color
+    /// Over diff-added-fill, behind the characters that changed within a paired line in a side-by-side diff, with an underline so colour isn't the only cue. Code text (text-primary) on it: >= 4.5:1.
+    static let diffAddedEmphasis = HootPalette.diffAddedEmphasis.color
+    /// Over diff-removed-fill, behind the characters that changed within a paired line in a side-by-side diff, with an underline. Code text (text-primary) on it: >= 4.5:1.
+    static let diffRemovedEmphasis = HootPalette.diffRemovedEmphasis.color
     /// Line numbers in a diff's gutter and the hunk header's text (@@ … @@ and its function), on the glass and on every diff fill, Increase Contrast included (>= 4.7:1).
     static let diffGutterText = HootPalette.diffGutterText.color
     /// The band behind a hunk header, diff-gutter-text on it.

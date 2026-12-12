@@ -11,7 +11,7 @@ import SwiftUI
 @MainActor
 final class PanelMenuBarHost: NSObject {
     private(set) var model: PopoverModel
-    private let settings: AppSettings
+    let settings: AppSettings
     private let onOpenSettings: () -> Void
     /// Opens Settings at a pane (a pull request badge opens Accounts).
     var onOpenSettingsPane: ((SettingsPane) -> Void)?
