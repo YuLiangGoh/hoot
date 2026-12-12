@@ -17,7 +17,7 @@ final class MergeUITests: XCTestCase {
     private func launch(appearance: String) {
         app.launchArguments = [
             "-HootDemo", "merge", "-HootOpenPopoverOnLaunch", "-appearance", appearance,
-            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests.merge.\(UUID().uuidString)",
+            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests.merge",
         ]
         app.launch()
     }

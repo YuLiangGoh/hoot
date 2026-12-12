@@ -295,11 +295,6 @@ public final class PullRequestStore {
         return await Task.detached { store.hasToken(forHost: host) }.value ? .personalAccessToken : nil
     }
 
-    /// Whether the platform's command-line tool is installed (signed in or not).
-    public func hasCLI(for kind: ForgeKind) -> Bool {
-        tokenProvider.cli.executable(for: kind) != nil
-    }
-
     public func savePersonalToken(_ token: String, for account: ForgeAccount) throws {
         try tokenProvider.store.save(token.trimmingCharacters(in: .whitespacesAndNewlines), forHost: account.host)
         accountChanged(account)

@@ -305,11 +305,11 @@ final class MergeTests: XCTestCase {
         let model = setup.model
         let id = setup.id
         let store = try XCTUnwrap(model.store)
-        let graph = GraphModel(
+        let graph = try GraphModel(
             repositoryID: id,
             repositoryName: "repo",
             store: store,
-            defaults: UserDefaults(suiteName: "MergeTests-\(UUID().uuidString)") ?? .standard
+            defaults: scratchDefaults("merge")
         )
         await graph.load()
         let clean = try XCTUnwrap(graph.localBranches.first { $0.name == "clean" })

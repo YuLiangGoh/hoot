@@ -1,5 +1,6 @@
 import Foundation
 @testable import HootCore
+import HootTestSupport
 import XCTest
 
 final class AppVersionTests: XCTestCase {
@@ -27,15 +28,10 @@ final class AppVersionTests: XCTestCase {
 @MainActor
 final class UpdateCheckerTests: XCTestCase {
     private var defaults: UserDefaults!
-    private let suite = "UpdateCheckerTests-\(UUID().uuidString)"
     private let release = LatestRelease(version: "v0.2.0", url: URL(string: "https://example.com/hoot/0.2.0")!)
 
     override func setUp() async throws {
-        defaults = UserDefaults(suiteName: suite)
-    }
-
-    override func tearDown() async throws {
-        defaults.removePersistentDomain(forName: suite)
+        defaults = try scratchDefaults("update-checker")
     }
 
     private func checker(

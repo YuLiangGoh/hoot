@@ -9,10 +9,6 @@ import SwiftUI
 /// key, which takes key status from the popover, and clicking the popover takes it back. Neither
 /// closes then; anything else that takes focus (another app, the desktop, the owl) closes both.
 extension PanelMenuBarHost {
-    var isSidePanelOpen: Bool {
-        sidePanel.isVisible
-    }
-
     /// Shows `view` beside the popover, or swaps what it shows. Focus stays where it is, so ↑ and ↓
     /// keep moving through the popover's list.
     func showSidePanel(_ view: some View, label: String) {

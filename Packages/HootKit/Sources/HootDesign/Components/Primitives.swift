@@ -187,28 +187,3 @@ public struct StatusMarker: View {
             .accessibilityLabel(status.name)
     }
 }
-
-/// A repository's status dot: changes (`warning`), push/pull only (`info`), or clean (hollow).
-public enum RepoDotKind: Sendable {
-    case changed, sync, clean
-}
-
-public struct StatusDot: View {
-    let kind: RepoDotKind
-
-    public init(_ kind: RepoDotKind) {
-        self.kind = kind
-    }
-
-    public var body: some View {
-        Group {
-            switch kind {
-            case .changed: Circle().fill(HootColor.warning)
-            case .sync: Circle().fill(HootColor.info)
-            case .clean: Circle().strokeBorder(HootColor.textTertiary, lineWidth: 1.5)
-            }
-        }
-        .frame(width: 8, height: 8)
-        .accessibilityHidden(true) // the row's label states the status in words
-    }
-}

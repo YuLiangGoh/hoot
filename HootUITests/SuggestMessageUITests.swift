@@ -18,7 +18,7 @@ final class SuggestMessageUITests: XCTestCase {
     private func launch(_ mode: String?, appearance: String = "light", extra: [String] = []) {
         app.launchArguments = extra + [
             "-HootDemo", "mixed", "-HootOpenPopoverOnLaunch", "-appearance", appearance,
-            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests.suggest-\(UUID().uuidString)",
+            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests.suggest",
         ] + (mode.map { ["-HootDemoCommitMessages", $0] } ?? [])
         app.launch()
     }

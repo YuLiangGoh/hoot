@@ -2,6 +2,7 @@ import AppKit
 import HootCore
 @testable import HootFeatures
 import HootGit
+import HootTestSupport
 import SwiftUI
 import XCTest
 
@@ -46,7 +47,7 @@ extension SnapshotRenderTests {
             try await Task.sleep(for: .milliseconds(200))
             try render(model, scheme: scheme, to: dir.appendingPathComponent("suggest-failed-\(name).png"))
 
-            let defaults = try XCTUnwrap(UserDefaults(suiteName: "hoot-snapshot-\(UUID().uuidString)"))
+            let defaults = try scratchDefaults("snapshot-suggestions")
             let settings = AppSettings(defaults: defaults)
             for kind in CommitMessageProviderKind.allCases {
                 settings.commitMessageProvider = kind

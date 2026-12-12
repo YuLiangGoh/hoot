@@ -1,6 +1,7 @@
 import AppKit
 import HootCore
 @testable import HootFeatures
+import HootTestSupport
 import XCTest
 
 /// The real Settings window placed low on the screen, then Commit Messages growing with Claude's key
@@ -31,7 +32,7 @@ final class SettingsWindowLayoutTests: XCTestCase {
     func testAPaneThatGrowsNearTheDockStaysOnScreen() throws {
         let screen = try XCTUnwrap(NSScreen.main, "needs a screen")
         let visible = screen.visibleFrame
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "hoot-settings-layout-\(UUID().uuidString)"))
+        let defaults = try scratchDefaults("settings-layout")
         let settings = AppSettings(defaults: defaults)
         settings.commitMessageProvider = .onDevice
         let model = PopoverModel(store: nil, launcher: .inert)
@@ -74,7 +75,7 @@ final class SettingsWindowLayoutTests: XCTestCase {
     /// With room, a pane shows whole and nothing scrolls.
     func testAPaneThatFitsShowsWhole() throws {
         let screen = try XCTUnwrap(NSScreen.main, "needs a screen")
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "hoot-settings-layout-\(UUID().uuidString)"))
+        let defaults = try scratchDefaults("settings-layout")
         let settings = AppSettings(defaults: defaults)
         settings.commitMessageProvider = .off
         let model = PopoverModel(store: nil, launcher: .inert)
@@ -102,7 +103,7 @@ final class SettingsWindowLayoutTests: XCTestCase {
     func testAPaneTallerThanTheScreenScrolls() throws {
         SettingsWindow.contentHeightLimit = 300
         defer { SettingsWindow.contentHeightLimit = nil }
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "hoot-settings-layout-\(UUID().uuidString)"))
+        let defaults = try scratchDefaults("settings-layout")
         let settings = AppSettings(defaults: defaults)
         settings.commitMessageProvider = .claude
         let model = PopoverModel(store: nil, launcher: .inert)
