@@ -138,6 +138,8 @@ public struct PopoverRootView: View {
                     .keyboardShortcut("b", modifiers: .command)
                 Button("Open Full Graph") { model.openGraphFromShortcut() }
                     .keyboardShortcut("g", modifiers: [.command, .shift])
+                Button("Suggest Message") { model.suggestMessageFromShortcut() }
+                    .keyboardShortcut("m", modifiers: [.command, .option])
                 Button("Quit Hoot") { NSApplication.shared.terminate(nil) }
                     .keyboardShortcut("q", modifiers: .command)
             }

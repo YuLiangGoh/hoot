@@ -19,13 +19,20 @@ public protocol TokenStore: Sendable {
 /// once per launch, and only when a host's status is on and its command-line tool isn't signed in.
 public struct KeychainTokenStore: TokenStore {
     public static let service = "io.github.yulianggoh.hoot.forge-token"
+    /// The Claude API key for commit message suggestions (Phase 23), under the account "api.anthropic.com".
+    public static let claudeKeyService = "io.github.yulianggoh.hoot.claude-key"
 
-    public init() {}
+    /// The Keychain service the items are saved under.
+    public let serviceName: String
+
+    public init(service: String = KeychainTokenStore.service) {
+        serviceName = service
+    }
 
     private func query(_ host: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: Self.service,
+            kSecAttrService as String: serviceName,
             kSecAttrAccount as String: host,
         ]
     }

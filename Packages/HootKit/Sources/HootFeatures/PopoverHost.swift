@@ -7,6 +7,7 @@ public enum SettingsPane: String, Sendable {
     case repositories = "Repositories"
     case gitAndRefresh = "Git & Refresh"
     case accounts = "Accounts"
+    case commitMessages = "Commit Messages"
 }
 
 /// What the popover asks of the app around it: windows, pickers and confirmations.

@@ -70,6 +70,7 @@ public final class AppSettings {
         case appearance, transparency, menuBar, autoFetch, fileWatching, gitPath, editor, hotKey, updates, notifications
         case pullRequests
         case diffLayout
+        case commitMessages
     }
 
     public var appearance: AppearanceMode {
@@ -140,6 +141,19 @@ public final class AppSettings {
         diffLayout = diffLayout.toggled
     }
 
+    /// Who writes commit message suggestions (Phase 23). `nil` until chosen: then on this Mac where
+    /// Apple's model can run, else off. Claude is only ever chosen here.
+    public var commitMessageProvider: CommitMessageProviderKind? {
+        didSet { save(commitMessageProvider?.rawValue, Keys.commitMessages, .commitMessages) }
+    }
+
+    /// The provider in effect: the one chosen, else the default for this Mac.
+    public func effectiveCommitMessageProvider(
+        onDeviceUnavailability: OnDeviceUnavailability? = OnDeviceCommitMessageProvider.unavailability()
+    ) -> CommitMessageProviderKind {
+        commitMessageProvider ?? CommitMessageService.defaultKind(onDeviceUnavailability: onDeviceUnavailability)
+    }
+
     public var forgeAccounts: [ForgeAccount] {
         didSet { save(try? JSONEncoder().encode(forgeAccounts), Keys.forgeAccounts, .pullRequests) }
     }
@@ -182,6 +196,7 @@ public final class AppSettings {
         static let notifications = "notifyAboutNewCommits"
         static let forgeAccounts = "forgeAccounts"
         static let diffLayout = "diffLayout"
+        static let commitMessages = "commitMessageProvider"
         /// Before accounts: the platforms switched on, `["github", "gitlab"]`.
         static let legacyPullRequestHosts = "pullRequestHosts"
     }
@@ -203,6 +218,7 @@ public final class AppSettings {
         notifiesAboutNewCommits = defaults.bool(forKey: Keys.notifications)
         forgeAccounts = Self.loadForgeAccounts(defaults)
         diffLayout = defaults.string(forKey: Keys.diffLayout).flatMap(DiffLayout.init(rawValue:)) ?? .inline
+        commitMessageProvider = defaults.string(forKey: Keys.commitMessages).flatMap(CommitMessageProviderKind.init(rawValue:))
         if let data = defaults.data(forKey: Keys.hotKey) {
             // Saved empty when cleared.
             hotKey = data.isEmpty ? nil : (try? JSONDecoder().decode(HotKey.self, from: data)) ?? .standard

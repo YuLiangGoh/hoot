@@ -149,6 +149,7 @@ public extension PopoverModel {
             }
             drafts[id]?.message = ""
             drafts[id]?.excluded = []
+            suggestions[id] = nil
             failures[id] = nil
             switchErrors[id] = nil
             guard andPush else {

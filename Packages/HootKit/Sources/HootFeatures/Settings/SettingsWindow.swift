@@ -37,6 +37,7 @@ public enum SettingsWindow {
                 AccountsPane(settings: settings, pullRequests: model.pullRequests, repositories: model.store),
                 scrolls: true
             ),
+            pane("Commit Messages", "sparkles", CommitMessagesPane(settings: settings, service: model.commitMessages)),
         ])
 
         let window = NSWindow(contentViewController: tabs)
@@ -115,6 +116,10 @@ private struct WindowTint: View {
 ///
 /// `NSTabViewController` can't do this: it sizes the new pane at once, pinned to the bottom of the
 /// window, and snaps the window to fit a moment later.
+///
+/// A pane taller than the screen allows (Commit Messages with Claude's key on a laptop) stops the
+/// window at the screen's edge and scrolls inside it, as System Settings does. Before, macOS shrank the
+/// window to fit the screen while the pane kept its full height, so its top slid under the toolbar.
 private final class SettingsTabsController: NSViewController, NSToolbarDelegate {
     struct Pane {
         let title: String
@@ -127,6 +132,9 @@ private final class SettingsTabsController: NSViewController, NSToolbarDelegate 
 
     private let panes: [Pane]
     private var selected: Int?
+    /// Per pane: a transparent scroll view holding it, top-aligned. It only scrolls when the pane is
+    /// taller than the window can be.
+    private var containers: [Int: NSScrollView] = [:]
 
     init(panes: [Pane]) {
         self.panes = panes
@@ -176,11 +184,13 @@ private final class SettingsTabsController: NSViewController, NSToolbarDelegate 
         for subview in view.subviews where subview !== old {
             subview.removeFromSuperview()
         }
-        let new = pane.controller.view
+        // A fresh scroll view each time: one put back into the window keeps no accessibility children,
+        // so VoiceOver (and UI tests) would find the pane empty on a second visit.
+        containers[index] = nil
+        let new = container(index)
         new.alphaValue = 1
         new.autoresizingMask = [.minYMargin] // keeps its distance from the top as the window resizes
-        let height = new.fittingSize.height
-        new.frame = NSRect(x: 0, y: view.bounds.height - height, width: SettingsWindow.width, height: height)
+        let height = layOut(index, top: view.bounds.height)
         view.addSubview(new)
 
         guard animated, let old, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
@@ -205,16 +215,55 @@ private final class SettingsTabsController: NSViewController, NSToolbarDelegate 
     }
 
     private var selectedView: NSView? {
-        selected.map { panes[$0].controller.view }
+        selected.map { container($0) }
+    }
+
+    private func container(_ index: Int) -> NSScrollView {
+        if let container = containers[index] {
+            return container
+        }
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.verticalScrollElasticity = .none
+        scroll.horizontalScrollElasticity = .none
+        let document = TopAlignedView()
+        document.addSubview(panes[index].controller.view)
+        scroll.documentView = document
+        containers[index] = scroll
+        return scroll
+    }
+
+    /// Sizes pane `index` to its content, at most as tall as the window can be, with its top at `top`
+    /// in this view. Returns the height shown.
+    @discardableResult
+    private func layOut(_ index: Int, top: CGFloat) -> CGFloat {
+        let scroll = container(index)
+        let pane = panes[index].controller.view
+        let content = pane.fittingSize.height
+        let shown = min(content, maxContentHeight)
+        pane.frame = NSRect(x: 0, y: 0, width: SettingsWindow.width, height: content)
+        scroll.documentView?.frame = pane.frame
+        scroll.frame = NSRect(x: 0, y: top - shown, width: SettingsWindow.width, height: shown)
+        return shown
+    }
+
+    /// The tallest the window's content can be: the screen's visible height less the title bar and toolbar.
+    private var maxContentHeight: CGFloat {
+        guard let window = view.window, let screen = window.screen ?? NSScreen.main else { return .greatestFiniteMagnitude }
+        let chrome = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: SettingsWindow.width, height: 0)).height
+        return max(screen.visibleFrame.height - chrome, 200)
     }
 
     /// The showing pane grew or shrank, so the window follows it.
     override func preferredContentSizeDidChange(for viewController: NSViewController) {
         guard let selected, viewController === panes[selected].controller else { return }
-        let pane = viewController.view
-        let height = pane.fittingSize.height
-        guard abs(height - pane.frame.height) > 0.5 else { return }
-        pane.frame = NSRect(x: 0, y: pane.frame.maxY - height, width: SettingsWindow.width, height: height)
+        let scroll = container(selected)
+        let content = viewController.view.fittingSize.height
+        guard abs(content - viewController.view.frame.height) > 0.5 else { return }
+        let height = layOut(selected, top: scroll.frame.maxY)
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         NSAnimationContext.runAnimationGroup { context in
             context.duration = reduceMotion ? 0 : HootMotion.expand
@@ -228,6 +277,10 @@ private final class SettingsTabsController: NSViewController, NSToolbarDelegate 
         guard let window = view.window, height > 0 else { return }
         var frame = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: SettingsWindow.width, height: height))
         frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+        // Off the bottom of the screen: move up just enough, as macOS does, rather than be cut short.
+        if let visible = (window.screen ?? NSScreen.main)?.visibleFrame, frame.minY < visible.minY {
+            frame.origin.y = min(visible.minY, visible.maxY - frame.height)
+        }
         guard frame != window.frame else { return }
         if animated {
             window.animator().setFrame(frame, display: true)
@@ -268,5 +321,17 @@ private final class SettingsTabsController: NSViewController, NSToolbarDelegate 
 
     @objc private func selectTab(_ sender: NSToolbarItem) {
         select(sender.tag, animated: true)
+    }
+}
+
+/// Holds a pane in its scroll view from the top down.
+private final class TopAlignedView: NSView {
+    override var isFlipped: Bool {
+        true
+    }
+
+    /// Layout only: VoiceOver goes from the scroll area straight to the pane.
+    override func isAccessibilityElement() -> Bool {
+        false
     }
 }

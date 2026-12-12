@@ -36,7 +36,7 @@ final class AccessibilityUITests: XCTestCase {
     private func audit(appearance: String) throws {
         app.launchArguments = [
             "-HootDemo", "mixed", "-HootOpenPopoverOnLaunch", "-appearance", appearance,
-            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests.a11y",
+            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests.a11y", "-HootDemoCommitMessages", "ready",
         ]
         app.launch()
         let trackAPI = element("repo-row-track-api")
@@ -49,6 +49,11 @@ final class AccessibilityUITests: XCTestCase {
         tap(trackAPI)
         XCTAssertTrue(element("commit-message").waitForExistence(timeout: 5))
         try check("changes")
+
+        // A suggested message, with Suggest Message back in the field (Phase 23).
+        tap(element("suggest-message"))
+        waitForLabel(element("commit-message"), containing: "Update")
+        try check("suggested message")
 
         // The branch switcher inside the expanded repository (Phase 14).
         tap(element("branch-button"))
@@ -119,7 +124,7 @@ final class AccessibilityUITests: XCTestCase {
         gear.click()
         let window = app.windows["settings-window"]
         XCTAssertTrue(window.waitForExistence(timeout: 3))
-        for pane in ["General", "Appearance", "Repositories", "Git & Refresh"] {
+        for pane in ["General", "Appearance", "Repositories", "Git & Refresh", "Commit Messages"] {
             window.toolbars.buttons[pane].click()
             // The old pane fades out first.
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.6))

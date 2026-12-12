@@ -123,6 +123,11 @@ public final class PopoverModel {
 
     /// Pull request status (Phase 20); `nil` in tests and previews that don't need it.
     public var pullRequests: PullRequestStore?
+    /// Who writes commit message suggestions (Phase 23); `nil` hides Suggest Message.
+    public var commitMessages: CommitMessageService?
+    /// Per repository: a suggestion running, made, or failed.
+    public internal(set) var suggestions: [UUID: SuggestionState] = [:]
+    @ObservationIgnored var suggestionTasks: [UUID: Task<Void, Never>] = [:]
 
     @ObservationIgnored public weak var host: PopoverHost?
     @ObservationIgnored public let launcher: AppLauncher

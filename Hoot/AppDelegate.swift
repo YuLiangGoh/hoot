@@ -144,6 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             model.pullRequests = pullRequests
         }
+        model.commitMessages = makeCommitMessages()
         return model
     }
 
@@ -156,8 +157,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .appearance:
             // Views keep their state: filters, the expanded repository and typed messages survive.
             NSApp.appearance = settings.appearance.appearance
-        case .transparency, .menuBar, .editor:
-            break // read live by the popover, the menu bar item and Open in…
+        case .transparency, .menuBar, .editor, .notifications:
+            // Read live by the popover, the menu bar item and Open in…; notifications when a background fetch finishes.
+            break
         case .autoFetch:
             store?.autoFetchInterval = settings.autoFetchInterval
         case .fileWatching:
@@ -168,13 +170,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             useGit()
         case .updates:
             updates.setAutomaticChecks(checksForUpdatesAutomatically)
-        case .notifications:
-            break // read when a background fetch finishes
         case .pullRequests:
             accountsChanged()
         case .diffLayout:
             // Side by side wants a wider side panel.
             panelHost?.placeSidePanel()
+        case .commitMessages:
+            commitMessagesChanged()
         }
     }
 
