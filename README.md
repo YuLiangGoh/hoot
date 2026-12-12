@@ -18,6 +18,7 @@ A small macOS menu bar app that watches your local Git repositories. See what ch
 - **One list for every repository.** Branch, changed files, commits to push and pull. Problems first, then work in progress, then the rest.
 - **The owl in the menu bar** shows the most urgent state across all of them: changes, commits to push or pull, or a problem. It can show the number of changed files beside it.
 - **Commit without leaving what you're doing.** Expand a repository to pick files, write a message, and commit or commit and push. Pull, push, fetch and discard are a click away, and repositories behind their remote list incoming commits above Pull (noting whether Pull will merge or rebase when diverged).
+- **Suggest Message** (optional, off unless you choose a provider): press **⌥⌘M** in the commit field and Hoot writes a message for the selected files in your repository's style, such as Conventional Commits or a ticket prefix from the branch name. It runs only when you ask, never commits by itself, and ⌘Z gives back what you had typed. Choose in Settings → Commit Messages: Apple's on-device model (macOS 26 with Apple Intelligence; nothing leaves your Mac) or Claude with your own Anthropic API key.
 - **See what changed before you commit.** Click a file, or press Space on it, and its diff opens beside the popover. ↑ and ↓ move it from file to file. Select lines to copy them, or open the file in your editor. Switch any diff to **side by side** (⇧⌘D) to see the old file beside the new one, with the changed characters marked.
 - **History** of recent commits beside a lane graph of their branches and merges, with incoming commits above the remote marker in a lane of their own and the ones you haven't pushed marked. Click one to see its whole message, who wrote it and the files it changed, each with its diff. Copy its hash, open it on GitHub, GitLab or Bitbucket, or revert it with a new commit.
 - **Full graph window.** Open any repository's complete multi-branch history in a standalone resizable window (from History, the repository's context menu, or **⇧⌘G**). Filter by local branches, remote branches and tags in the sidebar, search by commit message, author or hash (**⌘F**, **⌘G** / **⇧⌘G**), and inspect commit details and file diffs beside the graph.
@@ -76,6 +77,7 @@ To open Hoot every time you log in, turn on **Open Hoot when you log in** in Set
 | Tab, then ↑ ↓ and Return | From the commit whose details show: go into its files and open one's diff |
 | ⌘C | Copy the selected lines |
 | ⇧Tab | Back from the side panel to the popover |
+| ⌥⌘M | Suggest a commit message for the selected files |
 | ⌘↩ | Commit, from the commit message |
 | ⇧⌘↩ | Commit and push |
 | ⌘R | Refresh every repository |
@@ -91,15 +93,16 @@ Hoot checks [Releases](https://github.com/YuLiangGoh/hoot/releases) once a day a
 
 ## Privacy
 
-Everything Hoot does happens on your Mac. It has no account, no analytics and no telemetry.
+Everything Hoot does happens on your Mac, unless you choose Claude for Suggest Message (below). It has no account, no analytics and no telemetry.
 
 Hoot connects to the network in these ways:
 
 - **Git**, to your own remotes: background fetches (you can change how often, or turn them off, in Settings → Git & Refresh) and the pulls and pushes you ask for.
 - **The update check**: once a day, it asks GitHub for the latest release of Hoot. Turn it off in Settings → General.
 - **Pull request status**, only if you turn it on for a site in Settings → Accounts: it asks that site about your repositories' current branches when the popover opens (at most once a minute each), after a push, and with each background fetch. It only reads, except when you choose Add Key to a site, which uploads your SSH public key to your account there. It uses the token of your signed-in `gh` or `glab`, or a personal access token you paste, which is kept in your Keychain.
+- **Suggest Message with Claude**, only if you choose Claude in Settings → Commit Messages and add your own API key: each time you press Suggest Message, Hoot sends Anthropic the diff of the files selected for the commit, their paths and line counts, the branch name and the last 10 commit subjects. Nothing is sent before that. Files that look like secrets (`.env` files, keys, certificates, encrypted files, or anything marked `hoot-private` in `.gitattributes`) are never sent, not even their names; binary and generated files go as line counts only. The key is kept in your Keychain. With On This Mac, the suggestion is written by Apple's on-device model and nothing leaves your Mac.
 
-Your repository list and settings are stored in `~/Library/Application Support/Hoot/` and Hoot's preferences. Hoot never sees or stores your Git credentials: Git and your credential helper handle them. The only token Hoot keeps is a pull request token you choose to paste in Settings → Accounts. SSH setup only changes `~/.ssh` when you click it: a new key, a block added to the end of `~/.ssh/config` (after a backup), or host keys added to `known_hosts`. A key's passphrase goes to the macOS Keychain through `ssh-add`, as Terminal would store it.
+Your repository list and settings are stored in `~/Library/Application Support/Hoot/` and Hoot's preferences. Hoot never sees or stores your Git credentials: Git and your credential helper handle them. The only secrets Hoot keeps are a pull request token you choose to paste in Settings → Accounts and an Anthropic API key you choose to add in Settings → Commit Messages, both in your Keychain. SSH setup only changes `~/.ssh` when you click it: a new key, a block added to the end of `~/.ssh/config` (after a backup), or host keys added to `known_hosts`. A key's passphrase goes to the macOS Keychain through `ssh-add`, as Terminal would store it.
 
 ## Development
 
