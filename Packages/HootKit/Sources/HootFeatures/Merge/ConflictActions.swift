@@ -36,8 +36,10 @@ struct ConflictActions: View {
             dot
             HootButton("Mark Resolved", kind: .plain, size: .small) { model.markResolved(id, change) }
                 .disabled(!enabled || markersLeft)
-                .help(markersLeft ? "Remove the conflict markers (<<<<<<<, =======, >>>>>>>) first." :
-                    "Use the file as it is now")
+                .help(
+                    markersLeft ? "Remove the conflict markers (<<<<<<<, =======, >>>>>>>) first." :
+                        "Use the file as it is now"
+                )
                 .accessibilityLabel("Mark \(change.path) resolved")
                 .accessibilityIdentifier("mark-resolved-\(change.path)")
             Spacer(minLength: 0)

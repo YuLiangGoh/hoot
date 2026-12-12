@@ -17,8 +17,10 @@ struct AddAccountSheet: View {
         self.settings = settings
         self.onAdd = onAdd
         _host = State(initialValue: host)
-        _kind = State(initialValue: host.contains("github") || host.hasSuffix(".ghe.com") ? .github : host
-            .isEmpty ? .github : .gitlab)
+        _kind = State(
+            initialValue: host.contains("github") || host.hasSuffix(".ghe.com") ? .github : host
+                .isEmpty ? .github : .gitlab
+        )
     }
 
     var body: some View {

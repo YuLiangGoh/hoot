@@ -116,8 +116,10 @@ final class PullRequestsTests: XCTestCase {
             }
         }
         XCTAssertTrue(PullRequestPresentation.errorCopy(.noToken, kind: .gitlab).message.contains("`glab auth login`"))
-        XCTAssertTrue(PullRequestPresentation.errorCopy(.repositoryNotFound, kind: .github, repository: "acme/web").title
-            .contains("`acme/web`"))
+        XCTAssertTrue(
+            PullRequestPresentation.errorCopy(.repositoryNotFound, kind: .github, repository: "acme/web").title
+                .contains("`acme/web`")
+        )
     }
 
     /// Colour is never the only cue: every headline has its own symbol and its own words, and uses a

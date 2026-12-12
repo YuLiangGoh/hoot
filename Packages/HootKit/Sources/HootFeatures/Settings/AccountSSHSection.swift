@@ -313,8 +313,10 @@ struct SSHStepRow<Content: View>: View {
             VStack(alignment: .leading, spacing: HootSpace.s4) {
                 Text(step.title)
                     .fontWeight(step.state == .attention ? .medium : .regular)
-                    .foregroundStyle(step.state == .waiting || step.state == .none ? HootColor.textSecondary : HootColor
-                        .textPrimary)
+                    .foregroundStyle(
+                        step.state == .waiting || step.state == .none ? HootColor.textSecondary : HootColor
+                            .textPrimary
+                    )
                     .fixedSize(horizontal: false, vertical: true)
                 if let help = step.help {
                     Text(LocalizedStringKey(help))

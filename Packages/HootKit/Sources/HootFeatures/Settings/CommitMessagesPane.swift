@@ -40,10 +40,12 @@ struct CommitMessagesPane: View {
             } header: {
                 Text("Suggestions")
             } footer: {
-                Text("Suggest Message (⌥⌘M) in the commit field writes a message for the selected files. "
-                    + "It runs only when pressed and never commits by itself.")
-                    .foregroundStyle(HootColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(
+                    "Suggest Message (⌥⌘M) in the commit field writes a message for the selected files. "
+                        + "It runs only when pressed and never commits by itself."
+                )
+                .foregroundStyle(HootColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
 
             if provider == .claude {

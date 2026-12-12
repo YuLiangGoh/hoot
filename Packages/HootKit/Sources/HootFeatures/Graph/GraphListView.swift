@@ -34,11 +34,13 @@ struct GraphListView: View {
                     Text(model.isShowingAllRefs ? "No commits yet" : "No branches or tags selected")
                         .font(HootType.emptyTitle.font)
                         .foregroundStyle(HootColor.textPrimary)
-                    Text(model.isShowingAllRefs
-                        ? "Make the first commit from the Changes tab."
-                        : "Select at least one branch or tag in the sidebar.")
-                        .font(HootType.body.font)
-                        .foregroundStyle(HootColor.textSecondary)
+                    Text(
+                        model.isShowingAllRefs
+                            ? "Make the first commit from the Changes tab."
+                            : "Select at least one branch or tag in the sidebar."
+                    )
+                    .font(HootType.body.font)
+                    .foregroundStyle(HootColor.textSecondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("graph-empty")

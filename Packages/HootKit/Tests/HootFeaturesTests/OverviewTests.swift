@@ -64,10 +64,14 @@ final class ErrorCopyTests: XCTestCase {
             ErrorCopy(GitError(kind: .sshKeyRejected), action: .fetch).message,
             "The server rejected your SSH key. Check that the key is loaded with `ssh-add -l`, then try again."
         )
-        XCTAssertTrue(ErrorCopy(GitError(kind: .mergeConflict(paths: ["src/a.ts"])), action: .pull).message
-            .contains("`src/a.ts`"))
-        XCTAssertTrue(ErrorCopy(GitError(kind: .operationInProgress(.cherryPick)), action: .pull).message
-            .hasPrefix("A cherry-pick"))
+        XCTAssertTrue(
+            ErrorCopy(GitError(kind: .mergeConflict(paths: ["src/a.ts"])), action: .pull).message
+                .contains("`src/a.ts`")
+        )
+        XCTAssertTrue(
+            ErrorCopy(GitError(kind: .operationInProgress(.cherryPick)), action: .pull).message
+                .hasPrefix("A cherry-pick")
+        )
     }
 }
 

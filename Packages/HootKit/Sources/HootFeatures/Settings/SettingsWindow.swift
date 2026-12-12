@@ -84,12 +84,14 @@ public enum SettingsWindow {
         _ pane: some View,
         scrolls: Bool = false
     ) -> SettingsTabsController.Pane {
-        let host = NSHostingController(rootView: pane
-            // The window's tint shows through: see `WindowTint`.
-            .scrollContentBackground(.hidden)
-            .scrollDisabled(!scrolls)
-            .frame(width: width)
-            .fixedSize(horizontal: false, vertical: true))
+        let host = NSHostingController(
+            rootView: pane
+                // The window's tint shows through: see `WindowTint`.
+                .scrollContentBackground(.hidden)
+                .scrollDisabled(!scrolls)
+                .frame(width: width)
+                .fixedSize(horizontal: false, vertical: true)
+        )
         host.sizingOptions = .preferredContentSize
         host.title = title
         // VoiceOver names the pane after its tab.

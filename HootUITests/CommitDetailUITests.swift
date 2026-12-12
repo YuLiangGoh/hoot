@@ -191,8 +191,10 @@ final class CommitDetailUITests: XCTestCase {
         tap(element("revert-commit"))
         let confirm = app.dialogs.buttons["Revert"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Revert asks first")
-        XCTAssertTrue(app.dialogs.staticTexts["Revert creates a new commit that undoes “Document search”. Nothing is pushed."]
-            .exists)
+        XCTAssertTrue(
+            app.dialogs.staticTexts["Revert creates a new commit that undoes “Document search”. Nothing is pushed."]
+                .exists
+        )
         confirm.click()
         waitForLabel(element("footer"), "Reverted “Document search”. Nothing was pushed.")
         waitForLabel(element("history-summary"), "1 commit not pushed to origin/main")

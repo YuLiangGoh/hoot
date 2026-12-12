@@ -181,8 +181,10 @@ public struct ClaudeCommitMessageProvider: CommitMessageProvider {
         guard let message = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
               let subject = message["subject"] as? String
         else {
-            throw .unexpected(json["stop_reason"] as? String == "max_tokens" ? "The reply was cut off." :
-                "The reply had no message.")
+            throw .unexpected(
+                json["stop_reason"] as? String == "max_tokens" ? "The reply was cut off." :
+                    "The reply had no message."
+            )
         }
         let suggestion = CommitMessageSuggestion(subject: subject, body: message["body"] as? String ?? "")
         guard !suggestion.subject.isEmpty else { throw .unexpected("The reply had an empty subject.") }

@@ -124,8 +124,10 @@ public struct SideBySideLines: View {
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.spokenLabel(left, right))
-        .accessibilityAddTraits(isSelected(left, .left) || isSelected(right, .right) ? [.isStaticText, .isSelected] :
-            .isStaticText)
+        .accessibilityAddTraits(
+            isSelected(left, .left) || isSelected(right, .right) ? [.isStaticText, .isSelected] :
+                .isStaticText
+        )
     }
 
     /// Both sides of a row: "Removed, line 12: a; Added, line 12: b". A context line is read once.

@@ -42,11 +42,13 @@ struct GitRefreshPane: View {
             } header: {
                 Text("Status")
             } footer: {
-                Text(settings.refreshesOnFileChange
-                    ? "Hoot updates a repository a moment after you save a file or run Git in Terminal."
-                    : "Hoot updates repositories when you press Refresh, after an action, and on each fetch.")
-                    .foregroundStyle(HootColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(
+                    settings.refreshesOnFileChange
+                        ? "Hoot updates a repository a moment after you save a file or run Git in Terminal."
+                        : "Hoot updates repositories when you press Refresh, after an action, and on each fetch."
+                )
+                .foregroundStyle(HootColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
 
             Section {
