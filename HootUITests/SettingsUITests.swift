@@ -19,7 +19,7 @@ final class SettingsUITests: XCTestCase {
         app.launchArguments = [
             "-HootDemo", "mixed",
             "-HootOpenPopoverOnLaunch",
-            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests",
+            "-HootDefaultsSuite", "com.zech.hoot.uitests",
         ] + extra
         app.launch()
     }

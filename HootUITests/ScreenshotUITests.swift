@@ -44,7 +44,7 @@ final class ScreenshotUITests: XCTestCase {
     private func launch(appearance: String) {
         app.launchArguments = [
             "-HootDemo", "mixed", "-HootOpenPopoverOnLaunch", "-HootScreenshotBackdrop", "-appearance", appearance,
-            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests.screenshots",
+            "-HootDefaultsSuite", "com.zech.hoot.uitests.screenshots",
         ]
         app.launch()
     }

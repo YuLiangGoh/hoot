@@ -89,7 +89,7 @@ final class UserNotifier: NSObject, NotificationPermissions {
         }
     }
 
-    nonisolated static let log = Logger(subsystem: "io.github.yulianggoh.hoot", category: "notifications")
+    nonisolated static let log = Logger(subsystem: "com.zech.hoot", category: "notifications")
 
     nonisolated enum Keys {
         static let repository = "repository"

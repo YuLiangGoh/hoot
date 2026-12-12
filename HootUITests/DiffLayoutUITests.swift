@@ -18,7 +18,7 @@ final class DiffLayoutUITests: XCTestCase {
     private func launch(appearance: String) {
         app.launchArguments = [
             "-HootDemo", "mixed", "-HootOpenPopoverOnLaunch", "-appearance", appearance,
-            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests.diff-layout",
+            "-HootDefaultsSuite", "com.zech.hoot.uitests.diff-layout",
         ]
         app.launch()
     }

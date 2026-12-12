@@ -84,7 +84,7 @@ final class GraphWindowUITests: XCTestCase {
         app.launchArguments = [
             "-HootDemo", scenario,
             "-HootOpenPopoverOnLaunch",
-            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests.graph",
+            "-HootDefaultsSuite", "com.zech.hoot.uitests.graph",
             "-appearance", appearance,
         ]
         app.launch()

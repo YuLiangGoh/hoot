@@ -18,9 +18,9 @@ public protocol TokenStore: Sendable {
 /// update whether Hoot may read the item it saved (the Phase 20 spike). So the token is read at most
 /// once per launch, and only when a host's status is on and its command-line tool isn't signed in.
 public struct KeychainTokenStore: TokenStore {
-    public static let service = "io.github.yulianggoh.hoot.forge-token"
+    public static let service = "com.zech.hoot.forge-token"
     /// The Claude API key for commit message suggestions (Phase 23), under the account "api.anthropic.com".
-    public static let claudeKeyService = "io.github.yulianggoh.hoot.claude-key"
+    public static let claudeKeyService = "com.zech.hoot.claude-key"
 
     /// The Keychain service the items are saved under.
     public let serviceName: String

@@ -2,7 +2,7 @@
 # The generated .xcodeproj is not committed.
 name: Hoot
 options:
-  bundleIdPrefix: io.github.yulianggoh
+  bundleIdPrefix: com.zech
   deploymentTarget:
     macOS: "15.0"
   createIntermediateGroups: true
@@ -48,7 +48,7 @@ targets:
         com.apple.security.app-sandbox: false # needs arbitrary repo paths and the user's SSH/credential setup
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.yulianggoh.hoot
+        PRODUCT_BUNDLE_IDENTIFIER: com.zech.hoot
         PRODUCT_NAME: Hoot
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_HARDENED_RUNTIME: YES
@@ -64,7 +64,7 @@ targets:
       - target: Hoot
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.yulianggoh.hoot.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.zech.hoot.uitests
         TEST_TARGET_NAME: Hoot
         CODE_SIGN_IDENTITY: "-"
         GENERATE_INFOPLIST_FILE: YES

@@ -54,7 +54,7 @@ public final class SystemFetchConditions: FetchConditions, @unchecked Sendable {
             guard let self else { return }
             lock.withLock { self.isOnline = path.status == .satisfied }
         }
-        monitor.start(queue: DispatchQueue(label: "io.github.yulianggoh.hoot.network"))
+        monitor.start(queue: DispatchQueue(label: "com.zech.hoot.network"))
     }
 
     deinit {

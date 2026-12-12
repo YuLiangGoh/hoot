@@ -153,7 +153,7 @@ final class RepositoriesPaneLayoutTests: XCTestCase {
         store.loadSaved()
         let launcher = AppLauncher(isInstalled: { _ in true }, open: { _, _ in }, reveal: { _ in }, copy: { _ in })
         let model = PopoverModel(store: store, launcher: launcher)
-        let suite = "io.github.yulianggoh.hoot.tests.pane-layout"
+        let suite = "com.zech.hoot.tests.pane-layout"
         UserDefaults().removePersistentDomain(forName: suite)
         defer { UserDefaults().removePersistentDomain(forName: suite) }
         let settings = try AppSettings(defaults: XCTUnwrap(UserDefaults(suiteName: suite)))

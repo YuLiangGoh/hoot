@@ -14,7 +14,7 @@ public final class FileWatcher: @unchecked Sendable {
     private let debounce: DispatchTimeInterval
     private let maxDelay: TimeInterval
     private let onChange: @Sendable () -> Void
-    private let queue = DispatchQueue(label: "io.github.yulianggoh.hoot.file-watcher")
+    private let queue = DispatchQueue(label: "com.zech.hoot.file-watcher")
     private var stream: FSEventStreamRef?
     private var pending: DispatchWorkItem?
     private var burstStart: Date?

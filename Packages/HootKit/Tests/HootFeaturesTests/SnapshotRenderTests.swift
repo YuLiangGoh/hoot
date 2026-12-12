@@ -67,7 +67,7 @@ final class SnapshotRenderTests: XCTestCase {
             try? await store.fetch(item.id)
         }
         let model = PopoverModel(store: store, launcher: .inert)
-        let suite = "io.github.yulianggoh.hoot.tests.snapshot-groups"
+        let suite = "com.zech.hoot.tests.snapshot-groups"
         UserDefaults().removePersistentDomain(forName: suite)
         defer { UserDefaults().removePersistentDomain(forName: suite) }
         let settings = try AppSettings(defaults: XCTUnwrap(UserDefaults(suiteName: suite)))
@@ -116,7 +116,7 @@ final class SnapshotRenderTests: XCTestCase {
     func testRenderAppearancePane() throws {
         let dir = try XCTUnwrap(ProcessInfo.processInfo.environment["HOOT_SNAPSHOT_DIR"].map { URL(fileURLWithPath: $0) })
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let suite = "io.github.yulianggoh.hoot.tests.snapshot-appearance"
+        let suite = "com.zech.hoot.tests.snapshot-appearance"
         UserDefaults().removePersistentDomain(forName: suite)
         defer { UserDefaults().removePersistentDomain(forName: suite) }
         let settings = try AppSettings(defaults: XCTUnwrap(UserDefaults(suiteName: suite)))
@@ -132,7 +132,7 @@ final class SnapshotRenderTests: XCTestCase {
     func testRenderAccountsSSH() throws {
         let dir = try XCTUnwrap(ProcessInfo.processInfo.environment["HOOT_SNAPSHOT_DIR"].map { URL(fileURLWithPath: $0) })
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let suite = "io.github.yulianggoh.hoot.tests.snapshot-accounts"
+        let suite = "com.zech.hoot.tests.snapshot-accounts"
         UserDefaults().removePersistentDomain(forName: suite)
         defer { UserDefaults().removePersistentDomain(forName: suite) }
         let settings = try AppSettings(defaults: XCTUnwrap(UserDefaults(suiteName: suite)))

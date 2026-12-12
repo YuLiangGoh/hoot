@@ -27,7 +27,7 @@ final class PerformanceUITests: XCTestCase {
         // fetches all 50 repositories over two minutes, about 1 CPU-second every 30 seconds.
         app.launchArguments = [
             "-HootDemo", "stress", "-HootPerfLog", log.path, "-HootOpenPopoverOnLaunch",
-            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests.perf", "-autoFetchMinutes", "0",
+            "-HootDefaultsSuite", "com.zech.hoot.uitests.perf", "-autoFetchMinutes", "0",
         ]
         app.launch()
         let popover = app.dialogs["hoot-popover"]

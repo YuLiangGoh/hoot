@@ -16,7 +16,7 @@ final class SidePanelUITests: XCTestCase {
         // Settings of its own: a diff layout saved as side by side would change the lines' labels.
         app.launchArguments = [
             "-HootDemo", "mixed", "-HootOpenPopoverOnLaunch",
-            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests.side-panel",
+            "-HootDefaultsSuite", "com.zech.hoot.uitests.side-panel",
         ]
         app.launch()
         XCTAssertTrue(search.waitForExistence(timeout: 20))

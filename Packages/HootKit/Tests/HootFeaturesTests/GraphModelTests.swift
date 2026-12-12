@@ -10,7 +10,7 @@ import XCTest
 final class GraphModelTests: XCTestCase {
     private var fixture: GitFixture!
     private var defaults: UserDefaults!
-    private let suiteName = "io.github.yulianggoh.hoot.tests.graphmodel"
+    private let suiteName = "com.zech.hoot.tests.graphmodel"
 
     override func setUp() async throws {
         fixture = try GitFixture()

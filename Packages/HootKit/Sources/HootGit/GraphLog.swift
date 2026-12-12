@@ -209,7 +209,7 @@ public enum GraphCommitParser {
 /// at 0% CPU until the next page is requested. Calling `cancel()` (or letting the stream deallocate)
 /// terminates the process off the calling thread.
 public final class GraphLogStream: @unchecked Sendable {
-    private let stateQueue = DispatchQueue(label: "io.github.yulianggoh.hoot.graph-log-stream")
+    private let stateQueue = DispatchQueue(label: "com.zech.hoot.graph-log-stream")
     private let process: Process?
     private let exit: ProcessExit?
     private let stdoutHandle: FileHandle?

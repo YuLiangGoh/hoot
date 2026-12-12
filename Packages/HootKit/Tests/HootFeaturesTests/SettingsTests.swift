@@ -9,7 +9,7 @@ import XCTest
 @MainActor
 final class SettingsTests: XCTestCase {
     private var defaults: UserDefaults!
-    private let suite = "io.github.yulianggoh.hoot.tests.settings"
+    private let suite = "com.zech.hoot.tests.settings"
 
     override func setUp() {
         UserDefaults().removePersistentDomain(forName: suite)

@@ -19,7 +19,7 @@ final class SSHSetupUITests: XCTestCase {
     private func launch(appearance: String) {
         app.launchArguments = [
             "-HootDemo", "mixed", "-HootOpenPopoverOnLaunch", "-appearance", appearance,
-            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests.ssh",
+            "-HootDefaultsSuite", "com.zech.hoot.uitests.ssh",
         ]
         app.launch()
     }

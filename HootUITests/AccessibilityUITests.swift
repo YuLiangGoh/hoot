@@ -36,7 +36,7 @@ final class AccessibilityUITests: XCTestCase {
     private func audit(appearance: String) throws {
         app.launchArguments = [
             "-HootDemo", "mixed", "-HootOpenPopoverOnLaunch", "-appearance", appearance,
-            "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests.a11y", "-HootDemoCommitMessages", "ready",
+            "-HootDefaultsSuite", "com.zech.hoot.uitests.a11y", "-HootDemoCommitMessages", "ready",
         ]
         app.launch()
         let trackAPI = element("repo-row-track-api")
