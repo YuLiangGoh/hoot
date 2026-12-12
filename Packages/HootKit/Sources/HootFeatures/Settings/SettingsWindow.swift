@@ -11,6 +11,16 @@ import SwiftUI
 @MainActor
 public enum SettingsWindow {
     public static let width: CGFloat = 520
+    /// Tests: the tallest a pane may show, standing in for a short screen
+    /// (`-HootSettingsMaxHeight <points>` in Debug builds).
+    @MainActor static var contentHeightLimit: CGFloat? = {
+        #if DEBUG
+            let limit = UserDefaults.standard.double(forKey: "HootSettingsMaxHeight")
+            return limit > 0 ? limit : nil
+        #else
+            return nil
+        #endif
+    }()
 
     public static func make(
         model: PopoverModel,
@@ -84,6 +94,7 @@ public enum SettingsWindow {
         _ pane: some View,
         scrolls: Bool = false
     ) -> SettingsTabsController.Pane {
+        let height = PaneHeight()
         let host = NSHostingController(
             rootView: pane
                 // The window's tint shows through: see `WindowTint`.
@@ -91,12 +102,14 @@ public enum SettingsWindow {
                 .scrollDisabled(!scrolls)
                 .frame(width: width)
                 .fixedSize(horizontal: false, vertical: true)
+                // The pane's own height, as it grows and shrinks: AppKit isn't told while the window is open.
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height.changed($0) }
         )
         host.sizingOptions = .preferredContentSize
         host.title = title
         // VoiceOver names the pane after its tab.
         host.view.setAccessibilityLabel(title)
-        return SettingsTabsController.Pane(title: title, symbol: symbol, controller: host)
+        return SettingsTabsController.Pane(title: title, symbol: symbol, controller: host, height: height)
     }
 }
 
@@ -127,6 +140,7 @@ private final class SettingsTabsController: NSViewController, NSToolbarDelegate 
         let title: String
         let symbol: String
         let controller: NSViewController
+        let height: PaneHeight
         var id: NSToolbarItem.Identifier {
             NSToolbarItem.Identifier(title)
         }
@@ -143,6 +157,10 @@ private final class SettingsTabsController: NSViewController, NSToolbarDelegate 
         super.init(nibName: nil, bundle: nil)
         for pane in panes {
             addChild(pane.controller)
+            pane.height.onChange = { [weak self, weak controller = pane.controller] in
+                guard let controller else { return }
+                self?.paneMayHaveResized(controller)
+            }
         }
     }
 
@@ -244,7 +262,7 @@ private final class SettingsTabsController: NSViewController, NSToolbarDelegate 
     private func layOut(_ index: Int, top: CGFloat) -> CGFloat {
         let scroll = container(index)
         let pane = panes[index].controller.view
-        let content = pane.fittingSize.height
+        let content = paneHeight(index)
         let shown = min(content, maxContentHeight)
         pane.frame = NSRect(x: 0, y: 0, width: SettingsWindow.width, height: content)
         scroll.documentView?.frame = pane.frame
@@ -252,8 +270,17 @@ private final class SettingsTabsController: NSViewController, NSToolbarDelegate 
         return shown
     }
 
+    /// The pane's content height as SwiftUI last reported it; AppKit's fitting size can still hold the
+    /// old, taller height right after the pane shrinks.
+    private func paneHeight(_ index: Int) -> CGFloat {
+        panes[index].height.value ?? panes[index].controller.view.fittingSize.height
+    }
+
     /// The tallest the window's content can be: the screen's visible height less the title bar and toolbar.
     private var maxContentHeight: CGFloat {
+        if let limit = SettingsWindow.contentHeightLimit {
+            return limit
+        }
         guard let window = view.window, let screen = window.screen ?? NSScreen.main else { return .greatestFiniteMagnitude }
         let chrome = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: SettingsWindow.width, height: 0)).height
         return max(screen.visibleFrame.height - chrome, 200)
@@ -261,10 +288,16 @@ private final class SettingsTabsController: NSViewController, NSToolbarDelegate 
 
     /// The showing pane grew or shrank, so the window follows it.
     override func preferredContentSizeDidChange(for viewController: NSViewController) {
+        paneMayHaveResized(viewController)
+    }
+
+    /// Lays out again when the showing pane's content is no longer the height the scroll view holds.
+    private func paneMayHaveResized(_ viewController: NSViewController) {
         guard let selected, viewController === panes[selected].controller else { return }
         let scroll = container(selected)
-        let content = viewController.view.fittingSize.height
-        guard abs(content - viewController.view.frame.height) > 0.5 else { return }
+        let content = paneHeight(selected)
+        // Compare with what the scroll view holds: SwiftUI has often resized the pane's own view by now.
+        guard abs(content - (scroll.documentView?.frame.height ?? 0)) > 0.5 else { return }
         let height = layOut(selected, top: scroll.frame.maxY)
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         NSAnimationContext.runAnimationGroup { context in
@@ -335,5 +368,21 @@ private final class TopAlignedView: NSView {
     /// Layout only: VoiceOver goes from the scroll area straight to the pane.
     override func isAccessibilityElement() -> Bool {
         false
+    }
+}
+
+/// Tells the Settings window when a pane's SwiftUI content changes height.
+@MainActor
+final class PaneHeight {
+    var onChange: (() -> Void)?
+    private(set) var value: CGFloat?
+
+    func changed(_ height: CGFloat) {
+        guard height != value else { return }
+        value = height
+        // Not in the middle of SwiftUI's update: the window resizes on the next turn of the run loop.
+        DispatchQueue.main.async { [weak self] in
+            self?.onChange?()
+        }
     }
 }

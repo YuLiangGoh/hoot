@@ -15,8 +15,8 @@ final class SuggestMessageUITests: XCTestCase {
         app.terminate()
     }
 
-    private func launch(_ mode: String?, appearance: String = "light") {
-        app.launchArguments = [
+    private func launch(_ mode: String?, appearance: String = "light", extra: [String] = []) {
+        app.launchArguments = extra + [
             "-HootDemo", "mixed", "-HootOpenPopoverOnLaunch", "-appearance", appearance,
             "-HootDefaultsSuite", "io.github.yulianggoh.hoot.uitests.suggest-\(UUID().uuidString)",
         ] + (mode.map { ["-HootDemoCommitMessages", $0] } ?? [])
@@ -157,5 +157,69 @@ final class SuggestMessageUITests: XCTestCase {
 
         window.buttons[XCUIIdentifierCloseWindow].click()
         XCTAssertTrue(element("suggest-message").waitForExistence(timeout: 5), "shown once a provider is chosen")
+    }
+
+    /// On a screen too short for it (faked with `-HootSettingsMaxHeight`), Commit Messages with Claude
+    /// scrolls with the trackpad and nothing overlaps the toolbar.
+    func testShortScreenScrolls() {
+        launch(nil, extra: ["-HootSettingsMaxHeight", "300"])
+        expand("track-api")
+        tap(element("settings-button"))
+        let window = app.windows["settings-window"]
+        XCTAssertTrue(window.waitForExistence(timeout: 5))
+        window.toolbars.buttons["Commit Messages"].click()
+        XCTAssertTrue(element("commit-message-provider").waitForExistence(timeout: 5))
+        waitForLabel(element("whats-sent"), containing: "nothing is sent")
+        window.radioButtons["Claude"].click()
+        XCTAssertTrue(element("claude-key-field").waitForExistence(timeout: 3))
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.8))
+        shoot(window, "short screen, top")
+
+        let toolbar = window.toolbars.firstMatch.frame
+        let picker = element("commit-message-provider").frame
+        XCTAssertGreaterThanOrEqual(picker.minY, toolbar.maxY - 1, "the pane starts below the toolbar")
+        let sent = element("whats-sent")
+        XCTAssertFalse(window.frame.contains(CGPoint(x: sent.frame.midX, y: sent.frame.maxY)), "the end is out of view")
+
+        // Scroll with the trackpad over the pane's middle.
+        let middle = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+        for _ in 0 ..< 6 {
+            middle.scroll(byDeltaX: 0, deltaY: -150)
+        }
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.8))
+        shoot(window, "short screen, scrolled")
+        XCTAssertTrue(window.frame.contains(CGPoint(x: sent.frame.midX, y: sent.frame.maxY - 2)), "scrolled to the end")
+        XCTAssertLessThanOrEqual(window.frame.height, 300 + toolbar.maxY - window.frame.minY + 1, "capped at the short screen")
+    }
+
+    private func shoot(_ window: XCUIElement, _ name: String) {
+        let shot = XCTAttachment(screenshot: window.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// Claude, then back to On This Mac, then Claude and Off: each time the pane starts under the
+    /// toolbar and the window fits it, with nothing left over or cut off.
+    func testSwitchingProvidersResizesTheWindow() {
+        launch(nil)
+        expand("track-api")
+        tap(element("settings-button"))
+        let window = app.windows["settings-window"]
+        XCTAssertTrue(window.waitForExistence(timeout: 5))
+        window.toolbars.buttons["Commit Messages"].click()
+        waitForLabel(element("whats-sent"), containing: "nothing is sent")
+        for provider in ["Claude", "On This Mac", "Claude", "Off", "On This Mac"] {
+            window.radioButtons[provider].click()
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+            shoot(window, provider)
+            XCTAssertEqual(window.radioButtons[provider].value as? Int, 1, "\(provider) is chosen")
+            let toolbar = window.toolbars.firstMatch.frame
+            let picker = element("commit-message-provider").frame
+            let sent = element("whats-sent").frame
+            XCTAssertGreaterThanOrEqual(picker.minY, toolbar.maxY - 1, "\(provider): the pane starts below the toolbar")
+            XCTAssertLessThanOrEqual(sent.maxY, window.frame.maxY + 1, "\(provider): the end isn't cut off")
+            XCTAssertLessThan(window.frame.maxY - sent.maxY, 60, "\(provider): no empty space left at the bottom")
+        }
     }
 }
