@@ -50,6 +50,7 @@
             process.currentDirectoryURL = directory
             let inPipe = Pipe()
             process.standardInput = inPipe
+            let exit = ProcessExit(of: process)
             try process.run()
             handle = inPipe.fileHandleForWriting
 
@@ -58,7 +59,7 @@
             emitOctopusMerge()
             flush(force: true)
             try handle?.close()
-            process.waitUntilExit()
+            exit.wait()
             guard process.terminationStatus == 0 else {
                 throw GitError(kind: .unknown, command: ["fast-import"], exitCode: process.terminationStatus)
             }

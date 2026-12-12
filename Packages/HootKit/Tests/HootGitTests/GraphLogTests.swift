@@ -183,6 +183,28 @@ final class GraphLogTests: XCTestCase {
         }
     }
 
+    /// `Process.waitUntilExit()` can miss an exit and wait forever, so the end of a stream mustn't use it.
+    func testManyStreamsReachTheirEnd() async throws {
+        let dir = try await fixture.makeRepo("many")
+        let repo = try await fixture.open(dir)
+        let start = ContinuousClock.now
+        try await withThrowingTaskGroup(of: Int.self) { group in
+            for _ in 0 ..< 8 {
+                group.addTask {
+                    var total = 0
+                    for _ in 0 ..< 50 {
+                        total += try await repo.graphLog().nextPage(limit: 10).count
+                    }
+                    return total
+                }
+            }
+            for try await total in group {
+                XCTAssertEqual(total, 50)
+            }
+        }
+        XCTAssertLessThan(ContinuousClock.now - start, .seconds(60))
+    }
+
     func testGraphLogOnEmptyRepoReturnsEmpty() async throws {
         let dir = try await fixture.makeRepo("empty-log", initialCommit: false)
         let repo = try await fixture.open(dir)

@@ -106,12 +106,14 @@ private final class ProcessHandle: @unchecked Sendable {
     enum Reason { case timeout, cancelled }
 
     private let process: Process
+    private let exit: ProcessExit
     private let lock = NSLock()
     private var started = false
     private var reason: Reason?
 
     init(_ process: Process) {
         self.process = process
+        exit = ProcessExit(of: process)
     }
 
     var terminationReason: Reason? {
@@ -143,7 +145,7 @@ private final class ProcessHandle: @unchecked Sendable {
         // `terminate` also kills git's children, which may hold the pipes open.
         let stdout = PipeReader(stdoutPipe.fileHandleForReading)
         let stderrReader = PipeReader(stderrPipe.fileHandleForReading)
-        process.waitUntilExit()
+        exit.wait()
         // Git has exited, so all it wrote is in the pipes. A child it left in the background (such as
         // auto-maintenance after a commit) can hold them open for much longer: don't wait for that.
         let drained = DispatchTime.now() + Self.drainGrace
@@ -210,42 +212,6 @@ extension ProcessHandle {
 extension ProcessHandle {
     /// How long to keep reading after git exits, for what's still in the pipes.
     static let drainGrace: DispatchTimeInterval = .seconds(2)
-}
-
-/// Reads a pipe to its end on a background thread, keeping what it has read so far.
-private final class PipeReader: @unchecked Sendable {
-    private let lock = NSLock()
-    private var buffer = Data()
-    private let done = DispatchSemaphore(value: 0)
-
-    init(_ handle: FileHandle) {
-        DispatchQueue.global(qos: .userInitiated).async { [self] in
-            // read(2) returns what's there now; FileHandle's reads wait to fill their buffer or for the end.
-            var chunk = [UInt8](repeating: 0, count: 65536)
-            while true {
-                let count = Darwin.read(handle.fileDescriptor, &chunk, chunk.count)
-                if count > 0 {
-                    lock.withLock { buffer.append(contentsOf: chunk[..<count]) }
-                } else if count < 0, errno == EINTR {
-                    continue
-                } else {
-                    break
-                }
-            }
-            done.signal()
-        }
-    }
-
-    /// Waits for the end of the pipe, or until `deadline`, whichever comes first.
-    func wait(until deadline: DispatchTime) {
-        if done.wait(timeout: deadline) == .success {
-            done.signal() // a later wait returns at once
-        }
-    }
-
-    var data: Data {
-        lock.withLock { buffer }
-    }
 }
 
 extension Duration {

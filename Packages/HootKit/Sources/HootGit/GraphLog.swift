@@ -211,8 +211,9 @@ public enum GraphCommitParser {
 public final class GraphLogStream: @unchecked Sendable {
     private let stateQueue = DispatchQueue(label: "io.github.yulianggoh.hoot.graph-log-stream")
     private let process: Process?
+    private let exit: ProcessExit?
     private let stdoutHandle: FileHandle?
-    private let stderrHandle: FileHandle?
+    private let stderr: PipeReader?
     private let arguments: [String]
 
     private let cancelLock = NSLock()
@@ -222,7 +223,6 @@ public final class GraphLogStream: @unchecked Sendable {
     private var buffer = Data()
     private var pendingFields: [String] = []
     private var queuedCommits: [Commit] = []
-    private var stderrData = Data()
 
     /// Creates an already-exhausted empty stream (for example when no refs are selected).
     public static func empty() -> GraphLogStream {
@@ -231,8 +231,9 @@ public final class GraphLogStream: @unchecked Sendable {
 
     private init() {
         process = nil
+        exit = nil
         stdoutHandle = nil
-        stderrHandle = nil
+        stderr = nil
         arguments = []
         finished = true
     }
@@ -251,8 +252,8 @@ public final class GraphLogStream: @unchecked Sendable {
         process.standardInput = FileHandle.nullDevice
 
         self.process = process
+        exit = ProcessExit(of: process)
         stdoutHandle = stdoutPipe.fileHandleForReading
-        stderrHandle = stderrPipe.fileHandleForReading
         self.arguments = arguments
 
         do {
@@ -262,15 +263,8 @@ public final class GraphLogStream: @unchecked Sendable {
             throw GitError(kind: .unknown, command: arguments, output: error.localizedDescription)
         }
 
-        // Drain stderr asynchronously so a noisy warning can't fill the buffer and stall stdout.
-        let stderrRead = stderrPipe.fileHandleForReading
-        let queue = stateQueue
-        DispatchQueue.global(qos: .utility).async { [weak self] in
-            let data = stderrRead.readDataToEndOfFile()
-            queue.async { [weak self] in
-                self?.stderrData = data
-            }
-        }
+        // Drain stderr in the background so a noisy warning can't fill the buffer and stall stdout.
+        stderr = PipeReader(stderrPipe.fileHandleForReading)
     }
 
     deinit {
@@ -305,8 +299,8 @@ public final class GraphLogStream: @unchecked Sendable {
         if process.isRunning {
             process.terminate()
         }
-        DispatchQueue.global(qos: .utility).async {
-            process.waitUntilExit()
+        DispatchQueue.global(qos: .utility).async { [exit] in
+            withExtendedLifetime(process) { exit?.wait() }
         }
     }
 
@@ -358,10 +352,11 @@ public final class GraphLogStream: @unchecked Sendable {
     private func finishAtEOF(process: Process) throws {
         finished = true
         try? stdoutHandle?.close()
-        process.waitUntilExit()
+        exit?.wait()
         guard !isCancelled else { throw CancellationError() }
         guard process.terminationStatus != 0 else { return }
-        let stderr = String(decoding: stderrData, as: UTF8.self)
+        self.stderr?.wait(until: .now() + .seconds(2))
+        let stderr = String(decoding: stderr?.data ?? Data(), as: UTF8.self)
         if stderr.lowercased().contains("does not have any commits yet") {
             return
         }
