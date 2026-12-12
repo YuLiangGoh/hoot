@@ -36,12 +36,20 @@ public struct OwlStage: Equatable, Sendable {
 
     /// Whether it's making a small movement of its own, rather than showing something new.
     public var isFidgeting: Bool {
-        if case .gesture = act { true } else { false }
+        if case .gesture = act {
+            true
+        } else {
+            false
+        }
     }
 
     /// What the owl is acting out, perhaps a moment after the action itself ended.
     public var activity: OwlActivity? {
-        if case let .activity(activity) = act { activity } else { nil }
+        if case let .activity(activity) = act {
+            activity
+        } else {
+            nil
+        }
     }
 
     /// When to call `advance(to:)` next; nil when the owl holds still or repeats its act.
