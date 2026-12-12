@@ -1,4 +1,4 @@
-.PHONY: project build release test uitest lint format run clean tokens icon gallery design-previews demo
+.PHONY: project build release test uitest lint format run clean tokens icon banner gallery design-previews demo
 
 project:            ## Generate Hoot.xcodeproj from project.yml
 	xcodegen generate
@@ -36,6 +36,11 @@ icon:               ## Redraw the app icon (Hoot/Assets.xcassets/AppIcon.appicon
 	mkdir -p build
 	xcrun swiftc -o build/gen-app-icon scripts/app-icon/main.swift $(addprefix Packages/HootKit/Sources/HootDesign/Components/,OwlDrawing.swift SVGPath.swift)
 	build/gen-app-icon
+
+banner:             ## Redraw the README banners and the social preview (screenshots/) from the app's own owl
+	mkdir -p build
+	xcrun swiftc -o build/gen-banner scripts/banner/main.swift $(addprefix Packages/HootKit/Sources/HootDesign/Components/,OwlDrawing.swift SVGPath.swift)
+	build/gen-banner
 
 gallery: build      ## Open the debug design gallery (every component, Light and Dark)
 	open build/Build/Products/Debug/Hoot.app --args -HootDesignGallery
